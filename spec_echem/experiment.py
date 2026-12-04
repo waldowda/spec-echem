@@ -342,6 +342,11 @@ def gitt_step_segments(settings):
                     False) for step in gitt_plan(settings)]
 
 
+class SegmentSaveError(RuntimeError):
+    """A segment's data was collected but a file could not be written. Raised only
+    after every writer has been tried; the message names what was saved."""
+
+
 def run_one_segment(spec, segment, dark, ref, wavelengths,
                     data_root, added_path, abort_event=None, potentiostat=None,
                     settings=None):
@@ -356,6 +361,8 @@ def run_one_segment(spec, segment, dark, ref, wavelengths,
     Returns (absorbance_df, path), or None if aborted (no file is written for a
     partial/aborted segment). `path` is None when segment.save is False — the
     segment ran and its absorbance is returned for plotting, but nothing is written.
+    Raises SegmentSaveError when an ascii file could not be written, after every
+    writer has been tried (the HDF5 first).
     """
     on_armed = None
     on_tick = None
@@ -408,45 +415,69 @@ def run_one_segment(spec, segment, dark, ref, wavelengths,
     write_ascii = fmt in ("h5+ascii", "ascii")
     write_h5 = fmt in ("h5+ascii", "h5")
 
-    path = None
-    if write_ascii:
-        path = write_spectra_file(
-            absorb_df, spectra, dark, ref, wavelengths, timestamps,
-            segment.data_type, segment.run_number, data_root, added_path,
-        )
-
-    # Python mode: write the echem data (current/potential) captured during the
-    # segment next to the spectra. External/None has no data — this is a no-op.
-    echem = potentiostat.last_data() if potentiostat is not None else None
-    if echem is not None and write_ascii:
-        write_echem_file(echem, segment.data_type, segment.run_number,
-                         data_root, added_path)
-
-    # HDF5 beside the ascii -- ADDITIVE, never instead. docs/data-format.md is the
-    # authority and the downstream reader depends on those names, so the text files
-    # stay the source of truth through the transition.
-    #
-    # Best-effort by design: a failure here must never abort a run or touch what was
-    # already written. The H5 is the new thing; the ascii is what the science
-    # currently rests on.
+    # Each writer on its own (2026-12-04): a 3301-spectrum CV ran the 32-bit env out
+    # of memory in the spectra writer, and because that ran first and raised, the
+    # echem .txt and the HDF5 were never attempted -- the whole segment was lost.
+    # Now the HDF5 goes FIRST (it holds the spectra too, and is the most compact),
+    # every writer is tried whatever the others did, and only then does a failed
+    # ascii write end the segment in error, naming what was saved.
     #
     # Settings come from the potentiostat, the same source and the same getattr the
     # worker's potential log line uses. External mode has none -- the .GSequence sets
     # the potentials there -- so potential_set is simply absent, which is honest.
     pot_settings = getattr(potentiostat, "settings", None) or {}
-    if not write_h5:
-        return absorb_df, path
-    try:
-        write_segment_h5(
-            absorb_df, spectra, dark, ref, wavelengths, timestamps, echem,
-            segment.data_type, segment.run_number, data_root, added_path,
-            segment=segment, settings=pot_settings or None,
-            compression=pot_settings.get("hdf5_compression", 0),
-        )
-    except Exception:  # noqa: BLE001 -- an additive file must not sink a run
-        get_run_logger().warning(
-            "%s: the HDF5 file could not be written. The run and the ascii files "
-            "are unaffected.", segment.label, exc_info=True)
+    echem = potentiostat.last_data() if potentiostat is not None else None
+    saved, failed = [], []
+
+    # HDF5 beside the ascii -- ADDITIVE, never instead. docs/data-format.md is the
+    # authority and the downstream reader depends on the ascii names, so the text
+    # files stay the source of truth through the transition, and a failed HDF5 alone
+    # is a warning, never an error.
+    if write_h5:
+        try:
+            write_segment_h5(
+                absorb_df, spectra, dark, ref, wavelengths, timestamps, echem,
+                segment.data_type, segment.run_number, data_root, added_path,
+                segment=segment, settings=pot_settings or None,
+                compression=pot_settings.get("hdf5_compression", 0),
+            )
+            saved.append("the HDF5")
+        except Exception:  # noqa: BLE001 -- an additive file must not sink a run
+            get_run_logger().warning(
+                "%s: the HDF5 file could not be written. The ascii files are "
+                "written regardless.", segment.label, exc_info=True)
+
+    path = None
+    if write_ascii:
+        try:
+            path = write_spectra_file(
+                absorb_df, spectra, dark, ref, wavelengths, timestamps,
+                segment.data_type, segment.run_number, data_root, added_path,
+            )
+            saved.append("the spectra .txt")
+        except Exception as exc:  # noqa: BLE001 -- the other writers still run
+            get_run_logger().error("%s: the spectra .txt could not be written.",
+                                   segment.label, exc_info=True)
+            failed.append(("the spectra .txt", exc))
+
+    # Python mode: write the echem data (current/potential) captured during the
+    # segment next to the spectra. External/None has no data — this is a no-op.
+    if echem is not None and write_ascii:
+        try:
+            write_echem_file(echem, segment.data_type, segment.run_number,
+                             data_root, added_path)
+            saved.append("the echem .txt")
+        except Exception as exc:  # noqa: BLE001 -- the other writers still run
+            get_run_logger().error("%s: the echem .txt could not be written.",
+                                   segment.label, exc_info=True)
+            failed.append(("the echem .txt", exc))
+
+    if failed:
+        what = ", ".join("%s (%s: %s)" % (name, type(exc).__name__, exc)
+                         for name, exc in failed)
+        raise SegmentSaveError(
+            "%s: could not write %s. Saved: %s." % (
+                segment.label, what, ", ".join(saved) or "nothing")) from failed[0][1]
 
     return absorb_df, path
 

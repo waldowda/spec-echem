@@ -37,6 +37,10 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   rig, memory flat). The file is byte-for-byte what the old writer produced, checked
   by a test against the old code, and goes to `….partial` until complete, so a
   failed write leaves no truncated file.
+- Each segment's files are now written independently, the HDF5 first: one failing
+  writer no longer costs the others. A failed ascii write still ends the segment in
+  error, after the rest are saved, and the error names what was saved. A failed
+  HDF5 alone stays a warning, as before.
 
 ### Fixed — Exported footnotes stay inside the figure (2026-11-21)
 

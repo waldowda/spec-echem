@@ -220,6 +220,52 @@ def test_run_one_segment_writes_echem_next_to_spectra(tmp_path):
     assert pstat.pumps == seg.num_points           # curve pumped once per spectrum
 
 
+def _one_doping_segment():
+    spec = FakeSpectrometer()
+    spec.init()
+    _, wl = spec.wavelengths()
+    dark = np.full(len(wl), 100.0)
+    _, ref = spec.measure()
+    seg = Segment("Doping 0", DATA_TYPE_DOPING, 0, num_points=5, delta_time=0.01,
+                  trigger=False)
+    return spec, seg, dark, ref, wl
+
+
+def test_a_failed_spectra_write_still_saves_the_hdf5_and_echem(tmp_path, monkeypatch):
+    """2026-12-04: the spectra writer ran out of memory on a long CV and, writing
+    first, took the echem file and HDF5 down with it. Every writer is now tried, and
+    the error says what was saved."""
+    import spec_echem.experiment as ex
+    spec, seg, dark, ref, wl = _one_doping_segment()
+
+    def out_of_memory(*a, **kw):
+        raise MemoryError("Unable to allocate 127. MiB")
+    monkeypatch.setattr(ex, "write_spectra_file", out_of_memory)
+    with pytest.raises(ex.SegmentSaveError) as err:
+        run_one_segment(spec, seg, dark, ref, wl, tmp_path, "20250715_Test",
+                        potentiostat=FakePotentiostat(_chrono_acq(5)))
+    folder = tmp_path / "20250715_Test"
+    assert (folder / "steps(0).txt").exists()
+    assert list(folder.glob("*.h5"))
+    msg = str(err.value)
+    assert "spectra .txt" in msg and "MemoryError" in msg
+    assert "Saved: the HDF5, the echem .txt" in msg
+
+
+def test_a_failed_hdf5_alone_is_not_an_error(tmp_path, monkeypatch):
+    import spec_echem.experiment as ex
+    spec, seg, dark, ref, wl = _one_doping_segment()
+
+    def broken(*a, **kw):
+        raise OSError("disk full")
+    monkeypatch.setattr(ex, "write_segment_h5", broken)
+    _absorb, path = run_one_segment(spec, seg, dark, ref, wl, tmp_path,
+                                    "20250715_Test",
+                                    potentiostat=FakePotentiostat(_chrono_acq(5)))
+    assert path.exists()
+    assert (tmp_path / "20250715_Test" / "steps(0).txt").exists()
+
+
 def test_run_one_segment_no_potentiostat_writes_no_echem(tmp_path):
     # External mode (potentiostat=None): spectra only, no echem file.
     spec = FakeSpectrometer()
