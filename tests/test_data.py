@@ -345,3 +345,72 @@ def test_data_module_still_imports_with_no_h5py():
         builtins.__import__ = real_import
         sys.modules.update(saved)
         importlib.reload(importlib.import_module("spec_echem.data"))
+
+
+# --- the spectra writer in blocks (2026-12-04) --------------------------------------
+
+def _old_write_spectra(absorb7, spectra, dark, ref, wavelengths, timestamps,
+                       data_type, path):
+    """The writer as it was before 2026-12-04, kept to check the bytes are unchanged:
+    one pd.concat per spectrum, which ran a 32-bit process out of memory on a
+    3301-spectrum CV and lost the segment."""
+    import pandas as pd
+    spectra_arr = np.array(spectra)
+    n = len(wavelengths)
+    col6 = 'Spectrum number' if data_type == 2 else 'Index'
+    diff = [t - timestamps[0] for t in timestamps]
+    out = None
+    for k in range(len(timestamps)):
+        tc = np.empty(n); tc[:n - 1] = diff[k]; tc[n - 1] = np.nan
+        cc = np.empty(n); cc[:n - 1] = diff[k] - diff[0]; cc[n - 1] = np.nan
+        df = pd.DataFrame({
+            'Wavelength (nm)': wavelengths,
+            'Absorbance': absorb7.iloc[:, k].values,
+            'Column 3 (a. u.)': dark if k == 0 else np.full(n, np.nan),
+            'Column 4 (a. u.)': ref if k == 0 else np.full(n, np.nan),
+            'Measured value (a.u.)': spectra_arr[k],
+            col6: k + 1, 'Time (s)': tc, 'Corrected time (s)': cc})
+        out = df if out is None else pd.concat([out, df], axis=0, ignore_index=True)
+    out.to_csv(path, header=True, index=False, sep='\t')
+
+
+@pytest.mark.parametrize("n_times", [1, 2, 100, 101, 250])
+@pytest.mark.parametrize("data_type", [1, 2, 3])
+def test_the_block_writer_writes_the_same_bytes_as_the_old_one(tmp_path, n_times,
+                                                               data_type):
+    from spec_echem.data import write_spectra_file, compute_absorbance
+    rng = np.random.default_rng(n_times)
+    wl = np.linspace(400.0, 900.0, 37)
+    dark = rng.uniform(400, 500, wl.size).astype(np.float32)
+    ref = rng.uniform(20000, 30000, wl.size)
+    spectra = [rng.uniform(5000, 15000, wl.size) for _ in range(n_times)]
+    times = list(1000.0 + 0.1 * np.arange(n_times) + rng.uniform(0, 1e-3, n_times))
+    absorb = compute_absorbance(spectra, dark, ref, wl, times)
+    new = write_spectra_file(absorb, spectra, dark, ref, wl, times, data_type, 0,
+                             tmp_path, "run")
+    old = tmp_path / "old.txt"
+    _old_write_spectra(absorb, spectra, dark, ref, wl, times, data_type, old)
+    assert new.read_bytes() == old.read_bytes()
+    assert not list(tmp_path.rglob("*.partial"))
+
+
+def test_a_failed_spectra_write_leaves_no_file(tmp_path, monkeypatch):
+    """A truncated file would read as a whole segment."""
+    import pandas as pd
+    from spec_echem.data import write_spectra_file, compute_absorbance
+    wl = np.linspace(400.0, 900.0, 11)
+    spectra = [np.full(wl.size, 1000.0 + k) for k in range(150)]
+    times = list(0.1 * np.arange(150))
+    dark, ref = np.full(wl.size, 100.0), np.full(wl.size, 20000.0)
+    absorb = compute_absorbance(spectra, dark, ref, wl, times)
+    real, calls = pd.DataFrame.to_csv, []
+
+    def second_block_fails(self, *a, **kw):
+        calls.append(1)
+        if len(calls) == 2:
+            raise MemoryError("simulated")
+        return real(self, *a, **kw)
+    monkeypatch.setattr(pd.DataFrame, "to_csv", second_block_fails)
+    with pytest.raises(MemoryError):
+        write_spectra_file(absorb, spectra, dark, ref, wl, times, 1, 0, tmp_path, "run")
+    assert not (tmp_path / "run" / "CVspectra.txt").exists()

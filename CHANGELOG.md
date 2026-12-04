@@ -27,6 +27,17 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   changed most (found from the data) against potential or charge. Steps are coloured
   dark to light in run order; the legend names at most five.
 
+### Fixed — A long CV no longer loses its spectra at the save (2026-12-04)
+
+- The spectra writer grew one table with a `pd.concat` per spectrum: quadratic
+  copying. A 3301-spectrum CV (2 mV steps at 20 mV/s) ran the 32-bit `SpecEchem32`
+  process out of memory at the save, and since the spectra file is written first,
+  the echem file and HDF5 were never written either; only the instrument's `.dta`
+  survived. It now writes in blocks of 100 spectra (3301 x 1137 px in 28 s on the
+  rig, memory flat). The file is byte-for-byte what the old writer produced, checked
+  by a test against the old code, and goes to `….partial` until complete, so a
+  failed write leaves no truncated file.
+
 ### Fixed — Exported footnotes stay inside the figure (2026-11-21)
 
 - The bold red concern line under a plot ran off both edges of an exported figure

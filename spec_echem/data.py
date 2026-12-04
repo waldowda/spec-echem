@@ -361,7 +361,30 @@ def write_spectra_file(absorb7, spectra, dark, ref, wavelengths, timestamps,
     initial = timestamps[0]
     timestamp_diff = [t - initial for t in timestamps]
 
-    output_df_all = None
+    path = resolve_data_root(data_root) / added_path / _filename_for(data_type, run_number)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Written in BLOCKS of time points, never as one table. The old code grew a single
+    # DataFrame with pd.concat once per spectrum -- quadratic copying, and for a 3301-
+    # spectrum CV x 1137 px (3.75 M rows) the 32-bit SpecEchem32 process could not
+    # find 127 MiB contiguous, so the run died at the very end and NOTHING was saved
+    # (2026-12-04). The bytes are unchanged: each block has the same columns and
+    # dtypes the concatenated table had, since block 0 holds spectrum 0 (the only one
+    # with dark and ref) just as the old table's first rows did.
+    # Blocks go to a temporary name, renamed only once complete: a write that fails
+    # part way must not leave a truncated file that reads as a whole segment.
+    block = 100
+    partial = path.with_name(path.name + '.partial')
+    mode, header = 'w', True
+    pending = []
+
+    def _flush():
+        nonlocal mode, header
+        if pending:
+            pd.concat(pending, axis=0, ignore_index=True).to_csv(
+                partial, mode=mode, header=header, index=False, sep='\t')
+            pending.clear()
+            mode, header = 'a', False
 
     for time_point in range(n_times):
         time_value = timestamp_diff[time_point]
@@ -387,15 +410,12 @@ def write_spectra_file(absorb7, spectra, dark, ref, wavelengths, timestamps,
             'Corrected time (s)':    corrected_col,
         })
 
-        if output_df_all is None:
-            output_df_all = output_df
-        else:
-            output_df_all = pd.concat([output_df_all, output_df], axis=0, ignore_index=True)
+        pending.append(output_df)
+        if len(pending) >= block:
+            _flush()
 
-    path = resolve_data_root(data_root) / added_path / _filename_for(data_type, run_number)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    output_df_all.to_csv(path, header=True, index=False, sep='\t')
-
+    _flush()
+    partial.replace(path)
     return path
 
 
