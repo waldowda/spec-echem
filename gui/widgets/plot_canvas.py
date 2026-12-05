@@ -578,7 +578,7 @@ class MplCanvas(FigureCanvasQTAgg):
         if "zreal" in df and "zimag" in df:
             self.ax.plot(df["zreal"].values[ok], -df["zimag"].values[ok], "o-",
                          ms=3, lw=0.8, color="#1f77b4")
-            self.ax.set_aspect("equal", adjustable="datalim")
+            self.ax.set_aspect("equal", adjustable="box")
         self._decorate(title)
         self.draw_idle()
 
@@ -634,7 +634,10 @@ class MplCanvas(FigureCanvasQTAgg):
             if x_unit:
                 self.ax.xaxis.set_major_formatter(EngFormatter(unit=x_unit))
             if equal_aspect:
-                self.ax.set_aspect("equal", adjustable="datalim")
+                # "box", not "datalim": with datalim the equal scales were kept by
+                # widening Z' to the canvas's shape, so on a wide canvas Z' never
+                # fitted the data (2026-12-04). The box gives way instead.
+                self.ax.set_aspect("equal", adjustable="box")
             self._decorate(title)
             if title:
                 self.ax.set_title(title, pad=16)     # room for the status line

@@ -27,6 +27,12 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   changed most (found from the data) against potential or charge. Steps are coloured
   dark to light in run order; the legend names at most five.
 
+### Fixed — The live Nyquist plot fits Z′ to the data (2026-12-04)
+
+- During a PITT impedance sweep, Z′ spanned about −2 to +5.5 kΩ for data from 0.2 to
+  3.2 kΩ: the equal scales were kept by widening Z′ to the canvas's shape. The plot
+  box now gives way instead, as on the Results tab's Nyquist plot.
+
 ### Fixed — Gamry holds longer than 100 s kept only their first 100 s (2026-12-04)
 
 - MEASURED on the Reference 600: a Gamry curve returns at most 1000 points. A PITT

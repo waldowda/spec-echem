@@ -4059,3 +4059,20 @@ def test_the_film_size_status_is_an_estimate_by_default_and_saved(window):
     assert combo.currentData() == "estimate"
     combo.setCurrentIndex(combo.findData("measured"))
     assert window.collect_settings()["film_size_status"] == "measured"
+
+
+def test_the_live_nyquist_plot_fits_its_x_axis_to_the_data(canvas):
+    """Reported 2026-12-04: during a PITT impedance sweep the live Nyquist plot did
+    not autoscale in x. Equal scales were kept by widening the x LIMITS to the
+    canvas's shape; they are now kept by the plot box, so x follows the data."""
+    import numpy as np
+    canvas.fig.set_size_inches(10, 3)
+    w = np.linspace(0.0, np.pi, 26)
+    zr = 1700.0 - 1500.0 * np.cos(w)
+    zi = 1500.0 * np.sin(w)
+    canvas.update_live_line(zr, zi, "Z′", "−Z″", title="t",
+                            y_unit="Ω", x_unit="Ω", equal_aspect=True)
+    canvas.fig.canvas.draw()
+    lo, hi = canvas.ax.get_xlim()
+    assert lo <= zr.min() and hi >= zr.max()
+    assert (hi - lo) < 1.25 * (zr.max() - zr.min()), (lo, hi)
