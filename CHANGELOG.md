@@ -49,11 +49,26 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   name that is swapped in, so the finished file is unchanged. A write that finds the
   file busy (the tab reading it) is retried at the next step.
 
-### Fixed — The live Nyquist plot fits Z′ to the data (2026-12-04)
+### Fixed — Nyquist plots are square, with one scale on both axes (2026-12-04)
 
 - During a PITT impedance sweep, Z′ spanned about −2 to +5.5 kΩ for data from 0.2 to
-  3.2 kΩ: the equal scales were kept by widening Z′ to the canvas's shape. The plot
-  box now gives way instead, as on the Results tab's Nyquist plot.
+  3.2 kΩ: the equal scales were kept by widening Z′ to the canvas's shape. Fitting the
+  box to the data instead made a sweep whose Z′ barely moves a tall thin strip. The
+  live and the Analysis-tab Nyquist plots now have a square box and the same span on
+  both axes, Z′ starting at the data's lowest value and −Z″ at zero.
+
+### Fixed — A swept PITT step is analysed over its hold only (2026-12-04)
+
+- A step swept for impedance goes on recording after its hold: spectra through the
+  sweep, and a few current samples after it. The Analysis tab's current, charge and
+  absorbance traces and fits, the Charge tab, and the PITT tab's timeline, overlay,
+  end spectra and band views all took those as the step's response; the charge
+  integrated straight across the sweep, and the "end" spectrum was the one after the
+  sweep. They now stop at the step's `hold_s`. The data in the file is unchanged.
+
+### Added — A cursor on the PITT and GITT tabs (2026-12-04)
+
+- The same "Cursor (read x, y)" box as on the fit plot above, for every view.
 
 ### Fixed — Gamry holds longer than 100 s kept only their first 100 s (2026-12-04)
 

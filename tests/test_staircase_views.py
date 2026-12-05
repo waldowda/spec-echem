@@ -67,6 +67,45 @@ def test_the_end_spectra_and_their_reference(tmp_path):
     assert rise == pytest.approx(780, abs=10)
 
 
+def test_a_swept_step_is_cut_at_the_end_of_its_hold(tmp_path):
+    """Reported 2026-12-04: a PITT step swept for impedance keeps recording through
+    the sweep (spectra) and after it (a few current samples), and the PITT tab drew
+    those as the step's response -- the end spectrum was taken after the sweep."""
+    import json
+    t_e = np.concatenate([np.arange(1, 101) * 0.1, [30.0, 30.1, 30.2]])
+    t_s = np.concatenate([np.arange(0, 101) * 0.1, np.arange(11, 30)])
+    a = np.zeros((3, t_s.size))
+    a[:, t_s > 10.0] = 1.0                       # the sweep moved the film
+    p = tmp_path / "r.h5"
+    with h5py.File(p, "w") as f:
+        f.attrs["pitt_steps_json"] = json.dumps([
+            dict(index=0, role="forward", potential_set=0.2, hold_s=10.0,
+                 sweep_end="complete"),
+            dict(index=1, role="forward", potential_set=0.4, hold_s=10.0)])
+        f["wavelength"] = np.array([500.0, 600.0, 700.0])
+        for k in ("0", "1"):
+            g = f.create_group(k)
+            g["echem/time"], g["echem/potential"] = t_e, t_e * 0
+            g["echem/current"] = t_e * 0 + 1e-6
+            g["echem/time_potentiostat"] = t_e
+            g["time"], g["absorbance_vs_time"] = t_s, a
+    swept, plain = sv.step_traces(p)
+    assert swept["t"][-1] == pytest.approx(10.0) and swept["t_run"][-1] == 10.0
+    assert len(swept["i"]) == len(swept["e"]) == 100
+    assert plain["t"][-1] == pytest.approx(30.2)          # no sweep: all of it
+    _wl, _ref, ends = sv.step_end_spectra(p)
+    assert np.all(ends[0][2] == 0.0)                     # the hold's last spectrum
+    assert np.all(ends[1][2] == 1.0)
+
+
+def test_in_hold_keeps_everything_for_a_step_with_no_sweep():
+    t = np.array([0.0, 5.0, 50.0])
+    assert sv.in_hold(t, {"hold_s": 5.0}).all()
+    assert sv.in_hold(t, {}).all()
+    assert list(sv.in_hold(t, {"hold_s": 5.0, "sweep_end": "stopped"})) == [
+        True, True, False]
+
+
 def test_no_change_means_no_band():
     wl = np.linspace(400, 1000, 61)
     assert sv.band_wavelengths(wl, np.zeros(wl.size)) == (None, None)

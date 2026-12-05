@@ -389,6 +389,10 @@ of the staircase gives one row of the table; **Save table (CSV)** writes them al
 with a few `#` lines naming the run, the film size and how the numbers were made.
 During a run the file grows a step at a time: each step is saved once the next one
 has ended, so the table and plots fill in as the staircase goes (the GITT tab too).
+A step swept for impedance is drawn and fitted over its hold only, here and in the
+plots above: the spectra taken through the sweep and the current sampled after it are
+in the file, but they are not the step's response. **Cursor (read x, y)** reads values
+off any view, as on the fit plot.
 
 What each step's numbers mean:
 

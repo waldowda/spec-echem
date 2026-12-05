@@ -92,6 +92,29 @@ def _legend_corner(y):
     return "lower right" if above > right.size - above else "upper right"
 
 
+def _square_equal_scales(ax, x, y, pad=0.05):
+    """A Nyquist plot's frame: a square box, the same span on both axes, so one ohm
+    is the same length either way and the plot keeps its shape whatever the data.
+
+    Requested 2026-12-04: fitting the box to the data made a sweep whose Z' barely
+    moves a tall thin strip, and the next one a short wide one. Z' starts at the
+    data's lowest Z', -Z'' at zero (or below, for an inductive point); the smaller
+    range simply leaves room."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    ok = np.isfinite(x) & np.isfinite(y)
+    ax.set_box_aspect(1)
+    if not ok.any():
+        return
+    x, y = x[ok], y[ok]
+    x_lo, y_lo = float(x.min()), min(0.0, float(y.min()))
+    span = max(float(x.max()) - x_lo, float(y.max()) - y_lo)
+    if span <= 0:
+        span = max(abs(x_lo), 1.0)
+    p = pad * span
+    ax.set_xlim(x_lo - p, x_lo + span + p)
+    ax.set_ylim(y_lo - p, y_lo + span + p)
+
+
 def _records(method):
     """Remember the call, so the same plot can be re-drawn at a different size.
 
@@ -576,9 +599,9 @@ class MplCanvas(FigureCanvasQTAgg):
         self._new_axes()
         ok = df["ok"].values.astype(bool) if "ok" in df else np.ones(len(df), bool)
         if "zreal" in df and "zimag" in df:
-            self.ax.plot(df["zreal"].values[ok], -df["zimag"].values[ok], "o-",
-                         ms=3, lw=0.8, color="#1f77b4")
-            self.ax.set_aspect("equal", adjustable="box")
+            x, y = df["zreal"].values[ok], -df["zimag"].values[ok]
+            self.ax.plot(x, y, "o-", ms=3, lw=0.8, color="#1f77b4")
+            _square_equal_scales(self.ax, x, y)
         self._decorate(title)
         self.draw_idle()
 
@@ -609,8 +632,9 @@ class MplCanvas(FigureCanvasQTAgg):
 
         A change of axis labels starts a fresh plot, so one canvas can go from a
         PITT step's current to its impedance sweep and back (2026-11-12).
-        `equal_aspect` gives both axes one scale and marks every point, for a
-        Nyquist plot: a semicircle then looks like one, one dot per frequency."""
+        `equal_aspect` gives both axes one scale in a square box and marks every
+        point, for a Nyquist plot: a semicircle then looks like one, one dot per
+        frequency, and the plot keeps its shape from sweep to sweep."""
         if self._live_line is None or self._live_labels != (xlabel, ylabel):
             self._xlabel, self._ylabel = xlabel, ylabel
             self._new_axes()
@@ -633,11 +657,7 @@ class MplCanvas(FigureCanvasQTAgg):
                 self.ax.yaxis.set_major_formatter(EngFormatter(unit=y_unit))
             if x_unit:
                 self.ax.xaxis.set_major_formatter(EngFormatter(unit=x_unit))
-            if equal_aspect:
-                # "box", not "datalim": with datalim the equal scales were kept by
-                # widening Z' to the canvas's shape, so on a wide canvas Z' never
-                # fitted the data (2026-12-04). The box gives way instead.
-                self.ax.set_aspect("equal", adjustable="box")
+            self._live_equal = equal_aspect
             self._decorate(title)
             if title:
                 self.ax.set_title(title, pad=16)     # room for the status line
@@ -653,8 +673,11 @@ class MplCanvas(FigureCanvasQTAgg):
             # The title rises by one text line per extra row, so the two never overlap.
             self._live_rows = len(rows)
             self.ax.set_title(self._live_title, pad=16 + 12 * (len(rows) - 1))
-        self.ax.relim()
-        self.ax.autoscale_view()
+        if getattr(self, "_live_equal", False):
+            _square_equal_scales(self.ax, x, y)
+        else:
+            self.ax.relim()
+            self.ax.autoscale_view()
         self.draw_idle()
 
     @_records

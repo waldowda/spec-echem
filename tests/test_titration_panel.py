@@ -210,3 +210,15 @@ def test_a_busy_file_mid_run_keeps_what_is_shown(win, monkeypatch):
     monkeypatch.undo()
     panel.refresh()                                  # retried: the key was not taken
     assert len(panel.results) == before
+
+
+def test_the_pitt_and_gitt_tabs_have_a_cursor(win):
+    """Requested 2026-12-04: read values off the PITT and GITT plots, as off the fit
+    plot above them."""
+    tab = win.analysis_tab
+    for panel in (tab.titration_panel, tab.gitt_panel):
+        assert not panel.canvas.readout_on()
+        panel.cursor_check.setChecked(True)
+        assert panel.canvas.readout_on()
+        panel.cursor_check.setChecked(False)
+        assert not panel.canvas.readout_on()

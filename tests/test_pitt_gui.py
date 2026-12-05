@@ -287,6 +287,40 @@ def test_the_analysis_tab_reads_a_pitt_steps_current_and_charge_from_hdf5(
     assert "current" in window.analysis_tab._all_traces("PITT 1")
 
 
+def test_the_analysis_tab_fits_a_swept_step_over_its_hold_only(window, tmp_path):
+    """Reported 2026-12-04: on a step swept for impedance the current trace carried
+    the samples taken after the sweep, the charge integrated across the sweep's gap,
+    and the absorbance ran through the sweep -- all fitted as the step."""
+    import pandas as pd
+    from spec_echem.data import DATA_TYPE_PITT, h5_path
+    from spec_echem.experiment import Segment
+    h5py = pytest.importorskip("h5py")
+
+    folder = tmp_path / "20261204_pitt"
+    folder.mkdir()
+    t_e = np.concatenate([np.arange(1, 101) * 0.1, [30.0, 30.1, 30.2]])
+    with h5py.File(h5_path(folder, DATA_TYPE_PITT), "w") as f:
+        g = f.create_group("1")
+        g.attrs["hold_s"], g.attrs["sweep_end"] = 10.0, "complete"
+        g["echem/time"], g["echem/potential"] = t_e, t_e * 0 + 0.2
+        g["echem/current"] = t_e * 0 + 1e-6
+    t_s = np.concatenate([np.arange(0, 101) * 0.1, np.arange(11, 30)])
+    wl = np.array([500.0, 600.0, 700.0])
+    window.results = {"PITT 1": pd.DataFrame(np.ones((3, t_s.size)), index=wl,
+                                             columns=t_s)}
+    window.run_folder = folder
+    window.segments_by_label = {"PITT 1": Segment("PITT 1", DATA_TYPE_PITT, 1, 0,
+                                                  0.05, False)}
+    tab = window.analysis_tab
+    tab.wl_auto.setChecked(False)
+    t, i, q = tab._echem_traces("PITT 1")
+    assert t[-1] == pytest.approx(10.0) and len(i) == 100
+    assert q[-1] == pytest.approx(1e-6 * (10.0 - 0.1))  # no charge across the gap
+    traces = tab._all_traces("PITT 1")
+    assert traces["absorbance"][0][-1] == pytest.approx(10.0)
+    assert traces["current"][0][-1] == pytest.approx(10.0)
+
+
 def test_the_pitt_row_is_ticked_when_its_steps_report(window):
     """The list has one 'PITT' row; the steps report as 'PITT 0', 'PITT 1', ... so
     the row never got its tick, though the run had finished (2026-10-17)."""

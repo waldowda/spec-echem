@@ -4061,18 +4061,34 @@ def test_the_film_size_status_is_an_estimate_by_default_and_saved(window):
     assert window.collect_settings()["film_size_status"] == "measured"
 
 
-def test_the_live_nyquist_plot_fits_its_x_axis_to_the_data(canvas):
+def test_the_live_nyquist_plot_is_square_with_one_scale(canvas):
     """Reported 2026-12-04: during a PITT impedance sweep the live Nyquist plot did
-    not autoscale in x. Equal scales were kept by widening the x LIMITS to the
-    canvas's shape; they are now kept by the plot box, so x follows the data."""
+    not autoscale in x; then, with the box fitted to the data, a sweep whose Z'
+    barely moved was a tall thin strip. Now a square box, the same span on both
+    axes, every point inside, Z' starting at the data."""
     import numpy as np
     canvas.fig.set_size_inches(10, 3)
-    w = np.linspace(0.0, np.pi, 26)
-    zr = 1700.0 - 1500.0 * np.cos(w)
-    zi = 1500.0 * np.sin(w)
+    w = np.linspace(0.0, np.pi / 2, 26)
+    zr = 175.0 + 300.0 * (1 - np.cos(w))           # Z' moves little
+    zi = 5000.0 * np.sin(w)
     canvas.update_live_line(zr, zi, "Z′", "−Z″", title="t",
                             y_unit="Ω", x_unit="Ω", equal_aspect=True)
     canvas.fig.canvas.draw()
-    lo, hi = canvas.ax.get_xlim()
-    assert lo <= zr.min() and hi >= zr.max()
-    assert (hi - lo) < 1.25 * (zr.max() - zr.min()), (lo, hi)
+    (x0, x1), (y0, y1) = canvas.ax.get_xlim(), canvas.ax.get_ylim()
+    assert x1 - x0 == pytest.approx(y1 - y0)
+    assert x0 <= zr.min() < x0 + 0.1 * (x1 - x0) and x1 >= zr.max()
+    assert y0 <= 0.0 and y1 >= zi.max()
+    pos = canvas.ax.get_position()
+    fw, fh = canvas.fig.get_size_inches()
+    assert pos.width * fw == pytest.approx(pos.height * fh, rel=0.01)
+
+
+def test_a_saved_nyquist_is_square_with_one_scale(canvas):
+    import numpy as np
+    import pandas as pd
+    df = pd.DataFrame({"zreal": [175.0, 180.0, 200.0], "zimag": [-10.0, -900.0, -4000.0],
+                       "ok": [1, 1, 1]})
+    canvas.show_nyquist(df, title="t")
+    (x0, x1), (y0, y1) = canvas.ax.get_xlim(), canvas.ax.get_ylim()
+    assert x1 - x0 == pytest.approx(y1 - y0)
+    assert canvas.ax.get_box_aspect() == 1

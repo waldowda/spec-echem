@@ -30,6 +30,7 @@ from spec_echem.data import (echem_txt_path, segment_potential, DATA_TYPE_CV,
                              DATA_TYPE_PREDEDOPING, DATA_TYPE_PITT, DATA_TYPE_GITT,
                              h5_path, read_segment_echem_h5)
 from spec_echem.build_info import build_id
+from spec_echem.staircase_views import in_hold
 from spec_echem.gamry_data import read_chrono
 from gui.widgets.plot_canvas import MplCanvas
 from gui.tabs.charge_panel import ChargePanel
@@ -816,6 +817,10 @@ class AnalysisTab(QWidget):
                 return None, None, None
         t = df["Corrected time (s)"].to_numpy(dtype=float)
         i = df["WE(1).Current (A)"].to_numpy(dtype=float)
+        # Cut before integrating: there is no current across a sweep, and a
+        # trapezoid over that gap would make up a charge.
+        keep = in_hold(t, self._pitt_step_attrs(label))
+        t, i = t[keep], i[keep]
         # Charge is the running integral — smoother than current, and the more
         # physical comparison against absorbance, which tracks population not rate.
         q = np.concatenate([[0.0], np.cumsum(np.diff(t) * (i[1:] + i[:-1]) / 2.0)])
@@ -828,14 +833,32 @@ class AnalysisTab(QWidget):
         box, and a cache would quietly serve the previous wavelength's curve.
         """
         traces = {}
+        step = self._pitt_step_attrs(label)
         t_a, a = self._absorbance_trace(label)
         if t_a is not None:
-            traces["absorbance"] = (t_a, a)
+            keep = in_hold(t_a, step)
+            traces["absorbance"] = (t_a[keep], a[keep])
         t_e, i, q = self._echem_traces(label)
         if t_e is not None:
             traces["current"] = (t_e, i)
             traces["charge"] = (t_e, q)
         return traces
+
+    def _pitt_step_attrs(self, label):
+        """A PITT step's hold_s and sweep_end, for in_hold; {} for anything else.
+        A step swept for impedance is fitted and drawn over its hold only: the
+        spectra through the sweep and the current after it are not its response to
+        the potential step (2026-12-04)."""
+        seg = self.win.segments_by_label.get(label)
+        if seg is None or seg.data_type != DATA_TYPE_PITT or self.win.run_folder is None:
+            return {}
+        path = h5_path(self.win.run_folder, seg.data_type)
+        try:
+            import h5py
+            with h5py.File(path, "r") as f:
+                return dict(f[str(int(seg.run_number))].attrs)
+        except (ImportError, OSError, KeyError):
+            return {}
 
     # --- actions ---------------------------------------------------------
 

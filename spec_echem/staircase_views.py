@@ -7,7 +7,8 @@ them side by side. Pure data, no Qt; the PITT and GITT tabs draw them.
   - `step_traces`: each step's echem on its own clock (from its start) and on the
     run's clock (`time_potentiostat`, continuous across steps), so a timeline and
     an overlay are both one call;
-  - `step_end_spectra`: the absorbance at each step's END, and the reference the
+  - `step_end_spectra`: the absorbance at each step's END (the end of its hold,
+    for a step swept for impedance), and the reference the
     changes are taken from (the first spectrum of the first step);
   - `band_wavelengths`: where the run's absorbance fell most and rose most, so the
     band traces follow the sample's own bands without a wavelength typed in.
@@ -18,6 +19,26 @@ import numpy as np
 # fraction of the measured span, trimmed from each end.
 EDGE_TRIM_FRACTION = 0.05
 SMOOTH_POINTS = 9
+# hold_s is the time the step's end rule fired; a sample stamped a little after it
+# by float rounding is still the hold's.
+HOLD_TOL_S = 0.01
+
+
+def in_hold(time, row):
+    """Mask of a step's samples (on its own clock) that belong to its potential hold.
+
+    A step swept for impedance goes on recording after the hold: spectra all through
+    the sweep, and a few current samples once it ends. Those are not the step's
+    response to the potential step, so for a swept step only t <= hold_s counts
+    (2026-12-04: the post-sweep current was drawn, integrated and fitted as part of
+    the step). Every sample counts for a step with no sweep. `row` is the step's
+    entry in the steps json, or its group's attrs.
+    """
+    t = np.asarray(time, dtype=float)
+    hold = row.get("hold_s")
+    if row.get("sweep_end") is None or hold is None:
+        return np.ones(t.shape, dtype=bool)
+    return t <= float(hold) + HOLD_TOL_S
 
 
 def _steps_json(f):
@@ -31,6 +52,7 @@ def _steps_json(f):
 def step_traces(path):
     """[{index, role, setpoint, t, t_run, e, i}] per step group, in run order.
 
+    A swept step is cut at the end of its hold (`in_hold`).
     `setpoint` is the step's potential (PITT) or current (GITT); `t` is the step's
     own clock; `t_run` the run's, from `time_potentiostat` when the step has it and
     else the steps laid end to end.
@@ -44,10 +66,12 @@ def step_traces(path):
                 continue
             e = f[key]["echem"]
             t = np.asarray(e["time"], dtype=float)
+            keep = in_hold(t, row)
             if "time_potentiostat" in e:
-                t_run = np.asarray(e["time_potentiostat"], dtype=float)
+                t_run = np.asarray(e["time_potentiostat"], dtype=float)[keep]
             else:
-                t_run = t + run_end
+                t_run = t[keep] + run_end
+            t = t[keep]
             if t_run.size:
                 run_end = float(t_run[-1])
             setpoint = row.get("potential_set")
@@ -55,8 +79,8 @@ def step_traces(path):
                 setpoint = row.get("current_set_A")
             out.append(dict(index=int(row["index"]), role=row.get("role"),
                             setpoint=setpoint, t=t, t_run=t_run,
-                            e=np.asarray(e["potential"], dtype=float),
-                            i=np.asarray(e["current"], dtype=float)))
+                            e=np.asarray(e["potential"], dtype=float)[keep],
+                            i=np.asarray(e["current"], dtype=float)[keep]))
     return out
 
 
@@ -77,6 +101,8 @@ def step_end_spectra(path):
             if key not in f or "absorbance_vs_time" not in f[key]:
                 continue
             a = np.asarray(f[key]["absorbance_vs_time"], dtype=float)
+            if a.ndim == 2 and "time" in f[key]:
+                a = a[:, in_hold(np.asarray(f[key]["time"], dtype=float), row)]
             if a.ndim != 2 or a.shape[1] == 0:
                 continue
             if reference is None:

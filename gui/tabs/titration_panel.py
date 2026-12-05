@@ -96,6 +96,13 @@ class TitrationPanel(QWidget):
         self.canvas = MplCanvas(self, xlabel="Potential (V)", ylabel="dQ/dE (F)")
         plot_layout.addWidget(self.canvas)
         buttons = QHBoxLayout()
+        # As on the fit plot above (requested 2026-12-04): read values off any view.
+        self.cursor_check = QCheckBox("Cursor (read x, y)", self)
+        self.cursor_check.setToolTip(
+            "Mark the data point nearest the mouse and show its x and y.\n"
+            "On screen only: it is never part of an exported figure or its data.")
+        self.cursor_check.toggled.connect(self.canvas.set_readout)
+        buttons.addWidget(self.cursor_check)
         buttons.addStretch()
         self.table_btn = QPushButton("Save table (CSV)…", self)
         self.table_btn.setToolTip("Every column for every step, as CSV.")

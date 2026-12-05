@@ -12,9 +12,9 @@ import pathlib
 
 import numpy as np
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox,
-                            QPushButton, QSplitter, QTableWidget, QTableWidgetItem,
-                            QVBoxLayout, QWidget)
+from qtpy.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel,
+                            QMessageBox, QPushButton, QSplitter, QTableWidget,
+                            QTableWidgetItem, QVBoxLayout, QWidget)
 
 from spec_echem import gitt_analysis as ga
 from spec_echem import staircase_views as sv
@@ -79,6 +79,13 @@ class GittPanel(QWidget):
         self.canvas = MplCanvas(self, xlabel="Q (mC)", ylabel="E (V)")
         plot_layout.addWidget(self.canvas)
         buttons = QHBoxLayout()
+        # As on the fit plot above (requested 2026-12-04): read values off any view.
+        self.cursor_check = QCheckBox("Cursor (read x, y)", self)
+        self.cursor_check.setToolTip(
+            "Mark the data point nearest the mouse and show its x and y.\n"
+            "On screen only: it is never part of an exported figure or its data.")
+        self.cursor_check.toggled.connect(self.canvas.set_readout)
+        buttons.addWidget(self.cursor_check)
         buttons.addStretch()
         self.table_btn = QPushButton("Save table (CSV)…", self)
         self.table_btn.setToolTip("Every column for every step, as CSV.")
