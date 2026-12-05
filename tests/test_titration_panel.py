@@ -244,3 +244,14 @@ def test_dqde_can_show_the_interval_each_step_averages_over(win):
     assert got and all(w == pytest.approx(0.1, abs=0.01) for w in got)  # 0.1 V steps
     panel.span_check.setChecked(False)
     assert spans() == []
+
+
+def test_the_dqde_checkboxes_show_only_on_dqde(win):
+    """Reported 2026-12-04: both boxes act on dQ/dE only but showed on every view."""
+    panel = _panel(win)
+    for i in range(panel.view_combo.count()):
+        panel.view_combo.setCurrentIndex(i)
+        panel.redraw()
+        on = panel.view_combo.currentData() == "dqde"
+        assert panel.head_check.isHidden() != on
+        assert panel.span_check.isHidden() != on

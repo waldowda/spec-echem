@@ -909,12 +909,17 @@ class AnalysisTab(QWidget):
         the Band Fits tab): it has no rung, so fitting it here only put a row in the
         table that no plot could show. It remains available on its own -- select it
         and fit it -- which is the case where its tau is actually being asked for.
+
+        PITT steps are fitted although they have no rung either: a PITT run is
+        nothing but steps, so the rule skipped every segment and said none had usable
+        data (2026-12-04). Their fits are in the table and All fits.
         """
         fitted = 0
         for i in range(self.segment_combo.count()):
             label = self.segment_combo.itemData(i)
             seg = self.win.segments_by_label.get(label)
-            if seg is not None and self._ladder_potential(seg) is None:
+            if (seg is not None and seg.data_type != DATA_TYPE_PITT
+                    and self._ladder_potential(seg) is None):
                 continue
             result = self._fit_one(label)
             if result is not None:

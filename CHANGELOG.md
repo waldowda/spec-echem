@@ -72,6 +72,13 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   setpoint, which read as an offset. **show each step's interval** (on by default)
   draws a horizontal bar from the step's starting to its ending measured E.
 
+### Fixed — Fit all segments said a PITT run had no usable data (2026-12-04)
+
+- It fits only segments with a place on the Kinetics plot, and no PITT step has
+  one, so on a PITT run it fitted nothing. PITT steps are now fitted; their fits are
+  in the table and All fits. The two dQ/dE checkboxes on the PITT tab now show on
+  the dQ/dE view only.
+
 ### Added — A cursor on the PITT and GITT tabs (2026-12-04)
 
 - The same "Cursor (read x, y)" box as on the fit plot above, for every view.

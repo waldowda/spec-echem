@@ -253,6 +253,11 @@ class TitrationPanel(QWidget):
         self.redraw()
 
     def redraw(self, *_):
+        # Both act on dQ/dE only; elsewhere they read as if they did something
+        # (2026-12-04).
+        dqde = self.view_combo.currentData() == "dqde"
+        self.head_check.setVisible(dqde)
+        self.span_check.setVisible(dqde)
         if not self.results:
             if getattr(self.win, "dataset_state", None) == "Running":
                 self.canvas.show_message("Each PITT step is saved when the next "

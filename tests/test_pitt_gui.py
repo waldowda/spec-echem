@@ -321,6 +321,40 @@ def test_the_analysis_tab_fits_a_swept_step_over_its_hold_only(window, tmp_path)
     assert traces["current"][0][-1] == pytest.approx(10.0)
 
 
+def test_fit_all_fits_every_pitt_step(window, tmp_path):
+    """Reported 2026-12-04: Fit all segments skipped every segment without a place
+    on the Kinetics ladder -- every PITT step -- and said none had usable data."""
+    from unittest.mock import patch
+    from qtpy.QtWidgets import QMessageBox
+    from spec_echem.acquisition import acquire_pitt
+    from spec_echem.data import write_pitt_h5
+    from spec_echem.fakes import FakePittPotentiostat, FakeSpectrometer
+    from spec_echem.pitt import pitt_plan
+    from spec_echem.settings import DEFAULT_SETTINGS
+
+    s = dict(DEFAULT_SETTINGS, pitt_enabled=True, pitt_start_v=0.1, pitt_stop_v=0.2,
+             pitt_step_mv=100.0, pitt_min_hold_s=1.0, pitt_max_hold_s=1.0,
+             pitt_fast_s=0.1, pitt_slow_interval_s=0.1, chrono_delta_time=0.05)
+    spec = FakeSpectrometer()
+    wl = spec.wavelengths()[1]
+    record = acquire_pitt(spec, FakePittPotentiostat(r_leak=3210.0), pitt_plan(s), s)
+    write_pitt_h5(record, np.full(wl.size, 100.0), np.full(wl.size, 40000.0), wl,
+                  tmp_path, "20261204_pitt", settings=s)
+    folder = tmp_path / "20261204_pitt"
+    results, by_label, errors, _ = window.results_tab._read_segments(
+        window.results_tab._discover(folder)[0])
+    assert errors == []
+    window.results, window.segments_by_label = results, by_label
+    window.run_folder, window.loaded_run_settings = folder, s
+    tab = window.analysis_tab
+    tab.refresh_segments()
+    warned = []
+    with patch.object(QMessageBox, "warning", lambda *a: warned.append(a)):
+        tab.on_fit_all()
+    assert warned == []
+    assert sorted(tab._fits) == sorted(results)
+
+
 def test_the_pitt_row_is_ticked_when_its_steps_report(window):
     """The list has one 'PITT' row; the steps report as 'PITT 0', 'PITT 1', ... so
     the row never got its tick, though the run had finished (2026-10-17)."""
