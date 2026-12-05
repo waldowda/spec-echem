@@ -193,7 +193,11 @@ class GittPanel(QWidget):
 
     def redraw(self, *_):
         if not self.results:
-            self.canvas.show_message("This run has no GITT.")
+            if getattr(self.win, "dataset_state", None) == "Running":
+                self.canvas.show_message("A GITT is saved when the run ends; this "
+                                         "tab fills in then.")
+            else:
+                self.canvas.show_message("This run has no GITT.")
             return
         view = self.view_combo.currentData()
         if view == "titration":

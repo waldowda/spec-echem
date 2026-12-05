@@ -165,3 +165,26 @@ def test_a_run_without_a_pitt_says_so(app, tmp_path):
         assert panel.results == [] and panel.table.rowCount() == 0
     finally:
         w.close()
+
+
+def _shown(panel):
+    return " ".join(" ".join(t.get_text().split()) for t in panel.canvas.ax.texts
+                    + panel.canvas.fig.texts)
+
+
+def test_mid_run_the_staircase_tabs_say_when_they_fill_in(win, tmp_path):
+    """Seen on the rig 2026-12-04: mid-PITT the tab read "This run has no PITT
+    staircase", because the .h5 is written only when the run ends."""
+    running = tmp_path / "20261204_running"
+    running.mkdir()
+    win.run_folder = running
+    pitt, gitt = win.analysis_tab.titration_panel, win.analysis_tab.gitt_panel
+    win.set_dataset(running, "Running")
+    for panel, name in ((pitt, "PITT"), (gitt, "GITT")):
+        panel.refresh()
+        assert "saved when the run ends" in _shown(panel), name
+    win.set_dataset(running, "Last run")
+    pitt.refresh()
+    gitt.refresh()
+    assert "has no PITT staircase" in _shown(pitt)
+    assert "has no GITT" in _shown(gitt)

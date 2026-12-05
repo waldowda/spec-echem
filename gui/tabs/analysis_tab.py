@@ -27,7 +27,8 @@ from spec_echem.analysis import (
 )
 from spec_echem.data import (echem_txt_path, segment_potential, DATA_TYPE_CV,
                              DATA_TYPE_DOPING, DATA_TYPE_DEDOPING,
-                             DATA_TYPE_PREDEDOPING, h5_path, read_segment_echem_h5)
+                             DATA_TYPE_PREDEDOPING, DATA_TYPE_PITT, DATA_TYPE_GITT,
+                             h5_path, read_segment_echem_h5)
 from spec_echem.build_info import build_id
 from spec_echem.gamry_data import read_chrono
 from gui.widgets.plot_canvas import MplCanvas
@@ -1120,7 +1121,16 @@ class AnalysisTab(QWidget):
 
         traces = self._all_traces(label)
         if trace not in traces:
-            self.fit_canvas.show_message(f"No {trace} data for {label}.")
+            seg = self.win.segments_by_label.get(label)
+            if (trace != "absorbance" and seg is not None
+                    and seg.data_type in (DATA_TYPE_PITT, DATA_TYPE_GITT)
+                    and getattr(self.win, "dataset_state", None) == "Running"):
+                # A staircase's echem is only in its .h5, written when it ends.
+                self.fit_canvas.show_message(
+                    f"No {trace} for {label} yet: a staircase's current is saved "
+                    "when the run ends.")
+            else:
+                self.fit_canvas.show_message(f"No {trace} data for {label}.")
             return
         t, y = traces[trace]
 

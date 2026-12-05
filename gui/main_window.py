@@ -134,6 +134,7 @@ class MainWindow(QMainWindow):
         state is "Running" (at Start), "Last run" (when a run ends) or "Loaded"
         (Results tab Load). folder None = nothing collected or loaded yet.
         """
+        self.dataset_state = state if folder is not None else None
         if folder is None:
             state, text, tip = None, "No data set", "Nothing collected or loaded yet"
             self.setWindowTitle(self._base_title)

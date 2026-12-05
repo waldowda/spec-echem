@@ -229,7 +229,11 @@ class TitrationPanel(QWidget):
 
     def redraw(self, *_):
         if not self.results:
-            self.canvas.show_message("This run has no PITT staircase.")
+            if getattr(self.win, "dataset_state", None) == "Running":
+                self.canvas.show_message("A PITT is saved when the run ends; this "
+                                         "tab fills in then.")
+            else:
+                self.canvas.show_message("This run has no PITT staircase.")
             return
         view = self.view_combo.currentData()
         if view == "dqde":

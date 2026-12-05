@@ -27,6 +27,12 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   changed most (found from the data) against potential or charge. Steps are coloured
   dark to light in run order; the legend names at most five.
 
+### Changed — Mid-run, the PITT and GITT views say when they fill in (2026-12-04)
+
+- During a run the PITT tab read "This run has no PITT staircase", and the upper
+  panel "No current data", because a staircase's file is written only when it ends.
+  While the run is going they now say so (GITT likewise).
+
 ### Fixed — A long CV no longer loses its spectra at the save (2026-12-04)
 
 - The spectra writer grew one table with a `pd.concat` per spectrum: quadratic
