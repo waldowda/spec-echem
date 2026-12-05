@@ -30,6 +30,7 @@ class _Pstat:
     def __init__(self, tk):
         self.tk = tk
         self.signal = self.pending = None
+        self.v_dc = 0.0
         self.state = dict(ie_range=8, ich_range=3, ich_offset_enable=False,
                           ich_offset=0.0, ich_filter=5, vch_filter=5)
         for name in self.state:
@@ -42,7 +43,7 @@ class _Pstat:
         self.state[name] = value
 
     def set_ctrl_mode(self, m): pass
-    def set_voltage(self, v): pass
+    def set_voltage(self, v): self.v_dc = float(v)   # the DC ReadZ settles on
     def set_cell(self, on): self.tk.events.append("cell on" if on else "cell off")
     def set_digital_out(self, value, mask):
         self.tk.events.append("edge high" if value else "edge low")
@@ -99,19 +100,23 @@ class _ReadZ:
         self.pstat.state["ich_filter"] = 1
         if f in self.tk.fail_f:
             return False
-        self.last = (f, randles(f))
+        # As the Reference 600 did (20261113_pitt-er-eis3): the first frequency at
+        # the stopped hold's potential, every later one at set_voltage's value.
+        first = self.last is None
+        held = getattr(getattr(self.tk.active, "sig", None), "v", self.pstat.v_dc)
+        self.last = (f, randles(f), held if first else self.pstat.v_dc)
         return True
 
 
 class _ZCurve:
     def __init__(self, tk, n): self.rows = []
     def add_point(self, readz, temp):
-        f, z = readz.last
-        self.rows.append((f, z.real, z.imag, abs(z), temp))
+        f, z, vdc = readz.last
+        self.rows.append((f, z.real, z.imag, abs(z), temp, vdc))
     def acq_data(self):
         return np.array(self.rows, dtype=[("zfreq", float), ("zreal", float),
                                           ("zimag", float), ("zmod", float),
-                                          ("temp", float)])
+                                          ("temp", float), ("vdc", float)])
 
 
 class _Tk:
@@ -267,3 +272,31 @@ def test_a_thread_that_will_not_stop_is_reported_and_blocks_the_next_start(
 def test_the_stop_wait_covers_the_slowest_frequency(tk):
     r = potentiostat._GamryEreisRunner(_settings(pitt_eis_f_low_hz=0.1))
     assert r.join_timeout_s() > ereis.ereis_point_s(0.1)
+
+
+def test_every_frequency_is_measured_at_the_steps_potential(tk):
+    """Seen on a film 2026-12-04, and in the 2026-11-13 dummy run's vdc: the first
+    frequency was at the step's potential and the rest at the FIRST step's, because
+    ReadZ holds the potentiostat's set_voltage, not set_vdc."""
+    _p, record = _run(_settings())
+    for st in record.steps:
+        rows = [r for r in record.impedance if r["step"] == st["index"]]
+        assert rows and all(r["vdc"] == pytest.approx(st["potential_set"])
+                            for r in rows), (st["index"], [r["vdc"] for r in rows])
+
+
+def test_a_sweep_away_from_the_steps_potential_is_said(tk, monkeypatch):
+    import logging
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    log = logging.getLogger("spec_echem.run")
+    log.addHandler(handler)
+    real = _Pstat.set_voltage
+    monkeypatch.setattr(_Pstat, "set_voltage",
+                        lambda self, v: real(self, 0.0))      # a DC that does not take
+    try:
+        _run(_settings())
+    finally:
+        log.removeHandler(handler)
+    assert any("not the step's" in r.getMessage() for r in records)

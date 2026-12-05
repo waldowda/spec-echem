@@ -27,6 +27,18 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   changed most (found from the data) against potential or charge. Steps are coloured
   dark to light in run order; the legend names at most five.
 
+### Fixed — PITT impedance sweeps ran at the first step's potential (2026-12-04)
+
+- On the Gamry, every sweep's first frequency was at the step's potential and every
+  later one at the run's FIRST step potential: ReadZ holds the potentiostat's
+  `set_voltage`, which was left at that value (its `set_vdc` is only an estimate). On a
+  film the DC current during the sweeps went to −12, −35 and −93 µA at +0.4, +0.6 and
+  +0.8 V and the absorbance went back toward the start: each sweep dedoped the film.
+  The driver now sets the step's potential before each sweep and warns if `vdc`
+  strays more than 10 mV from it. The data-format doc had read these `vdc` values as
+  "residuals"; corrected. Impedance in earlier files, after the first frequency of
+  each sweep, is at the first step's potential.
+
 ### Added — PITT and GITT steps are saved as the run goes (2026-12-04)
 
 - Each step goes into `{folder}_pitt.h5` / `_gitt.h5` once the step after it has

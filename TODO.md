@@ -43,8 +43,9 @@ The CHANGELOG says what shipped; git log says when.
       (10 kHz) to 3.21 kOhm (1 Hz) at all 5 steps, up and back; no range warning;
       14.5-14.7 s per sweep against an estimate of 13.9 s (5% low; it is a floor); the
       live Nyquist plot works; the first spectra of each step are no later after a
-      plot switch than at step 0 (first gap 0.14 s vs 0.19 s). vdc/idc are residuals
-      after the first frequency (`docs/data-format.md` §8). Still to do: item 5 below,
+      plot switch than at step 0 (first gap 0.14 s vs 0.19 s). Those sweeps were NOT at
+      the step's potential after the first frequency (fixed 2026-12-04, see
+      `docs/data-format.md` §8). Still to do: item 5 below,
       and item 4 (vmod = the setting, so rms vs peak needs a Framework EIS at 10 mV rms
       on the same dummy to compare).
       1. **Nyquist on Results:** a semicircle from Z' ~200 Ohm (10 kHz) to ~3210 Ohm

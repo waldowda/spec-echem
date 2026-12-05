@@ -2902,6 +2902,26 @@ _GAMRY_SWEEP_STATE = ("ich_offset_enable", "ich_offset", "ie_range", "ich_range"
 GAMRY_ZMOD_GUESS_OHM = 1.0e3
 
 
+# How far the DC potential the instrument reports during a sweep may sit from the
+# step's before it is a concern. The Reference 600 holds a step about +1 mV off; the
+# fault this guards against was 100-200 mV.
+GAMRY_SWEEP_VDC_TOL_V = 0.010
+
+
+def _say_if_vdc_strayed(rows, v):
+    """Warn when the instrument's own vdc during a sweep was not the step's
+    potential: then the impedance was measured somewhere else."""
+    vdc = [r["vdc"] for r in rows if r.get("ok") and math.isfinite(r.get("vdc", math.nan))]
+    if not vdc:
+        return
+    worst = max(vdc, key=lambda x: abs(x - v))
+    if abs(worst - v) > GAMRY_SWEEP_VDC_TOL_V:
+        get_run_logger().warning(
+            "Gamry impedance: the cell's DC potential during the sweep reached %+.4f V, "
+            "not the step's %+.4f V, so these impedances are not at the step's "
+            "potential and the film may have changed state.", worst, v)
+
+
 class _GamryEreisRunner(_GamryPittRunner):
     """The Gamry side of a PITT with impedance sweeps: the PITT runner, plus a
     frequency sweep between two hold curves, on this thread, with the cell left on at the hold's potential.
@@ -2989,6 +3009,13 @@ class _GamryEreisRunner(_GamryPittRunner):
                 temp = float(pstat.measure_temp())
             except Exception:  # noqa: BLE001 -- a column, not a reason to stop
                 temp = float("nan")
+            # The DC bias ReadZ holds is the potentiostat's set_voltage, NOT its
+            # set_vdc (an estimate, as set_idc is). Left at the run's first-step
+            # value, the Reference 600 measured the first frequency at the step's
+            # potential and every later one at that first value: a doped film was
+            # dedoped by every sweep (20261113_pitt-er-eis3 vdc; seen on a film
+            # 2026-12-04 as the absorbance going back during each sweep).
+            pstat.set_voltage(v)
             readz = tkp.ReadZ(pstat)
             for setter, value in (("set_gain", 1.0), ("set_inoise", 0.0),
                                   ("set_vnoise", 0.0), ("set_ienoise", 0.0),
@@ -2997,6 +3024,7 @@ class _GamryEreisRunner(_GamryPittRunner):
                                   ("set_idc", self._dc_current())):
                 getattr(readz, setter)(value)        # as the probe ran it
             zcurve = tkp.ZCurve(len(self.freqs) + 4)
+            swept = []
             zmod = self._zmod_first or GAMRY_ZMOD_GUESS_OHM
             n_rows = 0
             for j, f in enumerate(self.freqs):
@@ -3029,6 +3057,8 @@ class _GamryEreisRunner(_GamryPittRunner):
                 with self.cond:
                     self.z_points.append(row)
                     self.cond.notify_all()
+                swept.append(row)
+            _say_if_vdc_strayed(swept, v)
         finally:
             self._restore(pstat, state)
 

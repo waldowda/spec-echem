@@ -386,7 +386,10 @@ Gamry-only is TEMPORARY: the Autolab's FRA32M is under repair; add an Autolab dr
   curve thread (the base runner's `_service` hook), then restarts the hold at the same
   potential. **ReadZ leaves ie_range and the I filter moved; `_restore` puts them back
   and reads ie_range back, and RAISES (ending the run) if it cannot.** Never start a
-  hold curve before that restore. ReadZ.measure() blocks: Stop and Abort wait for the
+  hold curve before that restore. **ReadZ holds the DC at the potentiostat's
+  `set_voltage`, NOT `set_vdc`** (an estimate): set it to the step's potential before
+  every sweep, or the sweep runs at the first step's potential (2026-12-04: it did, and
+  dedoped a film each sweep). ReadZ.measure() blocks: Stop and Abort wait for the
   frequency in hand (up to ~30 s at 0.1 Hz) before the cell goes off.
 - A swept step's echem has a gap the length of its sweep; its dQ belongs to t <= hold_s.
 - **An error never costs the collected steps (2026-11-14):** `acquire_pitt` closes the
