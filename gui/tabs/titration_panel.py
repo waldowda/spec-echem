@@ -86,6 +86,18 @@ class TitrationPanel(QWidget):
             "either way, and both are in the table.")
         self.head_check.toggled.connect(self.redraw)
         row.addWidget(self.head_check)
+        # Requested 2026-12-04: a dQ/dE point sits at the midpoint of its step, half
+        # a step from either setpoint, which read as an offset. The bar shows the
+        # interval it averages over.
+        self.span_check = QCheckBox("show each step's interval", self)
+        self.span_check.setChecked(True)
+        self.span_check.setToolTip(
+            "dQ/dE: a horizontal bar from the step's starting to its ending measured E.\n"
+            "A step's dQ/dE is the capacitance averaged over that interval, so it is\n"
+            "drawn at the midpoint; forward and return steps over the same interval\n"
+            "then sit at the same potential.")
+        self.span_check.toggled.connect(self.redraw)
+        row.addWidget(self.span_check)
         row.addStretch()
         layout.addLayout(row)
 
@@ -291,6 +303,9 @@ class TitrationPanel(QWidget):
             style = dict(LEG_STYLE[role])
             if any(e is not None for e in errs):
                 style["yerr"] = errs
+            if self.span_check.isChecked():
+                style["xerr"] = [None if r.de is None else abs(r.de) / 2.0
+                                 for r in rows]
             curves.append((xs, ys, label, style))
             ring = [(r.e_mid, y) for r, y in zip(rows, ys) if r.reasons]
             flagged += len(ring)
@@ -304,7 +319,9 @@ class TitrationPanel(QWidget):
         ylabel = ("g(E) (states eV$^{-1}$ cm$^{-3}$)" if with_film
                   else "dQ/dE (F)")
         parts = ["x: the midpoint of each step, measured E",
-                 "bars: background model, integration, noise"]
+                 "vertical bars: background model, integration, noise"]
+        if self.span_check.isChecked():
+            parts.append("horizontal bars: the interval each step averages over")
         if not with_film:
             parts.append("no film size: set it on the Charge tab for g(E)")
         if flagged:

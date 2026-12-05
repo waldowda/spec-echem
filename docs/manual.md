@@ -398,7 +398,11 @@ What each step's numbers mean:
 
 - **E** is the *measured* potential, averaged over the end of the step, not the
   setpoint (the Reference 600 sits about 1 mV off it). **dE** is the change from
-  the step before, and dQ/dE is placed at the midpoint between the two.
+  the step before, and dQ/dE is placed at the midpoint between the two: it is the
+  capacitance averaged over that interval, and a forward and a return step over the
+  same interval then sit at the same potential (at each step's own E they would sit a
+  whole step apart, which reads as hysteresis). **show each step's interval** (on by
+  default) draws that interval as a horizontal bar.
 - **dQ** is the charge that flowed in the step, less the steady current at its end
   (I_ss, the leak) taken as flowing all step. The other possibility, a leak that
   rose steadily from the previous step's, is **dQ_ramp**; half the difference is

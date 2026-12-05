@@ -222,3 +222,25 @@ def test_the_pitt_and_gitt_tabs_have_a_cursor(win):
         assert panel.canvas.readout_on()
         panel.cursor_check.setChecked(False)
         assert not panel.canvas.readout_on()
+
+
+def test_dqde_can_show_the_interval_each_step_averages_over(win):
+    """Requested 2026-12-04: a dQ/dE point sits at its step's midpoint, half a step
+    from either setpoint. A horizontal bar, on by default, spans the interval."""
+    panel = _panel(win)
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("dqde"))
+    panel.redraw()
+
+    def spans():
+        out = []
+        for c in panel.canvas.ax.containers:
+            if getattr(c, "has_xerr", False):
+                bars = c.lines[2][0]                    # the x bars come first
+                out += [abs(seg[1][0] - seg[0][0]) for seg in bars.get_segments()]
+        return out
+
+    assert panel.span_check.isChecked()
+    got = spans()
+    assert got and all(w == pytest.approx(0.1, abs=0.01) for w in got)  # 0.1 V steps
+    panel.span_check.setChecked(False)
+    assert spans() == []

@@ -66,6 +66,12 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   integrated straight across the sweep, and the "end" spectrum was the one after the
   sweep. They now stop at the step's `hold_s`. The data in the file is unchanged.
 
+### Added — dQ/dE shows the interval each step averages over (2026-12-04)
+
+- A PITT dQ/dE point sits at the midpoint of its step, half a step from either
+  setpoint, which read as an offset. **show each step's interval** (on by default)
+  draws a horizontal bar from the step's starting to its ending measured E.
+
 ### Added — A cursor on the PITT and GITT tabs (2026-12-04)
 
 - The same "Cursor (read x, y)" box as on the fit plot above, for every view.
