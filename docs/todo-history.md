@@ -7,6 +7,18 @@ instrument nicknames reworded for the public repo. Open work lives in
 the record of what was closed. Section names that older docs and commit messages point
 to ("Live CV plot shows points…", "Figure output", the PITT history) are here.
 
+## Closed 2026-12-04 — PITT impedance on the Randles dummy, items 1-3
+
+Reference 600, UDC4 Randles side, 0.0 to +0.2 V in 100 mV, max hold 10 s, return leg,
+impedance at every potential, 10 kHz to 1 Hz at 5 per decade, 10 mV (2026-11-12/13).
+1. **Nyquist:** |Z| 202 Ohm (10 kHz) to 3.21 kOhm (1 Hz) at all 5 steps, up and back.
+2. **No range warning** in the log.
+3. **Time:** 14.5-14.7 s per sweep against an estimate of 13.9 s (5% low; a floor).
+The live Nyquist plot worked, and the first spectra of each step were no later after a
+plot switch than at step 0 (first gap 0.14 s vs 0.19 s). Those sweeps were NOT at the
+step's potential after the first frequency; fixed and confirmed on a film 2026-12-04
+(`docs/data-format.md` §8).
+
 ---
 
 Running list of planned work and deferred cleanups. (Active design/status notes live in CLAUDE.md.)

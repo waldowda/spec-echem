@@ -8,69 +8,60 @@ The CHANGELOG says what shipped; git log says when.
 
 ## Needs the rig
 
-- [ ] **PITT on a real film — the priority.** Runs end to end on both Gamrys and the
-      Autolab with dummies; cutoff-ended steps seen only on the Autolab (2026-10-19). The
-      cutoff is opt-in (default: fixed holds). Next: a film on the Reference 600, with the
-      return leg (kinetics vs hysteresis). A slow series-RC dummy (1 MOhm + 1 uF, tau 1 s,
-      0.15 V steps, 10% cutoff) would show the Gamry ending a step on the cutoff.
-      Open questions for films: judge the cutoff against the settled leak floor rather
-      than zero? A noise-floor check for the Gamry? PITT analysis (dQ per step, g(E))
-      waits until the user is ready.
-- [ ] **GITT on dummies, then a film.** Built 2026-10-29, tested on fakes only
-      (`spec_echem/gitt.py`, `docs/data-format.md` §6, probe results in
-      `docs/bench-2026-10-26.md`). The UDC4 Randles (tau 3 ms) looks like a resistor at
-      0.1 s, so use about **1000 uF** (electrolytic is fine for + pulses: + toward WE,
-      keep E under ~1 V):
+- [ ] **Real-film runs 2026-12-04 (Reference 600; runs `20261204_*`): what is left.**
+      An old film in an aqueous electrolyte, not degassed, Ag/AgCl pseudo-reference.
+      PITT (120 s holds, 18 steps), PITT with impedance, two GITTs; the analysis of all
+      of it is NOT yet at a working level (the user's judgement, 2026-12-04): a review
+      session with the user comes before any number from these runs is used.
+      Confirmed on the rig that night: curves chained past the 1000-point limit (PITT,
+      120 s holds); ReadZ held at the step's potential through every sweep
+      (`PITT-EIS3`: vdc within 1 mV, absorbance stable, no dedoping); steps saved as
+      the run goes, no `.partial` left, on PITT and GITT; the GITT window stop.
+      1. **PITT:** a run with the return leg (kinetics vs hysteresis); the cutoff on a
+         film (judge it against the settled leak floor rather than zero? a noise-floor
+         check for the Gamry?). Look for a blip in the step current at a chain join
+         (~90 s). An early first sample helps Q_head.
+      2. **PITT impedance:** rms vs peak amplitude (item 4 below); Stop mid-sweep
+         (item 5); a few steps swept down to ~0.05 Hz. The "current after the sweep is
+         not the current before it" warning fired on a 0.2 V step whose current was
+         still decaying at a few hundred nA (`PITT-EIS3`): loosen it for small,
+         decaying currents?
+      3. **GITT:** the film doped little below ~0.6 V in every run. With a +0.8 V stop,
+         50 uA pulses overshot the relaxed potential by 0.2-0.25 V and ended the run
+         at a relaxed +0.6 V (`GITT2`). Next: a smaller current (more pulses) or, if
+         the film tolerates it, a wider window. D passed its checks from the 4th pulse
+         on with 2 s pulses (10 s pulses failed every step); its value depends on the
+         thickness, still the 150 nm estimate. Relaxations drift down 120-190 uV/s at
+         60 s (the film loses charge at 0 A), so "relaxed" E is not equilibrium.
+      4. **GITT relaxation longer than one curve** (>~90 s at 0.1 s), to see the
+         chaining hold on the rig; none tonight exceeded 70 s.
+      5. **R_off of 2-3 kOhm vs Rs 175 Ohm from EIS:** the GITT's instant drop is mostly
+         fast film processes inside the first 0.1 s sample. What should the tab call it?
+- [ ] **GITT on dummies** (built 2026-10-29; a film ran first, 2026-12-04).
+      The UDC4 Randles (tau 3 ms) looks like a resistor at 0.1 s, so use about
+      **1000 uF** (electrolytic is fine for + pulses: + toward WE, keep E under ~1 V):
       1. **Series RC**, 1 kOhm + 1000 uF, +10 uA, 10 s pulses, 30 s relax, 3 pulses,
          window -0.1 to +0.5 V. Expect a 10 mV IR step at each pulse start and end, a
          10 mV/s ramp during pulses, flat relaxations: a 100 mV staircase. Discharge
          between runs.
       2. **Randles**: add 10 kOhm across the capacitor (tau 10 s); tick the dE/dt rule and
          the relaxations should end `relaxed` before 30 s.
-      3. **Window stop**: run 1 with the upper limit at +0.15 V; it must END in the 2nd
-         pulse with `e_limit`, cell off. Repeat with -10 uA and a lower limit
-         (`set_stop_v_min` is untried on hardware).
+      3. **Lower window stop**: -10 uA with a lower limit (`set_stop_v_min` is untried
+         on hardware; the upper stop worked on the film).
       4. **Autolab**: the same three. 10 uA should be quiet about the 0 A offset; 0.2 uA
          should warn. Check `pulse_s_applied` in `gitt_steps_json`.
-      Not built: return leg, end dedope, analysis (dQ, relaxed E, IR drop, D_ion).
-- [ ] **PITT impedance (ER-EIS) on the Randles dummy, then a film (Gamry; Autolab
-      parked, see Later).** Built 2026-11-12 as a box on the PITT, tested on fakes only
-      (`spec_echem/ereis.py`, `docs/data-format.md` §8). On the Reference 600, UDC4
-      Randles side (200 Ohm + 3010 Ohm || 1 uF), Python mode, PITT only: 0.0 to +0.2 V in
-      100 mV (3 steps), cutoff off, max hold 10 s, also step back down, impedance ticked:
-      every potential, 10 kHz to 1 Hz at 5 per decade, 10 mV.
-      **Ran 2026-11-12/13, forward twice, then with the return leg:** |Z| 202 Ohm
-      (10 kHz) to 3.21 kOhm (1 Hz) at all 5 steps, up and back; no range warning;
-      14.5-14.7 s per sweep against an estimate of 13.9 s (5% low; it is a floor); the
-      live Nyquist plot works; the first spectra of each step are no later after a
-      plot switch than at step 0 (first gap 0.14 s vs 0.19 s). Those sweeps were NOT at
-      the step's potential after the first frequency (fixed 2026-12-04, see
-      `docs/data-format.md` §8). Still to do: item 5 below,
-      and item 4 (vmod = the setting, so rms vs peak needs a Framework EIS at 10 mV rms
-      on the same dummy to compare).
-      1. **Nyquist on Results:** a semicircle from Z' ~200 Ohm (10 kHz) to ~3210 Ohm
-         (1 Hz), top at -Z'' ~1505 Ohm near 53 Hz, the same at every step and on the
-         way back. The run log gives |Z| at both ends per step.
-      2. **No range warning in the log** ("current after the impedance sweep ... is not
-         the current before it"); `current_before_sweep_A` / `_after_` in
-         `pitt_steps_json` agree (~31 uA at +0.1 V).
-      3. **Time:** compare the Parameters estimate with `sweep_s` per step.
-      4. **Amplitude units:** read `vmod`/`imod` (if present) in a step's `impedance/`:
-         10 mV rms or peak?
+      Not built: a return leg, an end dedope.
+- [ ] **PITT impedance (ER-EIS), Gamry; Autolab parked (see Later).** Built
+      2026-11-12, run on the Randles dummy 2026-11-12/13 and on a film 2026-12-04
+      (above). Still to do:
+      4. **Amplitude units:** `vmod` = the setting, so rms vs peak needs a Framework EIS
+         at 10 mV rms on the same dummy to compare.
       5. **Stop mid-sweep:** the frequency in hand finishes, `sweep_end` = stopped, cell
          off.
-      Then a film. **Analysis:** a design exists (kept outside the repo, 2026-11-14).
-      Built: `spec_echem/impedance.py` (C'(w), plateau test, model-free Rs and Cdl,
-      Randles fit; NOT -1/(w Z''), which diverges with any DC path) and, 2026-11-17,
-      `spec_echem/pitt_analysis.py` + the PITT tab (dQ/dE with the head, g(E),
-      Q(E), hysteresis, the sweeps). Not built, waiting on a real film: the
-      transmission-line step fit (a better head, tau_d, D), the impedance film models
-      (Cmu, R_ion), the PITT / EIS / CV cross-check. GITT analysis and its tab built
-      2026-11-20, with every-step views on PITT and GITT; on the rig, a GITT with
-      ~1 s pulses for a valid D. On the first film:
-      is Q_head small (then the step fit can wait), and does C' plateau?
-      What a first film run should include: an early first sample, and on a few steps
-      a sweep down to ~0.05 Hz.
+      **Analysis:** built: `spec_echem/impedance.py`, `pitt_analysis.py`, the PITT and
+      GITT tabs. Not built: the transmission-line step fit (a better head, tau_d, D),
+      the impedance film models (Cmu, R_ion), the PITT / EIS / CV cross-check. Is
+      Q_head small on a film, and does C' plateau?
 - [ ] **Charge tab on a fresh run:** every view, the CSV, and a step that genuinely
       fails the 5 tau or drift check.
 - [ ] **Sample the current faster in the first second of a chrono step** (as PITT's fast
@@ -138,6 +129,9 @@ The CHANGELOG says what shipped; git log says when.
       about the v0.3.0/v0.3.1 archives (they predate both rewrites).
 
 ## Code, no rig needed
+
+- [ ] **3 test failures in the Win11 base env** (they pass on the Mac). Get the
+      failing names and output from that box first.
 
 - [ ] **Look for O₂ reduction in the −0.5 V dedoping holds (2026-11-20).** When the
       bench test runs are analysed, check the end of each dedoping hold. A film's

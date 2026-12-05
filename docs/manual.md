@@ -222,6 +222,9 @@ thickness** above.
   of film when the film size is filled in.
 - **Number of pulses** and **Relax at 0 A for** — the relaxation should be long
   enough for the potential to stop drifting, or the "equilibrium" curve is not one.
+  A film that loses charge on its own (a steady leak, e.g. in an electrolyte that is
+  not degassed) never stops drifting down at 0 A; the GITT tab's drift and C_leak
+  columns show how much that matters.
 - **Rest before the first pulse** — at 0 A, to record where the film starts.
 - **End a relaxation early once dE/dt is below …** (off by default) — like the PITT
   cutoff: it saves time on a film that settles quickly. dE/dt is a straight-line fit
@@ -229,7 +232,16 @@ thickness** above.
 - **Stop below / Stop above** — the safety window. **The run ends** the moment the
   potential leaves it. A current source drives the potential wherever it has to,
   and a film that runs out of capacity can be pushed into electrolyte breakdown.
-  Set the window to the potentials the film can tolerate.
+  Set the window to the potentials the film can tolerate. It applies DURING the
+  pulses, and a pulse drives the potential above where it relaxes to: by the
+  instant drop (current × the R_off on the GITT tab) plus the film's own response.
+  On a film on the Reference 600 (2026-12-04), 50 µA pulses rose 0.2–0.25 V above
+  the relaxed potential, so a +0.8 V limit ended the run once the film had relaxed
+  to +0.6 V. To reach further, use a smaller current (more pulses), or a wider
+  window if the film tolerates it.
+- **Pulse length and D** — D is only valid for a pulse much shorter than L²/D. On
+  that film, 10 s pulses failed this at every step and 2 s pulses passed from the
+  fourth step on; start around 1–2 s.
 - **Charge cap** — the total charge of all pulses together. Start refuses a plan that
   exceeds it. It mainly catches a units slip (µA typed as mA).
 - **Spectra at full rate for …** — after each pulse starts and again after it ends,
