@@ -4061,11 +4061,11 @@ def test_the_film_size_status_is_an_estimate_by_default_and_saved(window):
     assert window.collect_settings()["film_size_status"] == "measured"
 
 
-def test_the_live_nyquist_plot_is_square_with_one_scale(canvas):
+def test_the_live_nyquist_plot_fits_each_axis_to_its_data(canvas):
     """Reported 2026-12-04: during a PITT impedance sweep the live Nyquist plot did
-    not autoscale in x; then, with the box fitted to the data, a sweep whose Z'
-    barely moved was a tall thin strip. Now a square box, the same span on both
-    axes, every point inside, Z' starting at the data."""
+    not autoscale in Z'; then equal ohm scales made a sweep whose Z' barely moves a
+    thin strip or a mostly empty plot. Each axis now fits its own data, with a small
+    margin, in the canvas's own shape."""
     import numpy as np
     canvas.fig.set_size_inches(10, 3)
     w = np.linspace(0.0, np.pi / 2, 26)
@@ -4074,21 +4074,17 @@ def test_the_live_nyquist_plot_is_square_with_one_scale(canvas):
     canvas.update_live_line(zr, zi, "Z′", "−Z″", title="t",
                             y_unit="Ω", x_unit="Ω", equal_aspect=True)
     canvas.fig.canvas.draw()
-    (x0, x1), (y0, y1) = canvas.ax.get_xlim(), canvas.ax.get_ylim()
-    assert x1 - x0 == pytest.approx(y1 - y0)
-    assert x0 <= zr.min() < x0 + 0.1 * (x1 - x0) and x1 >= zr.max()
-    assert y0 <= 0.0 and y1 >= zi.max()
-    pos = canvas.ax.get_position()
-    fw, fh = canvas.fig.get_size_inches()
-    assert pos.width * fw == pytest.approx(pos.height * fh, rel=0.01)
+    for (lo, hi), d in ((canvas.ax.get_xlim(), zr), (canvas.ax.get_ylim(), zi)):
+        assert lo < d.min() and hi > d.max()
+        assert (hi - lo) < 1.25 * (d.max() - d.min()), (lo, hi)
+    assert canvas.ax.get_aspect() == "auto" and canvas.ax.get_box_aspect() is None
 
 
-def test_a_saved_nyquist_is_square_with_one_scale(canvas):
-    import numpy as np
+def test_a_saved_nyquist_fits_each_axis_to_its_data(canvas):
     import pandas as pd
     df = pd.DataFrame({"zreal": [175.0, 180.0, 200.0], "zimag": [-10.0, -900.0, -4000.0],
                        "ok": [1, 1, 1]})
     canvas.show_nyquist(df, title="t")
-    (x0, x1), (y0, y1) = canvas.ax.get_xlim(), canvas.ax.get_ylim()
-    assert x1 - x0 == pytest.approx(y1 - y0)
-    assert canvas.ax.get_box_aspect() == 1
+    x0, x1 = canvas.ax.get_xlim()
+    assert x0 < 175.0 and x1 > 200.0 and (x1 - x0) < 1.25 * 25.0
+    assert canvas.ax.get_aspect() == "auto"

@@ -49,13 +49,13 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   name that is swapped in, so the finished file is unchanged. A write that finds the
   file busy (the tab reading it) is retried at the next step.
 
-### Fixed — Nyquist plots are square, with one scale on both axes (2026-12-04)
+### Fixed — Nyquist plots fit each axis to the data (2026-12-04)
 
 - During a PITT impedance sweep, Z′ spanned about −2 to +5.5 kΩ for data from 0.2 to
-  3.2 kΩ: the equal scales were kept by widening Z′ to the canvas's shape. Fitting the
-  box to the data instead made a sweep whose Z′ barely moves a tall thin strip. The
-  live and the Analysis-tab Nyquist plots now have a square box and the same span on
-  both axes, Z′ starting at the data's lowest value and −Z″ at zero.
+  3.2 kΩ: equal ohm scales were kept by widening Z′ to the canvas's shape. Equal
+  scales are dropped: the live and the Analysis-tab Nyquist plots keep the canvas's
+  shape and fit each axis to its own data with a small margin. A semicircle no longer
+  looks round unless the two spans happen to match; read the axes.
 
 ### Fixed — A swept PITT step is analysed over its hold only (2026-12-04)
 

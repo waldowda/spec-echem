@@ -431,9 +431,7 @@ def test_the_live_plot_shows_the_sweep_as_a_nyquist_then_the_next_hold(window):
     try:
         tab._update_live_echem()
         assert canvas.ax.get_xlabel().startswith("Z\u2032")
-        assert canvas.ax.get_box_aspect() == 1           # square, one scale
-        (x0, x1), (y0, y1) = canvas.ax.get_xlim(), canvas.ax.get_ylim()
-        assert x1 - x0 == pytest.approx(y1 - y0)
+        assert canvas.ax.get_aspect() == "auto"         # each axis fits its data
         assert list(canvas._live_line.get_xdata()) == [202.0]
         assert list(canvas._live_line.get_ydata()) == [5.0]
         assert "Sweep 1 of" in canvas._live_text.get_text()
