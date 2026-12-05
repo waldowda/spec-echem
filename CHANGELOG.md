@@ -27,6 +27,18 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   changed most (found from the data) against potential or charge. Steps are coloured
   dark to light in run order; the legend names at most five.
 
+### Fixed — Gamry holds longer than 100 s kept only their first 100 s (2026-12-04)
+
+- MEASURED on the Reference 600: a Gamry curve returns at most 1000 points. A PITT
+  with a 120 s hold at 0.1 s recorded exactly 1000 samples per step, all ending at
+  100.0 s, while the hold ran on for 20 s unrecorded. Every Gamry curve is now
+  capped at 900 points (`GAMRY_CURVE_MAX_POINTS`), and a longer hold or relaxation
+  runs as curves chained at the same setpoint, cell on. A GITT relaxation over the
+  limit would have read as the potential-window stop and switched the cell off; a
+  pulse longer than one curve is refused with a message.
+- The PITT analysis ends a step's hold at a gap only on a step swept for impedance;
+  elsewhere a gap is a chained curve and the samples after it still count.
+
 ### Changed — Mid-run, the PITT and GITT views say when they fill in (2026-12-04)
 
 - During a run the PITT tab read "This run has no PITT staircase", and the upper

@@ -5,9 +5,10 @@ Reads a `{folder}_pitt.h5` (docs/data-format.md §5) and never writes to it. The
 numbers are derived, so they go to a CSV beside the run, not into the archive.
 
 Per step (step k goes from E_{k-1} to E_k):
-  - the hold window: the samples before the first gap longer than `gap_factor`
-    sample periods. On a step swept for impedance the sweep is that gap, and the
-    samples after it are not part of the step's charge;
+  - the hold window: on a step swept for impedance, the samples before the first
+    gap longer than `gap_factor` sample periods -- the sweep is that gap, and the
+    samples after it are not part of the step's charge. Any other step keeps every
+    sample: a gap there is a Gamry curve restarting mid-hold, cell on (2026-12-04);
   - E_k, the MEASURED potential over the tail, never the setpoint (the Reference
     600 sits about +1 mV off);
   - I_ss, the steady (leak) current over the tail, tail = min(tail_s, 0.2 x the hold);
@@ -135,7 +136,13 @@ def analyse_pitt_step(row, time, current, potential, prev=None, area_cm2=None,
     v_all = np.asarray(potential, dtype=float)
     finite = np.isfinite(t_all) & np.isfinite(i_all) & np.isfinite(v_all)
     t_all, i_all, v_all = t_all[finite], i_all[finite], v_all[finite]
-    keep = hold_window(t_all, gap_factor)
+    # Only a swept step has a sweep to leave out. Elsewhere a gap is a Gamry curve
+    # chained at the same setpoint (GAMRY_CURVE_MAX_POINTS), and cutting there threw
+    # away the rest of the hold.
+    if row.get("sweep_end") is not None:
+        keep = hold_window(t_all, gap_factor)
+    else:
+        keep = np.ones(t_all.size, dtype=bool)
     t, i, v = t_all[keep], i_all[keep], v_all[keep]
 
     out = dict(index=int(row["index"]), role=row.get("role"),

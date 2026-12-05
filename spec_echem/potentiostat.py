@@ -2488,6 +2488,14 @@ class ExternalPotentiostat(Potentiostat):
 # from a probe bug that ran beside it; not separated). Tests lower it.
 GAMRY_PITT_MIN_PERIOD_S = 0.1
 
+# The most points one Gamry curve is built for. MEASURED on the Reference 600
+# (2026-12-04, 20261204_PITT1): curves built for 1250 points at 0.1 s handed back
+# 1000 and no more -- every step's samples ended at 100 s while the hold ran on, and
+# the curve was never seen to end, so it was never restarted. Whether the limit is
+# the toolkit's buffer or the curve's is not known; below it, either way, a curve
+# ENDS and the runner chains the next one at the same setpoint, cell on.
+GAMRY_CURVE_MAX_POINTS = 900
+
 
 # Gamry curve threads that did not stop when asked (see pitt_end). While one lives it
 # may hold the cell on and its toolkitpy session open, so no new Gamry run starts.
@@ -2514,11 +2522,13 @@ class _GamryPittRunner:
         self.settings = settings
         self.period = max(float(settings.get("chrono_delta_time", 0.1)),
                           GAMRY_PITT_MIN_PERIOD_S)
-        # Each curve outlasts any hold acquire_pitt can ask for, so it is ended by
-        # Python's step-end rule; one that runs out anyway is restarted in place.
+        # A curve is ended by Python's step-end rule, or runs out and is restarted
+        # in place. A hold longer than GAMRY_CURVE_MAX_POINTS periods is several
+        # curves end to end: past that, the points stopped arriving (2026-12-04).
         hold = max(float(settings.get("pitt_max_hold_s", 120.0)),
                    float(settings.get("pitt_end_dedope_time_s", 30.0)))
-        self.repeats = int(math.ceil((hold + 5.0) / self.period))
+        self.repeats = min(int(math.ceil((hold + 5.0) / self.period)),
+                           GAMRY_CURVE_MAX_POINTS)
         self.cond = threading.Condition()
         self.points = []           # (step, t_in_step, t_since_on, vf, im)
         self.served = 0
@@ -2825,9 +2835,19 @@ class _GamryGittRunner(_GamryPittRunner):
         if self.e_stopped:
             return None, None, time.perf_counter()
         n_pulse = int(round(step.pulse_s / self.period)) if step.pulse_s > 0 else 0
-        values, repeats = [0.0], [self.n_tail]
+        if n_pulse > GAMRY_CURVE_MAX_POINTS - 10:
+            raise RuntimeError(
+                "a %.0f s GITT pulse is %d points at %.3g s, more than one Gamry curve "
+                "returns (%d); use a shorter pulse or a longer sample period." % (
+                    step.pulse_s, n_pulse, self.period, GAMRY_CURVE_MAX_POINTS))
+        # The relaxation is capped so the curve stays under the limit; one that runs
+        # its full length carries on at 0 A in the next curve (_after_curve_ended).
+        # Uncapped, a curve longer than the limit returned too few points and read
+        # as the potential stop: cell off, run ended.
+        n_tail = min(self.n_tail, GAMRY_CURVE_MAX_POINTS - n_pulse)
+        values, repeats = [0.0], [n_tail]
         if n_pulse:
-            values, repeats = [step.current, 0.0], [n_pulse, self.n_tail]
+            values, repeats = [step.current, 0.0], [n_pulse, n_tail]
             self.gitt_pulses[step.index] = 0.0     # grows as _harvest sees points
         signal = self._signal(pstat, values, repeats)
         pstat.set_signal_array2(signal)

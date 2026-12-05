@@ -202,3 +202,15 @@ def test_the_noise_term_matches_a_monte_carlo():
     draws = [_step(T, clean + sigma * rng.normal(size=T.size), v) for _ in range(400)]
     spread = np.std([r.dq for r in draws])
     assert np.median([r.u_noise for r in draws]) == pytest.approx(2 * spread, rel=0.15)
+
+
+def test_only_a_swept_step_ends_its_hold_at_a_gap():
+    """A gap in an unswept step is a Gamry curve chained mid-hold (2026-12-04): the
+    samples after it are still the hold. On a swept step the gap is the sweep."""
+    t = np.r_[np.arange(1, 901) * 0.1, 90.0 + 0.8 + np.arange(300) * 0.1]
+    i = 1e-6 * np.exp(-t / 10.0)
+    v = np.full(t.size, 0.1)
+    plain = _step(t, i, v)
+    assert plain.n_dropped == 0 and plain.n_used == t.size
+    swept = _step(t, i, v, row=_row(sweep_end="complete"))
+    assert swept.n_dropped == 300

@@ -739,9 +739,13 @@ about where the film starts switching — worth noting before you hide it.
 Code: `spec_echem/pitt_analysis.py`, `analyse_pitt_step`. Step k goes from the
 potential of step k−1 to its own setpoint. Time is the step's own clock.
 
-**Which samples count.** The hold is the samples before the first gap longer than 5
-sample periods. On a step swept for impedance the sweep is that gap, and the samples
-after it are left out of the charge (the table counts them).
+**Which samples count.** Every sample of the step, except on a step swept for
+impedance: there the hold is the samples before the first gap longer than 5 sample
+periods, the sweep is that gap, and the samples after it are left out of the charge
+(the table counts them). A gap in any other step is the Gamry starting a new curve
+mid-hold, at the same potential with the cell on, and the samples after it still
+count. A Gamry curve returns at most 1000 points, so a hold longer than 90 s at
+0.1 s runs as several curves end to end.
 
 **The tail** is the last min(5 s, 0.2 × hold) of the step. Over it:
 

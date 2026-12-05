@@ -2354,6 +2354,8 @@ class _GCurve:
         self.n_final = self._n()
     def acq_data(self):
         n = self.n_final if self.n_final is not None else self._n()
+        if self.tk.acq_cap is not None:
+            n = min(n, self.tk.acq_cap)     # the curve runs on; no more points arrive
         P, tk = self.sig.period, self.tk
         rows = [((k + 1) * P, self.sig.v + 0.0013,
                  (self.dv / 1e3) * np.exp(-(k + 1) * P / tk.tau)
@@ -2366,8 +2368,8 @@ class _GCurve:
 class _GTk:
     PSTATMODE = 1
     BIAS_NONE = 0
-    def __init__(self, tau=0.05, r_leak=None):
-        self.tau, self.r_leak = tau, r_leak
+    def __init__(self, tau=0.05, r_leak=None, acq_cap=None):
+        self.tau, self.r_leak, self.acq_cap = tau, r_leak, acq_cap
         self.events, self.curves, self.valid, self.closed = [], [], True, 0
     def toolkitpy_init(self, name): pass
     def toolkitpy_close(self): self.closed += 1
@@ -2413,6 +2415,22 @@ def test_the_gamry_pitt_runs_one_curve_per_step_with_the_cell_held_on(gamry_pitt
     assert tk.curves == pytest.approx([0.0, 0.1, 0.2])        # one curve per step
     assert tk.closed == 1
     assert record.completed and len(record.steps) == 3
+
+
+def test_a_hold_longer_than_one_gamry_curve_keeps_every_sample(gamry_pitt,
+                                                               monkeypatch):
+    """Seen on the Reference 600 (2026-12-04): with a 120 s hold at 0.1 s, every
+    step's samples ended at 100 s (1000 points) and the hold ran on blind. Curves are
+    now capped below that and chained at the same setpoint."""
+    tk = gamry_pitt(acq_cap=50)                        # 0.5 s of points per curve
+    monkeypatch.setattr(potentiostat, "GAMRY_CURVE_MAX_POINTS", 40)
+    p, record = _run_gamry(_gamry_settings(pitt_cutoff_enabled=False,
+                                           pitt_max_hold_s=1.0))
+    steps = np.asarray(record.echem_step)
+    t = np.asarray(record.echem_t_in_step, dtype=float)
+    for k in range(3):
+        assert np.nanmax(t[steps == k]) > 0.85, k      # not stopped at 0.5 s
+    assert len(tk.curves) > 3                          # chained within steps
 
 
 def test_a_decaying_step_ends_at_its_cutoff_long_before_the_max_hold(gamry_pitt):
@@ -3085,6 +3103,8 @@ class _CiivCurve:
         self.n_final = self._n()
     def acq_data(self):
         n = self.n_final if self.n_final is not None else self._n()
+        if self.tk.acq_cap is not None:
+            n = min(n, self.tk.acq_cap)
         P = self.sig.period
         rows = [((k + 1) * P, self.sig.at(k) * self.tk.r, self.sig.at(k), 0)
                 for k in range(n)]
@@ -3094,8 +3114,8 @@ class _CiivCurve:
 
 class _GTk2:
     PSTATMODE, GSTATMODE, BIAS_NONE = 1, 2, 0
-    def __init__(self, r=1e4):
-        self.r = r
+    def __init__(self, r=1e4, acq_cap=None):
+        self.r, self.acq_cap = r, acq_cap
         self.events, self.curves, self.closed = [], [], 0
     def toolkitpy_init(self, name): pass
     def toolkitpy_close(self): self.closed += 1
@@ -3150,6 +3170,19 @@ def test_the_gamry_gitt_runs_one_pulse_then_zero_curve_per_step(gamry_gitt):
     for values, repeats in tk.curves:
         assert values == pytest.approx((10e-6, 0.0)) and repeats[0] == 5
     assert p.gitt_pulse_actual() == pytest.approx({0: 0.05, 1: 0.05})
+
+
+def test_a_relaxation_longer_than_one_gamry_curve_is_not_read_as_the_stop(
+        gamry_gitt, monkeypatch):
+    """A curve returning fewer points than it was built for reads as the potential
+    stop. Uncapped, a long relaxation hit the 1000-point limit seen on the
+    Reference 600 (2026-12-04) and would have switched the cell off mid-run."""
+    tk, _ranges = gamry_gitt(acq_cap=45)
+    monkeypatch.setattr(potentiostat, "GAMRY_CURVE_MAX_POINTS", 40)
+    p, record = _run_gamry_gitt(_gamry_gitt_settings(gitt_relax_s=0.6))
+    assert record.completed, [st["end_reason"] for st in record.steps]
+    assert "cell off" == [e for e in tk.events if e in ("cell on", "cell off")][-1]
+    assert all(sum(rep) <= 40 for _v, rep in tk.curves)
 
 
 def test_the_instrument_potential_stop_ends_the_run_with_the_cell_off(gamry_gitt):
