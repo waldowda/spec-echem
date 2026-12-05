@@ -78,8 +78,14 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   one, so on a PITT run it fitted nothing. PITT steps are now fitted, and have a
   place: the Kinetics plot draws them at their setpoints, the forward and return
   legs as separate series ("PITT forward", "PITT return", also in All fits). The
-  end dedope has no place and is named as left out. The two dQ/dE checkboxes on
+  end dedope has no place, is named as left out, and is not fitted by Fit all. The two dQ/dE checkboxes on
   the PITT tab now show on the dQ/dE view only.
+
+### Changed — The baseline and a PITT's end dedope are listed last (2026-12-04)
+
+- In the Analysis tab's segment list, the pre-dedope ("— baseline") and a PITT's
+  end dedope ("— end dedope") now come after the steps. They are still there to
+  look at and to fit on their own; Fit all leaves both out.
 
 ### Added — A cursor on the PITT and GITT tabs (2026-12-04)
 

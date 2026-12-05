@@ -392,15 +392,21 @@ def test_kinetics_plots_each_pitt_leg_at_its_steps_potentials(window, tmp_path):
     assert fwd == [0.1, 0.2, 0.3] and ret == [0.1, 0.2]
     assert [v for d, v in legs.values() if d == "PITT dedope"] == [None]
 
+    # Requested 2026-12-04: the end dedope is listed last, labelled, and Fit all
+    # leaves it out as it does the pre-dedope.
+    dedope = [label for label, (d, _v) in legs.items() if d == "PITT dedope"][0]
+    last = tab.segment_combo.count() - 1
+    assert tab.segment_combo.itemData(last) == dedope
+    assert tab.segment_combo.itemText(last).endswith("\u2014 end dedope")
     with patch.object(QMessageBox, "warning", lambda *a: None):
         tab.on_fit_all()
+    assert dedope not in tab._fits and len(tab._fits) == 5
     tab._draw_ladder()
     ax = tab.ladder_canvas.ax
     names = [t.get_text() for t in ax.get_legend().get_texts()]
     assert "current (PITT forward)" in names and "current (PITT return)" in names
     assert ax.get_xlabel() == "PITT step potential (V)"
     notes = " ".join(t.get_text() for t in tab.ladder_canvas.fig.texts)
-    dedope = [label for label, (d, _v) in legs.items() if d == "PITT dedope"][0]
     assert dedope in notes
 
 
