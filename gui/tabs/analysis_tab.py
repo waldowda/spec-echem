@@ -115,6 +115,12 @@ def _ratio_ci95(ratio, numerator, denominator):
 
 # The three traces fitted per segment, in table order.
 TRACES = ("absorbance", "current", "charge")
+# The series of the Kinetics plot, in legend order. A PITT's legs are series of
+# their own, at each step's setpoint (2026-12-04). Rising legs draw solid with
+# circles, falling ones dashed with squares.
+PITT_LEGS = ("PITT forward", "PITT return")
+LADDER_DIRECTIONS = ("doping", "dedoping") + PITT_LEGS
+RISING = ("doping", "PITT forward")
 
 # One color per trace, so doping and dedoping of the SAME trace are visibly a pair
 # rather than two unrelated series.
@@ -1255,6 +1261,11 @@ class AnalysisTab(QWidget):
             return "doping"
         if seg.data_type == DATA_TYPE_PREDEDOPING:
             return "pre-dedoping"
+        if seg.data_type == DATA_TYPE_PITT:
+            # The step's leg, from its group in the .h5: "PITT forward", "PITT
+            # return" or "PITT dedope" -- each leg is its own series on Kinetics.
+            role = self._pitt_step_attrs(seg.label).get("role")
+            return f"PITT {role}" if role else "PITT"
         return "dedoping"
 
     def _ladder_potential(self, seg):
@@ -1267,7 +1278,14 @@ class AnalysisTab(QWidget):
         doped first, which is also the comparison the bench notes actually make.
 
         Pre-dedoping returns None: it is a single baseline, not a rung on the ladder.
+
+        A PITT forward or return step sits at its own setpoint (requested
+        2026-12-04), each leg a series of its own. The end dedope has no rung.
         """
+        if seg is not None and seg.data_type == DATA_TYPE_PITT:
+            if self._direction_for(seg) not in PITT_LEGS:
+                return None
+            return self.win.segment_potential(seg)
         return self.win.doped_to(seg)
 
     def _needs_review_spread(self, series, flags):
@@ -1379,14 +1397,14 @@ class AnalysisTab(QWidget):
                 errors[name] = errs
             styles[name] = {
                 "color": TRACE_COLORS.get(trace, None),
-                "linestyle": "-" if direction == "doping" else "--",
-                "marker": "o" if direction == "doping" else "s",
+                "linestyle": "-" if direction in RISING else "--",
+                "marker": "o" if direction in RISING else "s",
             }
 
         if quantity == "ratio":
             hide_flagged = self.hide_flagged_check.isChecked()
             hidden = 0
-            for direction in ("doping", "dedoping"):
+            for direction in LADDER_DIRECTIONS:
                 vals, errs, present = [np.nan] * len(xs), [np.nan] * len(xs), False
                 flagged = [False] * len(xs)
                 for x, d, _label, fits in rows:
@@ -1425,7 +1443,7 @@ class AnalysisTab(QWidget):
             for trace in TRACES:
                 if not self.trace_checks[trace].isChecked():
                     continue
-                for direction in ("doping", "dedoping"):
+                for direction in LADDER_DIRECTIONS:
                     vals, errs = [np.nan] * len(xs), [np.nan] * len(xs)
                     flagged = [False] * len(xs)
                     present = False
@@ -1492,7 +1510,11 @@ class AnalysisTab(QWidget):
         footnote = ("excluding " + ", ".join(excluded) +
                     " - these are choices made here, not fit failures"
                     ) if excluded else ""
-        self.ladder_canvas.plot_series(xs, series, "Potential doped to (V)", ylabel,
+        pitt = [r[1] in PITT_LEGS for r in rows]
+        xlabel = ("PITT step potential (V)" if all(pitt) else
+                  "Potential doped to, or PITT step potential (V)" if any(pitt) else
+                  "Potential doped to (V)")
+        self.ladder_canvas.plot_series(xs, series, xlabel, ylabel,
                                        title=title, styles=styles, yerr=errors,
                                        flags=flags, footnote=footnote,
                                        logy=self.log_y_check.isChecked())

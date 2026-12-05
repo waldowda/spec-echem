@@ -355,6 +355,55 @@ def test_fit_all_fits_every_pitt_step(window, tmp_path):
     assert sorted(tab._fits) == sorted(results)
 
 
+def test_kinetics_plots_each_pitt_leg_at_its_steps_potentials(window, tmp_path):
+    """Requested 2026-12-04: PITT steps on the Kinetics plot, the forward and return
+    legs as separate series (joined, they would zigzag); the end dedope has no rung
+    and is named as left out."""
+    from unittest.mock import patch
+    from qtpy.QtWidgets import QMessageBox
+    from spec_echem.acquisition import acquire_pitt
+    from spec_echem.data import write_pitt_h5
+    from spec_echem.fakes import FakePittPotentiostat, FakeSpectrometer
+    from spec_echem.pitt import pitt_plan
+    from spec_echem.settings import DEFAULT_SETTINGS
+
+    s = dict(DEFAULT_SETTINGS, pitt_enabled=True, pitt_start_v=0.1, pitt_stop_v=0.3,
+             pitt_step_mv=100.0, pitt_return=True, pitt_end_dedope=True,
+             pitt_end_dedope_v=0.0, pitt_end_dedope_time_s=1.0,
+             pitt_min_hold_s=1.0, pitt_max_hold_s=1.0, pitt_fast_s=0.1,
+             pitt_slow_interval_s=0.1, chrono_delta_time=0.05)
+    spec = FakeSpectrometer()
+    wl = spec.wavelengths()[1]
+    record = acquire_pitt(spec, FakePittPotentiostat(r_leak=3210.0), pitt_plan(s), s)
+    write_pitt_h5(record, np.full(wl.size, 100.0), np.full(wl.size, 40000.0), wl,
+                  tmp_path, "20261204_pitt", settings=s)
+    folder = tmp_path / "20261204_pitt"
+    results, by_label, _e, _ = window.results_tab._read_segments(
+        window.results_tab._discover(folder)[0])
+    window.results, window.segments_by_label = results, by_label
+    window.run_folder, window.loaded_run_settings = folder, s
+    window._potential_cache.clear()
+    tab = window.analysis_tab
+    tab.refresh_segments()
+    legs = {label: (tab._direction_for(seg), tab._ladder_potential(seg))
+            for label, seg in by_label.items()}
+    fwd = sorted(round(v, 3) for d, v in legs.values() if d == "PITT forward")
+    ret = sorted(round(v, 3) for d, v in legs.values() if d == "PITT return")
+    assert fwd == [0.1, 0.2, 0.3] and ret == [0.1, 0.2]
+    assert [v for d, v in legs.values() if d == "PITT dedope"] == [None]
+
+    with patch.object(QMessageBox, "warning", lambda *a: None):
+        tab.on_fit_all()
+    tab._draw_ladder()
+    ax = tab.ladder_canvas.ax
+    names = [t.get_text() for t in ax.get_legend().get_texts()]
+    assert "current (PITT forward)" in names and "current (PITT return)" in names
+    assert ax.get_xlabel() == "PITT step potential (V)"
+    notes = " ".join(t.get_text() for t in tab.ladder_canvas.fig.texts)
+    dedope = [label for label, (d, _v) in legs.items() if d == "PITT dedope"][0]
+    assert dedope in notes
+
+
 def test_the_pitt_row_is_ticked_when_its_steps_report(window):
     """The list has one 'PITT' row; the steps report as 'PITT 0', 'PITT 1', ... so
     the row never got its tick, though the run had finished (2026-10-17)."""

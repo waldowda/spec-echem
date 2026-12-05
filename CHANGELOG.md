@@ -74,10 +74,12 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ### Fixed — Fit all segments said a PITT run had no usable data (2026-12-04)
 
-- It fits only segments with a place on the Kinetics plot, and no PITT step has
-  one, so on a PITT run it fitted nothing. PITT steps are now fitted; their fits are
-  in the table and All fits. The two dQ/dE checkboxes on the PITT tab now show on
-  the dQ/dE view only.
+- It fits only segments with a place on the Kinetics plot, and no PITT step had
+  one, so on a PITT run it fitted nothing. PITT steps are now fitted, and have a
+  place: the Kinetics plot draws them at their setpoints, the forward and return
+  legs as separate series ("PITT forward", "PITT return", also in All fits). The
+  end dedope has no place and is named as left out. The two dQ/dE checkboxes on
+  the PITT tab now show on the dQ/dE view only.
 
 ### Added — A cursor on the PITT and GITT tabs (2026-12-04)
 
