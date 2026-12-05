@@ -7,7 +7,9 @@ is injected, so this is fully testable with FakeSpectrometer.
 """
 from dataclasses import dataclass
 
+import copy as _copy
 import math
+import time as _time
 import numpy as np
 
 from spec_echem.acquisition import acquire_pitt, acquire_segment
@@ -482,6 +484,49 @@ def run_one_segment(spec, segment, dark, ref, wavelengths,
     return absorb_df, path
 
 
+class _StepsAsTheyEnd:
+    """Writes a staircase's finished steps into its .h5 while the run goes on
+    (2026-12-04): the Analysis tab can show each step's current and charge without
+    waiting for the end, and a crash costs at most the steps since the last write.
+
+    Called as each step ends, it writes the steps BEFORE it: the one just ending is
+    still being sampled through its display hold, and on the Gamry its points arrive
+    a moment late. Best effort: a failure (the tab reading the file at that instant)
+    is logged and those steps are tried again at the next step. The end-of-run write
+    still replaces the whole file, so the final file does not depend on these.
+    """
+
+    def __init__(self, writer, label, potentiostat, dark, ref, wavelengths,
+                 data_root, added_path, settings, prepare=None):
+        self.writer, self.label, self.pot = writer, label, potentiostat
+        self.args = (dark, ref, wavelengths, data_root, added_path)
+        self.settings, self.prepare = settings, prepare
+        self.written = set()
+
+    def __call__(self, record, ending_index):
+        todo = {int(st["index"]) for st in record.steps
+                if int(st["index"]) != int(ending_index)} - self.written
+        if not todo:
+            return
+        log = get_run_logger()
+        try:
+            snap = _copy.copy(record)          # the copy gets the instrument's points
+            _use_hardware_echem(snap, self.pot)
+            if self.prepare is not None:
+                self.prepare(snap)
+            t0 = _time.perf_counter()
+            self.writer(snap, *self.args, settings=self.settings,
+                        compression=self.settings.get("hdf5_compression", 0),
+                        only_steps=todo)
+            self.written |= todo
+            log.debug("%s: saved step(s) %s as the run goes, %.0f ms.", self.label,
+                      sorted(todo), 1000.0 * (_time.perf_counter() - t0))
+        except Exception:  # noqa: BLE001 -- the end-of-run write still has them
+            log.warning("%s: step(s) %s could not be saved yet; trying again at the "
+                        "next step, and every step is written at the end.",
+                        self.label, sorted(todo), exc_info=True)
+
+
 def run_pitt_segment(spec, segment, dark, ref, wavelengths, data_root, added_path,
                      settings, potentiostat, abort_event=None, stop_event=None,
                      on_step_result=None, record=None):
@@ -511,7 +556,13 @@ def run_pitt_segment(spec, segment, dark, ref, wavelengths, data_root, added_pat
                  step.potential, step.role,
                  f", then {n_freq} impedance frequencies" if k in sweeps else "")
 
+    save_so_far = _StepsAsTheyEnd(write_pitt_h5, "PITT", potentiostat, dark, ref,
+                                  wavelengths, data_root, added_path, settings)
+
     def step_done(row):
+        save_so_far(record, row["index"])
+        if on_step_result is None:
+            return None
         return _show_step(record, row, "PITT", dark, ref, wavelengths, on_step_result)
 
     if record is None:
@@ -520,9 +571,7 @@ def run_pitt_segment(spec, segment, dark, ref, wavelengths, data_root, added_pat
     try:
         acquire_pitt(spec, potentiostat, plan, settings, trigger=segment.trigger,
                      abort_event=abort_event, stop_event=stop_event,
-                     on_step=announce,
-                     on_step_done=step_done if on_step_result else None,
-                     record=record)
+                     on_step=announce, on_step_done=step_done, record=record)
     except Exception as exc:  # noqa: BLE001 -- written below, then re-raised
         failure = exc
         log.error("PITT ended by an ERROR (%s). Writing the %d step(s) collected "
@@ -650,7 +699,20 @@ def run_gitt_segment(spec, segment, dark, ref, wavelengths, data_root, added_pat
         else:
             log.info("GITT step %d of %d: rest at 0 A", k + 1, len(plan))
 
+    def applied_pulses(snap):
+        pulses = getattr(potentiostat, "gitt_pulse_actual", dict)() or {}
+        for st in snap.steps:
+            if st["index"] in pulses:
+                st["pulse_s_applied"] = float(pulses[st["index"]])
+
+    save_so_far = _StepsAsTheyEnd(write_gitt_h5, "GITT", potentiostat, dark, ref,
+                                  wavelengths, data_root, added_path, settings,
+                                  prepare=applied_pulses)
+
     def step_done(row):
+        save_so_far(record, row["index"])
+        if on_step_result is None:
+            return None
         return _show_step(record, row, "GITT", dark, ref, wavelengths, on_step_result)
 
     if record is None:
@@ -659,9 +721,8 @@ def run_gitt_segment(spec, segment, dark, ref, wavelengths, data_root, added_pat
     try:
         acquire_pitt(spec, potentiostat, plan, settings, trigger=segment.trigger,
                      abort_event=abort_event, stop_event=stop_event,
-                     on_step=announce,
-                     on_step_done=step_done if on_step_result else None,
-                     record=record, kind="gitt")
+                     on_step=announce, on_step_done=step_done, record=record,
+                     kind="gitt")
     except Exception as exc:  # noqa: BLE001 -- written below, then re-raised
         failure = exc
         log.error("GITT ended by an ERROR (%s). Writing the %d step(s) collected "

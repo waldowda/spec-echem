@@ -308,7 +308,16 @@ A step's group adds:
 / (root) attrs:  pitt_steps_json   every step that RAN, in order, with how it ended
                  pitt_completed    every planned step ran to its own end
                  pitt_error        what ended the run, present only when an error did
+                 pitt_in_progress  present (True) only DURING a run, see below
 ```
+
+**Written as the run goes (since 2026-12-04).** Each step goes into the file once
+the step after it has ended, with `pitt_in_progress` True, `pitt_completed` False
+and `pitt_steps_json` listing only the steps written so far. At the end the whole file
+is rebuilt as `<name>.partial` and swapped in, so a finished file is exactly what a
+single end-of-run write gives and has no `pitt_in_progress`. A file that still has it
+is from a run that never reached its end (a crash or power loss): every step in it is
+complete, and the steps after it are lost.
 
 **Reading `end_reason`.** `cutoff` means the current fell to the set fraction of the
 step's peak after the minimum hold: settled. **`max_hold` means it did NOT** — that step
@@ -391,7 +400,16 @@ each sample was tagged with, as in §5. A step's group is §4's layout plus:
 / (root) attrs:  gitt_steps_json   every step that RAN, in order, with how it ended
                  gitt_completed    every planned step ran to its own end
                  gitt_error        what ended the run, present only when an error did
+                 gitt_in_progress  present (True) only DURING a run, see below
 ```
+
+**Written as the run goes (since 2026-12-04).** Each step goes into the file once
+the step after it has ended, with `gitt_in_progress` True, `gitt_completed` False
+and `gitt_steps_json` listing only the steps written so far. At the end the whole file
+is rebuilt as `<name>.partial` and swapped in, so a finished file is exactly what a
+single end-of-run write gives and has no `gitt_in_progress`. A file that still has it
+is from a run that never reached its end (a crash or power loss): every step in it is
+complete, and the steps after it are lost.
 
 **Reading `end_reason`.**
 - `fixed`: the relaxation ran its set time. That is every step when "End a relaxation

@@ -240,3 +240,27 @@ def test_an_error_mid_titration_still_writes_every_step_before_it(tmp_path):
         table = json.loads(f.attrs["gitt_steps_json"])
         assert [st["end_reason"] for st in table] == [END_FIXED, END_FIXED, "error"]
         assert "2" in f
+
+
+def test_each_gitt_step_is_in_the_file_before_the_run_ends(tmp_path):
+    """As for the PITT (2026-12-04): finished steps go into the file mid-run."""
+    s = quick()
+    spec = FakeSpectrometer()
+    wl = spec.wavelengths()[1]
+    seen = []
+
+    def at_step_end(label, _absorb):
+        path = h5_path(tmp_path / "20261204_gitt", DATA_TYPE_GITT)
+        if path.exists():
+            with h5py.File(path, "r") as f:
+                seen.append(sorted(k for k in f if k.isdigit()))
+        return None
+
+    _steps, path, _record = run_gitt_segment(
+        spec, build_segments(s)[-1], np.full(wl.size, 100.0),
+        np.full(wl.size, 40000.0), wl, tmp_path, "20261204_gitt", s,
+        FakeGittPotentiostat(r_series=1e3, c=1e-3), on_step_result=at_step_end)
+    assert seen and seen[0] == ["0"]
+    with h5py.File(path, "r") as f:
+        assert sorted(k for k in f if k.isdigit()) == ["0", "1", "2"]
+        assert "gitt_in_progress" not in f.attrs

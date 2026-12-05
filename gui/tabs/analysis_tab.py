@@ -1125,10 +1125,10 @@ class AnalysisTab(QWidget):
             if (trace != "absorbance" and seg is not None
                     and seg.data_type in (DATA_TYPE_PITT, DATA_TYPE_GITT)
                     and getattr(self.win, "dataset_state", None) == "Running"):
-                # A staircase's echem is only in its .h5, written when it ends.
+                # A staircase's echem is only in its .h5, a step at a time.
                 self.fit_canvas.show_message(
-                    f"No {trace} for {label} yet: a staircase's current is saved "
-                    "when the run ends.")
+                    f"No {trace} for {label} yet: a step's current is saved when "
+                    "the next step ends.")
             else:
                 self.fit_canvas.show_message(f"No {trace} data for {label}.")
             return

@@ -161,12 +161,18 @@ class TitrationPanel(QWidget):
             self.results, self._key = [], None
             return self.results
         thickness, area, where = self._film()
-        key = (str(path), path.stat().st_mtime, thickness, area)
-        if key != self._key:
-            self.results = pa.analyse_staircase(path, area_cm2=area or None,
-                                                thickness_nm=thickness or None)
-            self._key = key
-            self._fill_steps()
+        try:
+            key = (str(path), path.stat().st_mtime, thickness, area)
+            if key != self._key:
+                self.results = pa.analyse_staircase(path, area_cm2=area or None,
+                                                    thickness_nm=thickness or None)
+                self._key = key
+                self._fill_steps()
+        except (OSError, KeyError):
+            # Mid-run the file is written as each step ends; caught at that
+            # instant it is busy. Keep what is shown and try again at the next
+            # refresh (the key is left as it was).
+            return self.results
         self._film_where = (thickness, area, where)
         self._notes = self._make_notes(path)
         return self.results
@@ -230,8 +236,8 @@ class TitrationPanel(QWidget):
     def redraw(self, *_):
         if not self.results:
             if getattr(self.win, "dataset_state", None) == "Running":
-                self.canvas.show_message("A PITT is saved when the run ends; this "
-                                         "tab fills in then.")
+                self.canvas.show_message("Each PITT step is saved when the next "
+                                         "one ends; this tab fills in then.")
             else:
                 self.canvas.show_message("This run has no PITT staircase.")
             return

@@ -3,6 +3,7 @@ Absorbance computation and file writing.
 No Qt imports. No vendor SDK imports.
 """
 import json
+import time as _time
 import re
 from datetime import datetime
 from typing import NamedTuple
@@ -650,7 +651,8 @@ def _warn_h5py_missing_once():
 
 def write_segment_h5(absorb7, spectra, dark, ref, wavelengths, timestamps, echem,
                      data_type, run_number, data_root, added_path,
-                     segment=None, settings=None, compression=0, extra_attrs=None):
+                     segment=None, settings=None, compression=0, extra_attrs=None,
+                     path=None):
     """Append one segment to its per-type .h5. Returns the Path, or None if h5py
     is unavailable.
 
@@ -669,7 +671,8 @@ def write_segment_h5(absorb7, spectra, dark, ref, wavelengths, timestamps, echem
 
     folder = resolve_data_root(data_root) / added_path
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / _h5_filename_for(data_type, added_path)
+    if path is None:                    # given: a staircase's temporary file
+        path = folder / _h5_filename_for(data_type, added_path)
 
     wl = np.asarray(wavelengths, dtype=float)
     counts = np.asarray(spectra, dtype=float).T          # (n_times, n_px) -> (n_wl, n_t)
@@ -745,7 +748,7 @@ class _StepSegment(NamedTuple):
 
 
 def write_pitt_h5(record, dark, ref, wavelengths, data_root, added_path,
-                  settings=None, compression=0):
+                  settings=None, compression=0, only_steps=None):
     """Write a PITT staircase to `{added_path}_pitt.h5`, ONE GROUP PER STEP.
 
     The cell ran as one continuous waveform; the data is split at each setpoint
@@ -774,9 +777,15 @@ def write_pitt_h5(record, dark, ref, wavelengths, data_root, added_path,
     ended) and `pitt_completed`. No dQ is stored: it is derived from the current, and
     a derived number in an archive drifts out of step with its source.
 
-    HDF5 only, and written whole: an existing file from an earlier staircase into the
-    same folder is replaced rather than merged, so stale steps cannot survive into a
-    shorter one. Returns the path, or None without h5py.
+    HDF5 only, and written whole at the end: an existing file from an earlier
+    staircase into the same folder is replaced rather than merged, so stale steps
+    cannot survive into a shorter one. It is built under a temporary name and swapped
+    in, so a reader never sees half of it.
+
+    `only_steps` (a set of step indices) is the IN-PROGRESS write, made as the run
+    goes: just those steps' groups go into the file as it stands, and the root says
+    `pitt_completed` False and `pitt_in_progress` True. The end-of-run write replaces
+    the whole file. Returns the path, or None without h5py.
     """
     def attrs(st):
         out = {"role": st["role"], "end_reason": st["end_reason"],
@@ -786,17 +795,21 @@ def write_pitt_h5(record, dark, ref, wavelengths, data_root, added_path,
                 out[key] = st[key]
         return out
 
-    path, written = _write_steps_h5(
-        record, dark, ref, wavelengths, data_root, added_path, DATA_TYPE_PITT,
-        "PITT", "pitt", attrs, settings=settings, compression=compression)
     points = list(getattr(record, "impedance", None) or [])
-    if path is not None and points:
-        _write_impedance_groups(path, written, points)
+
+    def impedance(target, written):
+        if points:
+            _write_impedance_groups(target, written, points)
+
+    path, _written = _write_steps_h5(
+        record, dark, ref, wavelengths, data_root, added_path, DATA_TYPE_PITT,
+        "PITT", "pitt", attrs, settings=settings, compression=compression,
+        only_steps=only_steps, then=impedance)
     return path
 
 
 def write_gitt_h5(record, dark, ref, wavelengths, data_root, added_path,
-                  settings=None, compression=0):
+                  settings=None, compression=0, only_steps=None):
     """Write a GITT to `{added_path}_gitt.h5`, ONE GROUP PER TITRATION STEP.
 
     The PITT's layout (write_pitt_h5), with the step's current in place of a
@@ -808,7 +821,8 @@ def write_gitt_h5(record, dark, ref, wavelengths, data_root, added_path,
       echem/time_potentiostat  the potentiostat's clock, continuous across steps
 
     and at the root `gitt_steps_json` and `gitt_completed`. No dQ, relaxed E or
-    D_ion is stored: all are derived from the echem, and the analysis is not built.
+    D_ion is stored: all are derived from the echem. `only_steps` is the in-progress
+    write, as for write_pitt_h5.
     """
     def attrs(st):
         out = {"role": st["role"], "end_reason": st["end_reason"],
@@ -820,7 +834,8 @@ def write_gitt_h5(record, dark, ref, wavelengths, data_root, added_path,
 
     return _write_steps_h5(
         record, dark, ref, wavelengths, data_root, added_path, DATA_TYPE_GITT,
-        "GITT", "gitt", attrs, settings=settings, compression=compression)[0]
+        "GITT", "gitt", attrs, settings=settings, compression=compression,
+        only_steps=only_steps)[0]
 
 
 # Units of the impedance columns the Gamry's ZCurve reports, where known. Any other
@@ -875,18 +890,41 @@ def read_impedance_h5(path, run_number):
         return None
 
 
+def _replace_retrying(src, dst, tries=50, wait_s=0.1):
+    """src over dst, retried for ~5 s: on Windows a file another handle has open
+    (the Analysis tab reading the in-progress file) cannot be replaced."""
+    for n in range(tries):
+        try:
+            src.replace(dst)
+            return
+        except PermissionError as exc:
+            if n == tries - 1:
+                raise OSError(
+                    "%s could not replace %s (%s). The complete file is %s; rename it "
+                    "by hand." % (src.name, dst.name, exc, src)) from exc
+            _time.sleep(wait_s)
+
+
 def _write_steps_h5(record, dark, ref, wavelengths, data_root, added_path, data_type,
-                    label, key, step_attrs, settings=None, compression=0):
+                    label, key, step_attrs, settings=None, compression=0,
+                    only_steps=None, then=None):
     """One group per step of a continuous run (PITT or GITT); see
-    write_pitt_h5. -> (path, [(step index, its echem rows)]), or (None, [])."""
+    write_pitt_h5. -> (path, [(step index, its echem rows)]), or (None, []).
+
+    `only_steps` None: the whole run, built as `<name>.partial` and swapped in.
+    Otherwise the in-progress write: those steps into the file as it stands.
+    `then(target, written)` runs on the file before any swap (the impedance groups).
+    """
     if not H5PY_AVAILABLE:
         _warn_h5py_missing_once()
         return None, []
     folder = resolve_data_root(data_root) / added_path
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / _h5_filename_for(data_type, added_path)
-    if path.exists():
-        path.unlink()
+    final = only_steps is None
+    target = path.with_name(path.name + ".partial") if final else path
+    if final and target.exists():
+        target.unlink()
 
     wl = np.asarray(wavelengths, dtype=float)
     spectrum_step = np.asarray(record.spectrum_step, dtype=int)
@@ -895,6 +933,8 @@ def _write_steps_h5(record, dark, ref, wavelengths, data_root, added_path, data_
     written = []
     for step in record.steps:
         k = int(step["index"])
+        if not final and k not in only_steps:
+            continue
         rows = np.flatnonzero(spectrum_step == k)
         if rows.size == 0:
             # Only possible when Abort lands between a setpoint change and that
@@ -915,12 +955,13 @@ def _write_steps_h5(record, dark, ref, wavelengths, data_root, added_path, data_
             absorb.to_numpy(), np.asarray(spectra), dark, ref, wl, stamps, echem,
             data_type, k, data_root, added_path,
             segment=_StepSegment(f"{label} {k}", int(rows.size), delta, k == 0),
-            settings=settings, compression=compression, extra_attrs=extra)
+            settings=settings, compression=compression, extra_attrs=extra,
+            path=target)
         written.append((k, e))
 
     if not written:
         return None, []
-    with h5py.File(path, "a") as f:
+    with h5py.File(target, "a") as f:
         t_pot = np.asarray(record.echem_time, dtype=float)
         for k, e in written:
             # write_segment_h5 labels echem/time for a segment; here it is per step.
@@ -932,10 +973,22 @@ def _write_steps_h5(record, dark, ref, wavelengths, data_root, added_path, data_
                         description="the potentiostat's clock, continuous across "
                                     "every step of the "
                                     + ("staircase" if pitt else "titration"))
-        f.attrs[f"{key}_steps_json"] = json.dumps(record.steps)
-        f.attrs[f"{key}_completed"] = bool(record.completed)
-        if getattr(record, "error", None):
-            f.attrs[f"{key}_error"] = str(record.error)
+        if final:
+            f.attrs[f"{key}_steps_json"] = json.dumps(record.steps)
+            f.attrs[f"{key}_completed"] = bool(record.completed)
+            if getattr(record, "error", None):
+                f.attrs[f"{key}_error"] = str(record.error)
+        else:
+            # Only the steps with a group yet: a reader takes the table as the list
+            # of groups to open.
+            f.attrs[f"{key}_steps_json"] = json.dumps(
+                [st for st in record.steps if str(int(st["index"])) in f])
+            f.attrs[f"{key}_completed"] = False
+            f.attrs[f"{key}_in_progress"] = True
+    if then is not None:
+        then(target, written)
+    if final:
+        _replace_retrying(target, path)
     return path, written
 
 

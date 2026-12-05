@@ -3324,6 +3324,12 @@ class ToolkitPotentiostat(Potentiostat):
         """Every point the curves recorded, as (step, t_in_step, t_since_cell_on,
         potential, current) -- the instrument's own 0.1 s clock, not the loop's
         samples. run_pitt_segment saves THIS."""
+        runner = getattr(self, "_pitt_runner", None)
+        if runner is not None:
+            # Mid-run, for the steps written as the run goes (2026-12-04): a
+            # snapshot under the runner's lock, since its thread is appending.
+            with runner.cond:
+                return list(runner.points)
         return list(getattr(self, "_pitt_points", []) or [])
 
     def device_lost(self):

@@ -27,6 +27,16 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   changed most (found from the data) against potential or charge. Steps are coloured
   dark to light in run order; the legend names at most five.
 
+### Added — PITT and GITT steps are saved as the run goes (2026-12-04)
+
+- Each step goes into `{folder}_pitt.h5` / `_gitt.h5` once the step after it has
+  ended (the root says `*_in_progress`), so the Analysis tab's PITT and GITT views
+  and the upper panel's current and charge fill in during the run, and a crash loses
+  at most the step in hand. On the Gamry the instrument's own points are saved, as at
+  the end. The end-of-run write still rebuilds the whole file, now under a temporary
+  name that is swapped in, so the finished file is unchanged. A write that finds the
+  file busy (the tab reading it) is retried at the next step.
+
 ### Fixed — The live Nyquist plot fits Z′ to the data (2026-12-04)
 
 - During a PITT impedance sweep, Z′ spanned about −2 to +5.5 kΩ for data from 0.2 to

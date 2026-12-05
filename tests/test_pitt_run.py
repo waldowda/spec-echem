@@ -672,3 +672,77 @@ def test_the_spectrometer_leaves_trigger_mode_when_spectrum_0_fails():
         acquire_pitt(spec, CostlyPot(clock=clock), pitt_plan(s), s, clock=clock,
                      sleep=clock.sleep)
     assert spec.modes == [1, 0]
+
+
+# --- each step saved as the run goes (2026-12-04) ----------------------------------
+
+def _three_steps():
+    return settings(pitt_enabled=True, cv_enabled=False, prededoping_enabled=False,
+                    doping_enabled=False, pitt_start_v=0.0, pitt_stop_v=0.2,
+                    pitt_step_mv=100.0, pitt_min_hold_s=0.2, pitt_max_hold_s=0.3,
+                    pitt_fast_s=0.2, pitt_slow_interval_s=0.1, chrono_delta_time=0.05)
+
+
+def test_each_step_is_in_the_file_before_the_run_ends(tmp_path):
+    """Requested 2026-12-04: a step's current and charge were only readable once the
+    whole staircase had ended. Each finished step now goes into the file while the
+    next runs; the end-of-run write replaces the file as before."""
+    s = _three_steps()
+    spec = FakeSpectrometer()
+    wl = spec.wavelengths()[1]
+    seen = []
+
+    def at_step_end(label, _absorb):
+        path = h5_path(tmp_path / "20261204_pitt", DATA_TYPE_PITT)
+        if path.exists():
+            with h5py.File(path, "r") as f:
+                seen.append((label, sorted(k for k in f if k.isdigit()),
+                             bool(f.attrs.get("pitt_in_progress")),
+                             bool(f.attrs.get("pitt_completed"))))
+        else:
+            seen.append((label, None, None, None))
+        return None
+
+    _steps, path, record = run_pitt_segment(
+        spec, build_segments(s)[-1], np.full(wl.size, 100.0),
+        np.full(wl.size, 40000.0), wl, tmp_path, "20261204_pitt", s,
+        FakePittPotentiostat(r_leak=3210.0), on_step_result=at_step_end)
+    # Step 0 ends: nothing yet (it is still sampled through its display hold).
+    # Step 1 ends: step 0 is in the file, marked in progress.
+    assert seen[0] == ("PITT 0", None, None, None)
+    assert seen[1] == ("PITT 1", ["0"], True, False)
+    with h5py.File(path, "r") as f:
+        assert sorted(k for k in f if k.isdigit()) == ["0", "1", "2"]
+        assert "pitt_in_progress" not in f.attrs and f.attrs["pitt_completed"]
+        import json
+        assert len(json.loads(f.attrs["pitt_steps_json"])) == 3
+    assert record.completed
+    assert not list((tmp_path / "20261204_pitt").glob("*.partial"))
+
+
+def test_a_step_that_could_not_be_saved_is_caught_up_later(tmp_path, monkeypatch):
+    """The Analysis tab reading the file at that instant can make the write fail.
+    Those steps go in at the next step, and the final file has every step."""
+    import spec_echem.experiment as experiment
+    real, calls = experiment.write_pitt_h5, []
+
+    def busy_once(*a, **kw):
+        if kw.get("only_steps") is not None:
+            calls.append(sorted(kw["only_steps"]))
+            if len(calls) == 1:
+                raise OSError("unable to lock file")
+        return real(*a, **kw)
+    monkeypatch.setattr(experiment, "write_pitt_h5", busy_once)
+    s = settings(pitt_enabled=True, cv_enabled=False, prededoping_enabled=False,
+                 doping_enabled=False, pitt_start_v=0.0, pitt_stop_v=0.3,
+                 pitt_step_mv=100.0, pitt_min_hold_s=0.2, pitt_max_hold_s=0.3,
+                 pitt_fast_s=0.2, pitt_slow_interval_s=0.1, chrono_delta_time=0.05)
+    spec = FakeSpectrometer()
+    wl = spec.wavelengths()[1]
+    _steps, path, _record = run_pitt_segment(
+        spec, build_segments(s)[-1], np.full(wl.size, 100.0),
+        np.full(wl.size, 40000.0), wl, tmp_path, "20261204_pitt", s,
+        FakePittPotentiostat(r_leak=3210.0))
+    assert calls == [[0], [0, 1]]       # the last step is in the end-of-run write
+    with h5py.File(path, "r") as f:
+        assert sorted(k for k in f if k.isdigit()) == ["0", "1", "2", "3"]

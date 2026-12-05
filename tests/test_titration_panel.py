@@ -182,9 +182,31 @@ def test_mid_run_the_staircase_tabs_say_when_they_fill_in(win, tmp_path):
     win.set_dataset(running, "Running")
     for panel, name in ((pitt, "PITT"), (gitt, "GITT")):
         panel.refresh()
-        assert "saved when the run ends" in _shown(panel), name
+        assert "saved when the next one ends" in _shown(panel), name
     win.set_dataset(running, "Last run")
     pitt.refresh()
     gitt.refresh()
     assert "has no PITT staircase" in _shown(pitt)
     assert "has no GITT" in _shown(gitt)
+
+
+def test_a_busy_file_mid_run_keeps_what_is_shown(win, monkeypatch):
+    """Mid-run the file is written as each step ends (2026-12-04); a refresh that
+    catches it busy keeps the table it has and tries again next time, instead of
+    raising out of a Qt slot."""
+    import os
+    import spec_echem.pitt_analysis as pa
+    panel = _panel(win)
+    before = len(panel.results)
+    assert before == 9
+    path = panel._path()
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 5))   # "rewritten"
+
+    def busy(*a, **kw):
+        raise OSError("unable to lock file")
+    monkeypatch.setattr(pa, "analyse_staircase", busy)
+    panel.refresh()
+    assert len(panel.results) == before and panel.table.rowCount() == before
+    monkeypatch.undo()
+    panel.refresh()                                  # retried: the key was not taken
+    assert len(panel.results) == before

@@ -142,11 +142,17 @@ class GittPanel(QWidget):
             self.results, self._key = [], None
             return self.results
         thickness, where = self._thickness()
-        key = (str(path), path.stat().st_mtime, thickness)
-        if key != self._key:
-            self.results = ga.analyse_gitt(path, thickness_nm=thickness or None)
-            self._key = key
-            self._fill_steps()
+        try:
+            key = (str(path), path.stat().st_mtime, thickness)
+            if key != self._key:
+                self.results = ga.analyse_gitt(path, thickness_nm=thickness or None)
+                self._key = key
+                self._fill_steps()
+        except (OSError, KeyError):
+            # Mid-run the file is written as each step ends; caught at that
+            # instant it is busy. Keep what is shown and try again at the next
+            # refresh (the key is left as it was).
+            return self.results
         self._notes = [f"run: {path.parent.name}",
                        "GITT analysis (spec_echem.gitt_analysis); derived, not stored "
                        "in the h5",
@@ -194,8 +200,8 @@ class GittPanel(QWidget):
     def redraw(self, *_):
         if not self.results:
             if getattr(self.win, "dataset_state", None) == "Running":
-                self.canvas.show_message("A GITT is saved when the run ends; this "
-                                         "tab fills in then.")
+                self.canvas.show_message("Each GITT step is saved when the next "
+                                         "one ends; this tab fills in then.")
             else:
                 self.canvas.show_message("This run has no GITT.")
             return

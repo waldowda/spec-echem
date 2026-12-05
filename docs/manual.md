@@ -387,6 +387,8 @@ the residuals is how you tell them apart.
 For a run with a PITT. It reads `{folder}_pitt.h5` and never changes it. Each step
 of the staircase gives one row of the table; **Save table (CSV)** writes them all,
 with a few `#` lines naming the run, the film size and how the numbers were made.
+During a run the file grows a step at a time: each step is saved once the next one
+has ended, so the table and plots fill in as the staircase goes (the GITT tab too).
 
 What each step's numbers mean:
 
