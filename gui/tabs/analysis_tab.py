@@ -36,6 +36,8 @@ from gui.widgets.plot_canvas import MplCanvas
 from gui.tabs.charge_panel import ChargePanel
 from gui.tabs.titration_panel import TitrationPanel
 from gui.tabs.gitt_panel import GittPanel
+from gui.tabs.impedance_panel import ImpedancePanel
+from gui.tabs.compare_panel import ComparePanel
 from gui.widgets.figure_dialog import (EXPORT_LABEL, EXPORT_TIP, open_figure_dialog,
                                        save_figure)
 from gui.segment_labels import (prepare_segment_combo, segment_display,
@@ -492,6 +494,12 @@ class AnalysisTab(QWidget):
         # A GITT run pulse by pulse (2026-11-20).
         self.gitt_panel = GittPanel(self)
         self.lower_tabs.addTab(self.gitt_panel, "GITT")
+        # The PITT's impedance sweeps, every model, for review; then all three
+        # techniques on one plot (2026-12-05).
+        self.impedance_panel = ImpedancePanel(self)
+        self.lower_tabs.addTab(self.impedance_panel, "Impedance")
+        self.compare_panel = ComparePanel(self)
+        self.lower_tabs.addTab(self.compare_panel, "Compare")
         split.addWidget(self.lower_tabs)
 
         layout.addWidget(split, stretch=1)
@@ -757,6 +765,8 @@ class AnalysisTab(QWidget):
         self.charge_panel.request_refresh()
         self.titration_panel.request_refresh()
         self.gitt_panel.request_refresh()
+        self.impedance_panel.request_refresh()
+        self.compare_panel.request_refresh()
         self.on_segment_changed()
 
     def _aside_note(self, seg):

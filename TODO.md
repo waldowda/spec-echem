@@ -25,9 +25,8 @@ The CHANGELOG says what shipped; git log says when.
          check for the Gamry?). Look for a blip in the step current at a chain join
          (~90 s). An early first sample helps Q_head.
       2. **PITT impedance:** rms vs peak amplitude (item 4 below); Stop mid-sweep
-         (item 5); 2 steps swept down to ~0.02 Hz: the 1 Hz sweeps cannot pin the
-         film's capacitance or ion resistance (transmission-line fit, prototype
-         2026-12-05, factor 2-400 uncertain). The "current after the sweep is
+         (item 5); 1-2 steps swept down to ~0.01 Hz: no sweep so far reaches the film's
+         capacitance, so the transmission line's C and R_ion stay undetermined. The "current after the sweep is
          not the current before it" warning fired on a 0.2 V step whose current was
          still decaying at a few hundred nA (`PITT-EIS3`): loosen it for small,
          decaying currents?
@@ -134,29 +133,20 @@ The CHANGELOG says what shipped; git log says when.
 
 ## Code, no rig needed
 
-- [ ] **PITT, impedance and GITT analysis: prototypes -> app** (started 2026-12-05).
-      Prototypes in `private-notes/gitt-prototype/` (each checked on a simulated
-      film first); film size for the 2026-12-04 runs: 125 nm, 2.4 cm2 (the user's).
-      GITT: D from the sqrt(t) line and no leak columns are IN the app (2026-12-05).
-      Still to build:
-      1. **PITT D** from the long-time decay (Wen-Huggins) corrected for the
-         series R (Montella: tan b = b/(k R C)); uncorrected it reads up to 2.3x
-         low at this film's R. `PITT1` gives 2.7-3.3e-12 (forward) and
-         3.1-4.3e-12 cm2/s (return) at 0.4-0.7 V, against GITT 2.6-5.3e-12. Needs
-         R per step: from the run's own impedance sweeps, a GITT's R_off, or a
-         typed value? (decision). Full-transient fits are not identifiable on
-         100 s holds; the forward steps carry a slow tail (0.7-1.7 uA at 100 s)
-         the return steps lack: flag it.
-      2. **Impedance:** add a Warburg (Rs + Cdl||(Rct+W)) and the transmission-line
-         film model beside Randles (both beat Randles by 35-50 AICc on
-         `PITT-EIS3`); C_chem, R_ion and D only once sweeps reach ~0.02 Hz.
-         Cross-check sigma against the GITT's (dE/dsqrt(t) sqrt(pi)/(2 sqrt(2) I),
-         1340-1575 ohm s^-1/2): the 1 Hz sweeps gave 2460 at 0.6 V and 7700 at
-         0.4 V, unexplained.
-      3. **GITT optics:** dA per pulse at chosen bands, the coloration efficiency,
+- [ ] **PITT, impedance and GITT analysis: what is left** (PITT D, the impedance
+      models, the KK check and the Compare tab built 2026-12-05; prototypes in
+      `private-notes/gitt-prototype/`; film size for the 2026-12-04 runs: 125 nm,
+      2.4 cm2, the user's).
+      1. **Check the new tabs on the rig PC** with the 2026-12-04 runs (layout at the
+         Win11 canvas size; the Compare tab's Add run…).
+      2. **GITT optics:** dA per pulse at chosen bands, the coloration efficiency,
          and how much of each step's change arrives after the pulse.
-      4. **All three on one plot:** C(E) and D(E) from PITT, GITT and impedance;
-         R_off beside Rs + Rct.
+      3. **Why the PITT2 sweeps fail the KK check** at 0.4 V and up (1-4 Hz, both
+         10 and 20 mV AC) while `PITT-EIS3`'s pass: the same sweep twice at one
+         potential tells film drift from an instrument range change.
+      4. The transmission-line D needs a sweep to ~0.01 Hz (diffusion time L^2/D
+         ~50 s); none so far reaches it.
+      5. The CV cross-check (DOS vs PITT dQ/dE) is not in Compare yet.
 
 - [ ] **3 test failures in the Win11 base env** (they pass on the Mac). Get the
       failing names and output from that box first.

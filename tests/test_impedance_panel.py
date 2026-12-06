@@ -1,0 +1,125 @@
+"""The Impedance and Compare tabs under the Analysis fit plot (2026-12-05): every
+sweep fitted with every model for review, and GITT / PITT / impedance on one plot."""
+import os
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("qtpy")
+pytest.importorskip("h5py")
+
+from spec_echem import impedance as imp                          # noqa: E402
+from tests.test_titration_panel import _staircase, app, win      # noqa: E402,F401
+
+
+def _imp(w):
+    panel = w.analysis_tab.impedance_panel
+    panel.refresh()
+    return panel
+
+
+def test_only_the_swept_steps_are_listed_and_each_has_every_model(win):
+    panel = _imp(win)
+    swept = [r.index for r in win.analysis_tab.titration_panel.results
+             if r.sweep is not None]
+    assert swept[:3] == [0, 2, 4] and len(swept) < len(panel.tab.titration_panel.results)
+    assert [panel.step_combo.itemData(i) for i in range(panel.step_combo.count())] \
+        == swept
+    rows = panel.rows()
+    assert len(rows) == len(swept) * len(imp.MODELS) == panel.table.rowCount()
+    for step in swept:
+        mine = [r for r in rows if r["step"] == step]
+        assert sum(r["best"] == "yes" for r in mine) == 1
+        assert min(r["dAICc"] for r in mine) == 0.0
+
+
+def test_the_fit_views_put_the_residuals_above_the_data(win):
+    panel = _imp(win)
+    for view in ("nyquist", "bode"):
+        panel.view_combo.setCurrentIndex(panel.view_combo.findData(view))
+        panel.step_combo.setCurrentIndex(1)
+        panel.redraw()
+        canvas = panel.canvas
+        assert canvas.resid_ax.get_position().y0 > canvas.ax.get_position().y0
+        labels = [ln.get_label() for ln in canvas.ax.get_lines()]
+        assert "data" in labels
+        assert sum(any(lab.startswith(imp.MODEL_LABELS[m]) for lab in labels)
+                   for m in imp.MODELS) == len(imp.MODELS)
+        # Export replays the same figure, and its data has every model's curve.
+        assert canvas.last_draw() is not None
+        frame = canvas.last_data()
+        assert {"f_Hz", "Zre_ohm", "cpe_randles_Zre_ohm"} <= set(frame.columns)
+        fig = canvas.render_to_figure(canvas.last_draw(), figsize=(6.5, 5), dpi=50)
+        assert len(fig.axes) == len(canvas.fig.axes)
+
+
+def test_one_model_can_be_drawn_alone(win):
+    panel = _imp(win)
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("nyquist"))
+    panel.model_combo.setCurrentIndex(panel.model_combo.findData("cpe_randles"))
+    panel.redraw()
+    labels = [ln.get_label() for ln in panel.canvas.ax.get_lines()
+              if not ln.get_label().startswith("_")]
+    assert labels == [l for l in labels if l == "data"
+                      or l.startswith("CPE Randles")]
+    assert len(labels) == 2
+
+
+def test_every_view_draws_and_the_kk_view_states_its_verdict(win):
+    panel = _imp(win)
+    for i in range(panel.view_combo.count()):
+        panel.view_combo.setCurrentIndex(i)
+        panel.redraw()
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("kk"))
+    panel.redraw()
+    text = " ".join(" ".join(t.get_text().split()) for t in panel.canvas.fig.texts)
+    assert "passes" in text
+
+
+def test_a_run_without_sweeps_says_where_they_come_from(win, monkeypatch):
+    panel = win.analysis_tab.impedance_panel
+    for r in win.analysis_tab.titration_panel.compute():
+        monkeypatch.setattr(r, "sweep", None)
+    panel.compute()
+    panel.redraw()
+    text = " ".join(" ".join(t.get_text().split()) for t in panel.canvas.ax.texts
+                    + panel.canvas.fig.texts)
+    assert "impedance box" in text
+
+
+# --- Compare ---------------------------------------------------------------------
+
+def test_compare_draws_every_technique_and_takes_added_runs(win, tmp_path):
+    from tests.test_gitt_run import _run, quick
+    panel = win.analysis_tab.compare_panel
+    panel.refresh()
+    methods = {p["method"] for p in panel.points}
+    assert "PITT" in methods and "impedance Rs + Rct" in methods
+    _steps, gitt_path, _record = _run(tmp_path / "gitt", quick())
+    panel.add_run(gitt_path.parent)
+    assert any(p["method"] == "GITT" for p in panel.points)
+    assert len({p["run"] for p in panel.points}) == 2
+    for i in range(panel.quantity_combo.count()):
+        panel.quantity_combo.setCurrentIndex(i)
+        panel.redraw()
+    panel.quantity_combo.setCurrentIndex(panel.quantity_combo.findData("C"))
+    panel.redraw()
+    labels = [ln.get_label() for ln in panel.canvas.ax.get_lines()]
+    assert any(lab.startswith("GITT") for lab in labels)
+    assert any(lab.startswith("PITT") for lab in labels)
+    assert panel.table.rowCount() == len(panel.points)
+    panel.on_clear()
+    assert all(p["method"] != "GITT" for p in panel.points)
+
+
+def test_compare_follows_the_typed_r(win):
+    panel = win.analysis_tab.compare_panel
+    win.analysis_tab.titration_panel.r_spin.setValue(0.0)
+    panel.refresh()
+    before = {p["method"] for p in panel.points if p["quantity"] == "D"}
+    win.analysis_tab.titration_panel.r_spin.setValue(900.0)
+    panel.refresh()
+    after = {p["method"] for p in panel.points if p["quantity"] == "D"}
+    assert any("lower bound" in m for m in before)
+    assert "PITT" in after

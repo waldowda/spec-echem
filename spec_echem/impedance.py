@@ -1,9 +1,31 @@
 """Impedance sweeps from a PITT with the impedance box ticked: the model-free
 estimators and the Randles fit. No Qt, no hardware; Python 3.7.
 
-The first part of the PITT / ER-EIS analysis design (2026-11-14). Everything here is
-validated on the Randles dummy (200 ohm + 3010 ohm || 1 uF) and on synthetic data; the
-film models (transmission line, ladder) and the PITT side come later.
+The first part of the PITT / ER-EIS analysis design (2026-11-14). The Randles fit
+was validated on the Randles dummy (200 ohm + 3010 ohm || 1 uF); the film models and
+the Kramers-Kronig check were chosen on the first real film's sweeps (2026-12-04) and
+are tested on synthetic sweeps with known answers.
+
+The film models (2026-12-05). On that film every ideal-capacitor model (Randles, a
+Warburg, a transmission line) missed by 6-20% in a pattern, and the high-frequency
+phase fell more slowly than any of them allow. A constant-phase element (CPE,
+admittance Q (jw)^n, n about 0.8) in place of the double layer took the misfit to
+2.5-5.5% and beat every ideal model by 70-150 AICc. The models fitted to each sweep:
+
+  randles      Rs + Cdl || Rct                  (kept for reference)
+  cpe          Rs + CPE                         a blocking film: no DC path seen
+  cpe_randles  Rs + CPE || Rct                  an interfacial arc
+  cpe_tl       Rs + CPE || (Rct + Z_TL)         a film on a blocking substrate:
+               Z_TL = sqrt(Rion/(jwC)) coth(sqrt(jw Rion C)), so D = L^2/(Rion C)
+
+The film's transmission line needs the sweep to reach its capacitance, below about
+1/(2 pi L^2/D) -- a few mHz for D ~ 3e-12 cm2/s and 125 nm. Until a sweep goes that
+low its Rion and C are not determined, and the fit says so.
+
+The Kramers-Kronig check (kk_check) asks whether a sweep could have come from ANY
+linear, stable, unchanging system. A sweep that fails it (a film changing during a
+slow sweep, a range change mid-sweep) cannot be trusted below where it fails,
+whichever model fits it.
 
 Why C'(w) and not -1/(w Z''): with any DC path behind the series resistance (a
 charge-transfer resistance, a leak), -1/(w Z'') diverges at low frequency -- 3150 uF
@@ -44,10 +66,58 @@ def z_randles(f, rs, rct, cdl):
     return rs + rct / (1.0 + 1j * w * rct * cdl)
 
 
-# name -> (function, parameter names). The film models join this table later.
+def z_cpe(f, rs, q, n):
+    """Rs + CPE, the CPE's admittance Q (jw)^n (n = 1: a capacitor Q)."""
+    w = 2.0 * np.pi * np.asarray(f, dtype=float)
+    return rs + 1.0 / (q * (1j * w) ** n)
+
+
+def z_cpe_randles(f, rs, rct, q, n):
+    """Rs + (CPE || Rct)."""
+    w = 2.0 * np.pi * np.asarray(f, dtype=float)
+    return rs + 1.0 / (1.0 / rct + q * (1j * w) ** n)
+
+
+def z_transmission_line(f, rion, c):
+    """A film on a blocking substrate: ion resistance Rion and chemical capacitance
+    C spread through its thickness, sqrt(Rion/(jwC)) coth(sqrt(jw Rion C)). High
+    frequency: a Warburg, sigma = sqrt(Rion/(2C)); low: Rion/3 + 1/(jwC)."""
+    w = 2.0 * np.pi * np.asarray(f, dtype=float)
+    s = np.sqrt(1j * w * rion * c)
+    return np.sqrt(rion / (1j * w * c)) / np.tanh(s)
+
+
+def z_cpe_tl(f, rs, rct, q, n, rion, c_chem):
+    """Rs + CPE || (Rct + Z_TL)."""
+    w = 2.0 * np.pi * np.asarray(f, dtype=float)
+    return rs + 1.0 / (1.0 / (rct + z_transmission_line(f, rion, c_chem))
+                       + q * (1j * w) ** n)
+
+
+# name -> (function, parameter names).
 MODELS = {
     "randles": (z_randles, ("rs", "rct", "cdl")),
+    "cpe": (z_cpe, ("rs", "q", "n")),
+    "cpe_randles": (z_cpe_randles, ("rs", "rct", "q", "n")),
+    "cpe_tl": (z_cpe_tl, ("rs", "rct", "q", "n", "rion", "c_chem")),
 }
+MODEL_LABELS = {
+    "randles": "Randles (ideal Cdl)",
+    "cpe": "CPE alone",
+    "cpe_randles": "CPE Randles",
+    "cpe_tl": "CPE + transmission line",
+}
+# The order the GUI offers them in: the film models first.
+MODEL_ORDER = ("cpe", "cpe_randles", "cpe_tl", "randles")
+# The CPE exponent: 1 is a capacitor, 0.5 a Warburg-like line. Below this a "CPE" is
+# describing something else, and above 1 it is not physical.
+CPE_N_RANGE = (0.3, 1.0)
+LOG_BOUND = 34.0
+# Kramers-Kronig: a sweep whose worst point departs from the KK-consistent fit by more
+# than this (% of |Z|) fails. On 2026-12-04 the consistent sweeps' worst points were
+# 0.5-3.8%, the inconsistent ones 7.6-23%.
+KK_WORST_LIMIT_PCT = 5.0
+KK_PER_DECADE = 1.5
 
 
 def sweep_arrays(frame):
@@ -166,15 +236,140 @@ def _randles_guess(f, z):
     return [rs, max(rdc - rs, 1.0), cdl]
 
 
-_GUESSES = {"randles": _randles_guess}
+def _cpe_guess(f, z):
+    rs, _rct, cdl = _randles_guess(f, z)
+    return [rs, cdl, 0.85]
 
 
-def fit_impedance(f, z, model="randles", p0=None):
+def _cpe_randles_guess(f, z):
+    rs, rct, cdl = _randles_guess(f, z)
+    return [rs, rct, cdl, 0.85]
+
+
+def _cpe_tl_guess(f, z):
+    rs, rct, cdl = _randles_guess(f, z)
+    return [rs, 0.3 * rct, cdl, 0.85, rct, 100.0 * cdl]
+
+
+_GUESSES = {"randles": _randles_guess, "cpe": _cpe_guess,
+            "cpe_randles": _cpe_randles_guess, "cpe_tl": _cpe_tl_guess}
+
+
+def kk_check(f, z, per_decade=KK_PER_DECADE, limit_pct=KK_WORST_LIMIT_PCT):
+    """Kramers-Kronig consistency of one sweep (the linear "Lin-KK" test).
+
+    Fits a series resistance, a series capacitance and a ladder of R || C elements
+    with FIXED time constants, `per_decade` per decade across the sweep, by LINEAR
+    least squares weighted by 1/|Z|. Any linear, stable, unchanging system can be
+    written that way, so a sweep the ladder cannot follow is not one: the film
+    changed during the sweep, the instrument changed range, or the response was not
+    linear. Few enough elements that it cannot follow noise or a jump.
+
+    -> dict: rms_pct and worst_pct (|residual| / |Z|), f_worst (Hz), residual
+    (complex, fraction of |Z|, per point), passed, concerns.
+    """
+    f = np.asarray(f, dtype=float)
+    z = np.asarray(z, dtype=complex)
+    w = 2.0 * np.pi * f
+    decades = math.log10(f.max() / f.min()) if f.min() > 0 and f.size > 1 else 0.0
+    m = max(3, int(decades * per_decade) + 2)
+    tau = np.geomspace(1.0 / w.max(), 1.0 / w.min(), m)
+    cols = ([np.ones_like(w, dtype=complex)] + [1.0 / (1.0 + 1j * w * t) for t in tau]
+            + [1.0 / (1j * w)])
+    a = np.array(cols).T
+    wgt = 1.0 / np.abs(z)
+    a_w = np.vstack([(a.real.T * wgt).T, (a.imag.T * wgt).T])
+    b_w = np.concatenate([z.real * wgt, z.imag * wgt])
+    concerns = []
+    if a_w.shape[0] <= a_w.shape[1]:
+        return {"rms_pct": float("nan"), "worst_pct": float("nan"),
+                "f_worst": float("nan"), "residual": np.full(f.size, np.nan),
+                "passed": None, "concerns": ["too few frequencies for the KK check"]}
+    x, *_ = np.linalg.lstsq(a_w, b_w, rcond=None)
+    resid = (a @ x - z) / np.abs(z)
+    mag = np.abs(resid) * 100.0
+    k = int(np.argmax(mag))
+    worst = float(mag[k])
+    passed = worst <= limit_pct
+    if not passed:
+        concerns.append(
+            "fails the Kramers-Kronig check: %.1f%% off at %.3g Hz (limit %.0f%%); "
+            "the film or the instrument changed during the sweep, so nothing fitted "
+            "below about there can be trusted" % (worst, float(f[k]), limit_pct))
+    return {"rms_pct": float(np.sqrt(np.mean(np.abs(resid) ** 2)) * 100.0),
+            "worst_pct": worst, "f_worst": float(f[k]), "residual": resid,
+            "passed": bool(passed), "concerns": concerns}
+
+
+def _determined(fit, name):
+    if not fit or "params" not in fit:
+        return False
+    value, sd = fit["params"].get(name), fit["sd"].get(name)
+    return (value is not None and sd is not None and math.isfinite(sd)
+            and sd <= UNDETERMINED_REL_SD * value
+            and abs(math.log(value)) < LOG_BOUND - 0.5)
+
+
+def fit_all(f, z):
+    """Every model in MODELS on one sweep. -> {model: fit_impedance result}.
+    The CPE + transmission line starts from the CPE Randles result as well as its
+    own guesses, since its six parameters have several local minima."""
+    fits = {}
+    for name in ("randles", "cpe", "cpe_randles"):
+        fits[name] = fit_impedance(f, z, name)
+    extra = []
+    base = fits["cpe_randles"].get("params")
+    if base:
+        for rion, c in ((3e4, 2e-3), (3e3, 2e-4)):
+            for rct in (0.05 * base["rct"], 0.5 * base["rct"]):
+                extra.append([base["rs"], max(rct, 1.0), base["q"], base["n"], rion, c])
+    fits["cpe_tl"] = fit_impedance(f, z, "cpe_tl", extra_starts=extra)
+    return fits
+
+
+def best_model(fits):
+    """The converged model with the lowest AICc, or None."""
+    ok = [(fit["aicc"], name) for name, fit in fits.items() if "aicc" in fit]
+    return min(ok)[1] if ok else None
+
+
+def series_r(fits):
+    """(R, source) in front of the film for a PITT's series-R correction: Rs + Rct
+    of the CPE Randles fit, when its Rct is determined; else (None, why not). A
+    sweep that sees no DC path (CPE alone) has no Rct to give."""
+    fit = fits.get("cpe_randles") or {}
+    if not _determined(fit, "rct"):
+        return None, "the sweep does not determine Rct"
+    p = fit["params"]
+    return p["rs"] + p["rct"], "CPE Randles Rs + Rct"
+
+
+def tl_diffusion(fit, thickness_nm):
+    """D = L^2 / (Rion C_chem) from a CPE + transmission line fit, cm^2/s, or None
+    when the fit does not determine both or there is no thickness."""
+    if not thickness_nm or not (_determined(fit, "rion") and _determined(fit, "c_chem")):
+        return None
+    p = fit["params"]
+    length = float(thickness_nm) * 1e-7
+    return length * length / (p["rion"] * p["c_chem"])
+
+
+def _bounds(names):
+    lo = np.full(len(names), -LOG_BOUND)
+    hi = np.full(len(names), LOG_BOUND)
+    for k, name in enumerate(names):
+        if name == "n":
+            lo[k], hi[k] = np.log(CPE_N_RANGE[0]), np.log(CPE_N_RANGE[1])
+    return lo, hi
+
+
+def fit_impedance(f, z, model="randles", p0=None, extra_starts=()):
     """Complex non-linear least squares of one model to one sweep.
 
     Residuals (Z_fit - Z)/|Z|, real and imaginary parts, in log-parameters so every
     parameter stays positive and the scales (ohms to microfarads) do not matter;
-    seven starts, the best kept. The covariance is scaled by the reduced chi-square.
+    seven starts (p0 and six scattered round it) plus any `extra_starts`, the best
+    kept. A CPE exponent n is held to CPE_N_RANGE. The covariance is scaled by the reduced chi-square.
 
     -> dict: model, status ("ok" | "needs_review" | "did_not_converge"), params and
     sd (name -> value, 1 sd), rel_rms, aicc, n_points, concerns, curve_z. Never
@@ -192,6 +387,7 @@ def fit_impedance(f, z, model="randles", p0=None):
         return {"model": model, "status": "did_not_converge", "concerns": [],
                 "reason": "%d frequencies for %d parameters" % (f.size, k)}
     p0 = np.asarray(_GUESSES[model](f, z) if p0 is None else p0, dtype=float)
+    lo, hi = _bounds(names)
     weight = np.abs(z)
 
     def residual(log_p):
@@ -199,12 +395,16 @@ def fit_impedance(f, z, model="randles", p0=None):
         return np.concatenate([d.real, d.imag])
 
     rng = np.random.RandomState(0)
-    starts = [np.log(p0)] + [np.log(p0) + rng.normal(0.0, 1.0, k) for _ in range(6)]
+    starts = ([np.log(p0)] + [np.log(p0) + rng.normal(0.0, 1.0, k) for _ in range(6)]
+              + [np.log(np.asarray(x, dtype=float)) for x in extra_starts])
+    # least_squares wants a start strictly inside the bounds.
+    pad = 1e-6
+    starts = [np.clip(x, lo + pad, hi - pad) for x in starts]
     best = None
     with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
         for start in starts:
             try:
-                r = least_squares(residual, start, method="trf", bounds=(-34, 34),
+                r = least_squares(residual, start, method="trf", bounds=(lo, hi),
                                   max_nfev=4000)
             except Exception:  # noqa: BLE001 -- one bad start is not a failed fit
                 continue
@@ -223,8 +423,17 @@ def fit_impedance(f, z, model="randles", p0=None):
     rel_sd = np.sqrt(np.abs(np.diag(cov)))          # sd of ln p = relative sd
     p = np.exp(best.x)
     concerns = []
-    for name, rsd, log_p in zip(names, rel_sd, best.x):
-        if abs(log_p) > 33.5:
+    for name, rsd, log_p, low, high in zip(names, rel_sd, best.x, lo, hi):
+        if name == "n":
+            if log_p > high - 1e-4:
+                concerns.append("n is at 1: the CPE is an ideal capacitor here")
+            elif log_p < low + 1e-4:
+                concerns.append("n is at its floor of %.1f: the CPE is describing "
+                                "something else" % CPE_N_RANGE[0])
+            elif not math.isfinite(rsd) or rsd > UNDETERMINED_REL_SD:
+                concerns.append("n is not determined by this sweep")
+            continue
+        if abs(log_p) > LOG_BOUND - 0.5:
             concerns.append("%s is at its bound: not determined by this sweep" % name)
         elif not math.isfinite(rsd) or rsd > UNDETERMINED_REL_SD:
             concerns.append("%s is uncertain by %s: not determined by this sweep"
@@ -242,11 +451,13 @@ def fit_impedance(f, z, model="randles", p0=None):
 
 
 def analyse_sweep(frame):
-    """Everything model-free about one step's sweep, plus the Randles fit.
+    """Everything model-free about one step's sweep, the KK check and every model.
 
     -> dict: f, z, rs, rs_phase_deg, c_parallel, c_series, c_u, low (see
-    low_frequency_capacitance), high (see high_frequency_capacitance), randles (see
-    fit_impedance), concerns (sweep-level). None when the frame has no usable rows.
+    low_frequency_capacitance), high (see high_frequency_capacitance), kk (see
+    kk_check), fits ({model: fit_impedance}), best (lowest AICc), randles (=
+    fits["randles"]), r_series and r_series_source (see series_r), concerns
+    (sweep-level, the KK check's among them). None when the frame has no usable rows.
     """
     f, z = sweep_arrays(frame)
     if f.size < 3:
@@ -260,9 +471,14 @@ def analyse_sweep(frame):
         concerns.append("high-frequency limit not reached (phase %.1f deg at %.3g Hz): "
                         "Rs = %.4g ohm is an upper bound" % (phase, float(f.max()), rs))
     cp, cs = capacitance_spectrum(f, z, rs)
+    kk = kk_check(f, z)
+    concerns.extend(kk["concerns"])
+    fits = fit_all(f, z)
+    r_series, r_source = series_r(fits)
     return {"f": f, "z": z, "rs": rs, "rs_phase_deg": phase,
             "c_parallel": cp, "c_series": cs, "c_u": capacitance_u(f, z, rs),
             "low": low_frequency_capacitance(f, z, rs),
             "high": high_frequency_capacitance(f, z, rs),
-            "randles": fit_impedance(f, z, "randles"),
-            "concerns": concerns}
+            "kk": kk, "fits": fits, "best": best_model(fits),
+            "randles": fits["randles"], "r_series": r_series,
+            "r_series_source": r_source, "concerns": concerns}

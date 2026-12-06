@@ -64,7 +64,7 @@ def _panel(w):
 def test_it_sits_beside_kinetics_and_charge(win):
     tabs = win.analysis_tab.lower_tabs
     assert [tabs.tabText(i) for i in range(tabs.count())] == [
-        "Kinetics", "Charge", "PITT", "GITT"]
+        "Kinetics", "Charge", "PITT", "GITT", "Impedance", "Compare"]
 
 
 def test_the_table_has_a_row_per_step_and_the_rc_capacitance(win):
@@ -84,7 +84,7 @@ def test_every_view_draws_without_hiding_anything(win):
         for j in range(panel.step_combo.count()):
             panel.step_combo.setCurrentIndex(j)
             panel.redraw()
-    panel.view_combo.setCurrentIndex(0)
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("dqde"))
     panel.redraw()
     labels = [line.get_label() for line in panel.canvas.ax.get_lines()]
     assert any("forward" in x for x in labels) and any("return" in x for x in labels)
@@ -114,15 +114,42 @@ def test_the_all_steps_views_draw_one_curve_per_step_in_run_order(win):
     assert all(b[0] >= a[-1] for a, b in zip(xs, xs[1:]))
 
 
-def test_a_step_without_a_sweep_says_so_and_names_the_swept_ones(win):
+def test_the_plot_list_is_grouped_and_its_headings_draw_nothing(win):
+    """Requested 2026-12-05: views grouped by what they tell you; the impedance
+    views moved to their own tab."""
     panel = _panel(win)
-    panel.view_combo.setCurrentIndex(panel.view_combo.findData("nyquist"))
-    unswept = next(r.index for r in panel.results if r.sweep is None)
-    panel.step_combo.setCurrentIndex(panel.step_combo.findData(unswept))
+    combo = panel.view_combo
+    headings = [combo.itemText(i) for i in range(combo.count())
+                if combo.itemData(i) is None]
+    assert headings == ["CHARGE", "TRANSPORT", "ONE STEP", "ALL STEPS"]
+    assert combo.currentData() == "dqde"
+    assert combo.findData("nyquist") == -1 and combo.findData("d") > 0
+    combo.setCurrentIndex(0)                        # a heading: no view, no crash
     panel.redraw()
-    texts = " ".join(" ".join(t.get_text().split()) for t in panel.canvas.ax.texts
-                     + panel.canvas.fig.texts)
-    assert "no impedance sweep" in texts and "Swept steps: 0, 2, 4" in texts
+
+
+def test_d_uses_the_sweep_where_there_is_one_and_the_typed_r_elsewhere(win):
+    panel = _panel(win)
+    panel.r_spin.setValue(750.0)
+    panel.refresh()
+    with_d = [r for r in panel.results if r.k_long is not None and r.c is not None]
+    assert with_d
+    for r in with_d:
+        if r.sweep is not None:
+            assert "sweep" in r.r_source
+        else:
+            assert r.r_used == 750.0 and r.r_source == "typed"
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("d"))
+    panel.redraw()
+    assert panel.r_spin.isVisibleTo(panel)
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("step"))
+    panel.step_combo.setCurrentIndex(panel.step_combo.findData(with_d[0].index))
+    panel.redraw()
+    labels = [ln.get_label() for ln in panel.canvas.ax.get_lines()]
+    assert any(lab.startswith("long-time fit") for lab in labels)
+    panel.r_spin.setValue(0.0)
+    panel.refresh()
+    assert panel.r_typed() is None
 
 
 def test_a_flagged_step_keeps_its_number_with_a_question_mark(win):

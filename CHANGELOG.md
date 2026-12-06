@@ -11,6 +11,35 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — PITT D, impedance film models, and all techniques on one plot (2026-12-05)
+
+Prototyped on the 2026-12-04 film (each method first checked on a simulated film),
+then built into the Analysis tab.
+
+- **PITT D** from each step's long-time decay (I = A e^(−kt) + I_bg over the last
+  three quarters of the hold), corrected for the series resistance (Montella:
+  b tan b = L²/(DRC)). R comes from the step's own impedance sweep (Rs + Rct of the
+  CPE Randles fit) when it determines Rct, else a typed **R for steps without a
+  sweep**, else none, and then D is the uncorrected value and is said to be a
+  lower bound (on that film the correction raised D up to 2.3×). New PITT columns
+  tau_long, I_bg_long, R_used, R_source, D_uncorr, D, D_u, b_ratio, D_concerns,
+  Z_best, Z_KK_worst_pct, D_TL. New views: **D vs potential**; the step current
+  now shows the long-time fit.
+- **Impedance tab** (the PITT's sweeps, moved off the PITT tab): every sweep fitted
+  with **CPE alone**, **CPE Randles**, **CPE + transmission line** and the ideal
+  **Randles**, compared by AICc; each fit drawn with its residuals above the data,
+  as Nyquist or Bode; a **Kramers–Kronig self-consistency check** on every sweep
+  (worst point beyond 5% of |Z| fails, and says no fit below there can be trusted);
+  C′ vs frequency; every sweep on one Nyquist plot; a table of every model's
+  parameters and SDs. On the 2026-12-04 film no ideal-capacitor model fitted (6–20%
+  misfit in a pattern); a CPE with n ≈ 0.8 took it to 2.5–5.5%, and the PITT2 runs'
+  sweeps at 0.4 V and up fail the self-consistency check.
+- **Compare tab**: D, C and R against potential from GITT, PITT and impedance on
+  one plot, for the loaded run and any added with **Add run…**, each point with
+  its concerns.
+- The PITT and GITT **Plot** lists are grouped (*Charge*, *Transport*, *One step*,
+  *All steps*); the GITT tab gains **D vs potential**.
+
 ### Changed — GITT analysis checked against a simulated film (2026-12-05)
 
 - **D** now takes dE_t from the √t line carried back to switch-on (dE/d√t × √τ,

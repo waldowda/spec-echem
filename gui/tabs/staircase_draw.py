@@ -139,3 +139,22 @@ def draw_bands(canvas, path, x_of_index, xlabel, title):
     canvas.plot_multi_xy(curves, xlabel, "ΔA at the step's end", title=title,
                          footnote="bands found from the most-changed step; ΔA from "
                                   "the first spectrum of the first step")
+
+
+def fill_grouped_combo(combo, groups):
+    """Fill a Plot: combo from ((heading, ((text, key), ...)), ...). Each heading is
+    a greyed, unselectable row, so the list reads by what a view tells you
+    (requested 2026-12-05: "a good logical layout for the analysis")."""
+    combo.clear()
+    first = None
+    for heading, views in groups:
+        combo.addItem(heading.upper(), None)
+        item = combo.model().item(combo.count() - 1)
+        if item is not None:
+            item.setEnabled(False)
+        for text, key in views:
+            combo.addItem("    " + text, key)
+            if first is None:
+                first = combo.count() - 1
+    if first is not None:
+        combo.setCurrentIndex(first)

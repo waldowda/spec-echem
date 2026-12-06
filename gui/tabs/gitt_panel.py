@@ -24,15 +24,18 @@ from gui.tabs import staircase_draw as sd
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
 
-VIEWS = (
-    ("Relaxed E vs charge", "titration"),
-    ("C per pulse vs potential", "c"),
-    ("Step potential", "step"),
-    ("All steps: potential vs run time", "timeline"),
-    ("All steps: overlaid from each start", "overlay"),
-    ("All steps: spectra at each step's end", "spectra"),
-    ("All steps: bands vs charge", "bands"),
+# Grouped as the PITT tab's are (2026-12-05).
+VIEW_GROUPS = (
+    ("Charge", (("Relaxed E vs charge", "titration"),
+                ("C per pulse vs potential", "c"))),
+    ("Transport", (("D vs potential (Weppner-Huggins)", "d"),)),
+    ("One step", (("Step potential", "step"),)),
+    ("All steps", (("Potential vs run time", "timeline"),
+                   ("Overlaid from each start", "overlay"),
+                   ("Spectra at each step's end", "spectra"),
+                   ("Bands vs charge", "bands"))),
 )
+VIEWS = tuple(v for _heading, views in VIEW_GROUPS for v in views)
 
 RING = {"marker": "o", "ms": 11, "mfc": "none", "mec": "#e07b00", "mew": 1.6,
         "linestyle": "none"}
@@ -59,8 +62,7 @@ class GittPanel(QWidget):
         row = QHBoxLayout()
         row.addWidget(QLabel("Plot:"))
         self.view_combo = QComboBox(self)
-        for text, key in VIEWS:
-            self.view_combo.addItem(text, key)
+        sd.fill_grouped_combo(self.view_combo, VIEW_GROUPS)
         self.view_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.view_combo)
         row.addSpacing(16)
@@ -218,9 +220,11 @@ class GittPanel(QWidget):
             self._draw_titration()
         elif view == "c":
             self._draw_c()
+        elif view == "d":
+            self._draw_d()
         elif view == "step":
             self._draw_step()
-        else:
+        elif view is not None:
             self._draw_all_steps(view)
 
     def _pulses(self):
@@ -273,6 +277,29 @@ class GittPanel(QWidget):
             title="GITT capacitance per pulse",
             footnote="relaxed E is the end of each relaxation; a ringed pulse had "
                      "not stopped drifting, or another check objects",
+            footnote_warn=bool(ring))
+
+    def _draw_d(self):
+        rows = [r for r in self._pulses() if r.d is not None and r.e_start is not None
+                and r.e_relaxed is not None]
+        if not rows:
+            self.canvas.show_message("No pulse has a D. D needs the film thickness "
+                                     "(Charge tab).")
+            return
+        mid = [0.5 * (r.e_start + r.e_relaxed) for r in rows]
+        curves = [(mid, [r.d for r in rows], "D, Weppner-Huggins",
+                   {"color": "#1f77b4", "marker": "o", "linestyle": "-"})]
+        ring = [(m, r.d) for m, r in zip(mid, rows) if r.reasons]
+        if ring:
+            curves.append(([p[0] for p in ring], [p[1] for p in ring],
+                           "needs review", RING))
+        self.canvas.plot_multi_xy(
+            curves, "Potential (V), midpoint of the relaxed E", "D (cm$^2$ s$^{-1}$)",
+            title="GITT: D per pulse", logy=True,
+            footnote="D = 4L^2/(pi tau) (dE_s/dE_t)^2, dE_t from the sqrt(t) line back "
+                     "to switch-on; valid for tau well under L^2/D, and D goes as L^2"
+                     + (f"; {len(ring)} pulse(s) ringed (reason in the table)"
+                        if ring else ""),
             footnote_warn=bool(ring))
 
     def _draw_step(self):

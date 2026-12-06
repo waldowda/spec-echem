@@ -129,3 +129,89 @@ def test_the_uncertainty_of_c_parallel_matches_a_monte_carlo():
         for _ in range(4000)])
     spread = draws.std(axis=0) / np.abs(draws.mean(axis=0))
     assert imp.capacitance_u(F, z, rs) == pytest.approx(spread, rel=0.15)
+
+
+# --- the film models and the Kramers-Kronig check (2026-12-05) ------------------
+
+F_WIDE = np.logspace(5, -1, 31)    # 100 kHz to 0.1 Hz, as the 2026-12-04 PITT2 runs
+F_DEEP = np.logspace(4, -3, 36)    # down to 1 mHz: low enough to reach the film's C
+
+
+def test_cpe_randles_recovers_its_parameters_and_beats_the_ideal_capacitor():
+    """The shape of the first real film at 0.6 V (2026-12-04): an arc whose high-
+    frequency phase falls too slowly for any ideal capacitor."""
+    true = dict(rs=180.0, rct=2800.0, q=4e-5, n=0.79)
+    z = _noisy(imp.z_cpe_randles(F_WIDE, **true))
+    fits = imp.fit_all(F_WIDE, z)
+    assert imp.best_model(fits) in ("cpe_randles", "cpe_tl")
+    p = fits["cpe_randles"]["params"]
+    for name, value in true.items():
+        assert p[name] == pytest.approx(value, rel=0.03), name
+    assert fits["cpe_randles"]["aicc"] < fits["randles"]["aicc"] - 50
+    r, source = imp.series_r(fits)
+    assert r == pytest.approx(true["rs"] + true["rct"], rel=0.03)
+    assert "Rct" in source
+
+
+def test_a_blocking_cpe_is_best_alone_and_gives_no_series_r():
+    """Low doping on the first film: a CPE and nothing else on the sweep's time scale."""
+    z = _noisy(imp.z_cpe(F_WIDE, 190.0, 2.2e-5, 0.82))
+    fits = imp.fit_all(F_WIDE, z)
+    assert fits["cpe"]["params"]["n"] == pytest.approx(0.82, abs=0.01)
+    # CPE Randles cannot beat it: its Rct runs off where the sweep cannot see it.
+    assert fits["cpe"]["aicc"] < fits["cpe_randles"]["aicc"]
+    r, why = imp.series_r(fits)
+    assert r is None and "does not determine" in why
+
+
+def test_the_transmission_line_gives_d_once_the_sweep_reaches_the_film_capacitance():
+    length_nm, d = 125.0, 3e-12
+    c_chem = 2e-3
+    rion = (length_nm * 1e-7) ** 2 / (d * c_chem)        # tau_d = L^2/D ~ 52 s
+    z = _noisy(imp.z_cpe_tl(F_DEEP, 190.0, 300.0, 2e-5, 0.8, rion, c_chem))
+    fits = imp.fit_all(F_DEEP, z)
+    fit = fits["cpe_tl"]
+    assert fit["params"]["c_chem"] == pytest.approx(c_chem, rel=0.05)
+    assert imp.tl_diffusion(fit, length_nm) == pytest.approx(d, rel=0.1)
+    assert imp.tl_diffusion(fit, None) is None
+
+
+def test_the_transmission_line_is_not_determined_above_the_film_capacitance():
+    """The same film swept only to 1 Hz: its C and Rion are out of reach, said so."""
+    rion = (125e-7) ** 2 / (3e-12 * 2e-3)
+    z = _noisy(imp.z_cpe_tl(F, 190.0, 300.0, 2e-5, 0.8, rion, 2e-3))
+    fit = imp.fit_impedance(F, z, "cpe_tl")
+    assert imp.tl_diffusion(fit, 125.0) is None
+    assert any("not determined" in c or "at its bound" in c for c in fit["concerns"])
+
+
+def test_an_ideal_capacitor_puts_n_at_one_and_says_so():
+    z = _noisy(imp.z_randles(F, 200.0, 3010.0, 1e-6))
+    fit = imp.fit_impedance(F, z, "cpe_randles")
+    assert fit["params"]["n"] == pytest.approx(1.0, abs=0.01)
+    assert fit["params"]["n"] <= 1.0
+    assert fit["params"]["rct"] == pytest.approx(3010.0, rel=0.01)
+
+
+def test_the_kk_check_passes_a_linear_sweep_and_fails_one_that_changed_mid_sweep():
+    z = _noisy(imp.z_cpe_randles(F_WIDE, 180.0, 2800.0, 4e-5, 0.79))
+    good = imp.kk_check(F_WIDE, z)
+    # The ladder is coarse by design (1.5 per decade), so a CPE leaves ~1-2%.
+    assert good["passed"] and good["worst_pct"] < 2.5 and not good["concerns"]
+    # The film moved during the slow end of the sweep: |Z| 15% higher below 3 Hz.
+    drifted = z * np.where(F_WIDE < 3.0, 1.15, 1.0)
+    bad = imp.kk_check(F_WIDE, drifted)
+    assert bad["passed"] is False and bad["worst_pct"] > imp.KK_WORST_LIMIT_PCT
+    assert 0.5 < bad["f_worst"] < 10.0
+    assert "Kramers-Kronig" in bad["concerns"][0]
+
+
+def test_a_sweep_carries_every_model_its_best_and_the_kk_result():
+    z = _noisy(imp.z_cpe_randles(F_WIDE, 180.0, 2800.0, 4e-5, 0.79))
+    frame = pd.DataFrame({"zfreq": F_WIDE, "zreal": z.real, "zimag": z.imag,
+                          "ok": np.ones(F_WIDE.size)})
+    sweep = imp.analyse_sweep(frame)
+    assert set(sweep["fits"]) == set(imp.MODELS) == set(imp.MODEL_ORDER)
+    assert sweep["randles"] is sweep["fits"]["randles"]
+    assert sweep["kk"]["passed"] and sweep["best"] in imp.MODELS
+    assert sweep["r_series"] == pytest.approx(2980.0, rel=0.03)

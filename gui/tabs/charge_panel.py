@@ -360,7 +360,8 @@ class ChargePanel(QWidget):
         results = getattr(self.win, "results_tab", None)
         if results is not None:
             results.on_segment_changed()
-        for name in ("titration_panel", "gitt_panel"):
+        for name in ("titration_panel", "gitt_panel", "impedance_panel",
+                     "compare_panel"):
             panel = getattr(self.tab, name, None)
             if panel is not None:
                 panel.request_refresh()

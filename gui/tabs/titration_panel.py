@@ -2,9 +2,14 @@
 
 Beside Kinetics (how fast each step switched) and Charge (the doping ladder's
 charge), this reads the run's `{folder}_pitt.h5` through spec_echem.pitt_analysis
-and draws dQ/dE against potential, the running charge Q(E), one step's current, or
-one swept step's impedance. The table under the plot has every number for every
-step, with the reasons beside any it objects to; nothing is hidden.
+and draws, grouped by what they tell you: dQ/dE and the running charge Q(E); D from
+each step's long-time decay; one step's current with that fit; every step at once.
+The impedance sweeps have their own tab (2026-12-05), which reads this tab's
+analysis. The table under the plot has every number for every step, with the
+reasons beside any it objects to; nothing is hidden.
+
+D's series R: the step's own sweep when it determines one, else the value typed
+here, else none -- and then D is the uncorrected one, said to be a lower bound.
 
 The film size is the Charge tab's (its Edit... box), so both tabs use one value.
 """
@@ -12,29 +17,29 @@ import pathlib
 
 import numpy as np
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel,
-                            QMessageBox, QPushButton, QSplitter, QTableWidget,
-                            QTableWidgetItem, QVBoxLayout, QWidget)
+from qtpy.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
+                            QHBoxLayout, QLabel, QMessageBox, QPushButton, QSplitter,
+                            QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from spec_echem import pitt_analysis as pa
-from spec_echem.data import DATA_TYPE_PITT, h5_path, read_impedance_h5
+from spec_echem.data import DATA_TYPE_PITT, h5_path
 from spec_echem.pitt import ROLE_FORWARD, ROLE_RETURN
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
 from gui.tabs import staircase_draw as sd
 from spec_echem import staircase_views as sv
 
-VIEWS = (
-    ("dQ/dE vs potential", "dqde"),
-    ("Charge Q(E)", "q"),
-    ("Step current", "step"),
-    ("All steps: current vs run time", "timeline"),
-    ("All steps: overlaid from each start", "overlay"),
-    ("All steps: spectra at each step's end", "spectra"),
-    ("All steps: bands vs potential", "bands"),
-    ("Impedance: Nyquist", "nyquist"),
-    ("Impedance: C′ vs frequency", "cprime"),
+VIEW_GROUPS = (
+    ("Charge", (("dQ/dE vs potential", "dqde"),
+                ("Charge Q(E)", "q"))),
+    ("Transport", (("D vs potential (long-time decay)", "d"),)),
+    ("One step", (("Step current, with the long-time fit", "step"),)),
+    ("All steps", (("Current vs run time", "timeline"),
+                   ("Overlaid from each start", "overlay"),
+                   ("Spectra at each step's end", "spectra"),
+                   ("Bands vs potential", "bands"))),
 )
+VIEWS = tuple(v for _heading, views in VIEW_GROUPS for v in views)
 
 LEG_STYLE = {
     ROLE_FORWARD: {"color": "#1f77b4", "marker": "o", "linestyle": "-"},
@@ -64,15 +69,14 @@ class TitrationPanel(QWidget):
         row = QHBoxLayout()
         row.addWidget(QLabel("Plot:"))
         self.view_combo = QComboBox(self)
-        for text, key in VIEWS:
-            self.view_combo.addItem(text, key)
+        sd.fill_grouped_combo(self.view_combo, VIEW_GROUPS)
         self.view_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.view_combo)
         row.addSpacing(16)
         row.addWidget(QLabel("Step:"))
         self.step_combo = QComboBox(self)
-        self.step_combo.setToolTip("The step drawn by the Step current and "
-                                   "Impedance views.")
+        self.step_combo.setToolTip("The step drawn by the Step current view. "
+                                   "[Z]: swept for impedance (Impedance tab).")
         self.step_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.step_combo)
         row.addSpacing(16)
@@ -98,6 +102,23 @@ class TitrationPanel(QWidget):
             "then sit at the same potential.")
         self.span_check.toggled.connect(self.redraw)
         row.addWidget(self.span_check)
+        # D's series-R correction for steps without a sweep (2026-12-05).
+        self.r_label = QLabel("R for steps without a sweep:", self)
+        row.addWidget(self.r_label)
+        self.r_spin = QDoubleSpinBox(self)
+        self.r_spin.setRange(0.0, 1e7)
+        self.r_spin.setDecimals(0)
+        self.r_spin.setSingleStep(100.0)
+        self.r_spin.setSuffix(" Ω")
+        self.r_spin.setSpecialValueText("none")
+        self.r_spin.setToolTip(
+            "The resistance in front of the film -- solution plus the interfacial\n"
+            "arc -- for D's correction on steps with no impedance sweep that gives\n"
+            "one. A GITT's R_off or an impedance Rs + Rct on the same film will do.\n"
+            "none: D is the uncorrected one, a LOWER bound (up to 2.3x low on the\n"
+            "first real film). A swept step always uses its own sweep.")
+        self.r_spin.editingFinished.connect(self.refresh)
+        row.addWidget(self.r_spin)
         row.addStretch()
         layout.addLayout(row)
 
@@ -172,8 +193,13 @@ class TitrationPanel(QWidget):
             return 0.0, 0.0, "not set"
         return thickness, area, where
 
+    def r_typed(self):
+        """The typed series R in ohms, or None."""
+        value = float(self.r_spin.value())
+        return value if value > 0 else None
+
     def compute(self):
-        """Analyse the run's PITT, unless the file and film are as last time."""
+        """Analyse the run's PITT, unless the file, film and R are as last time."""
         self._stale = False
         path = self._path()
         if path is None:
@@ -181,10 +207,11 @@ class TitrationPanel(QWidget):
             return self.results
         thickness, area, where = self._film()
         try:
-            key = (str(path), path.stat().st_mtime, thickness, area)
+            key = (str(path), path.stat().st_mtime, thickness, area, self.r_typed())
             if key != self._key:
                 self.results = pa.analyse_staircase(path, area_cm2=area or None,
-                                                    thickness_nm=thickness or None)
+                                                    thickness_nm=thickness or None,
+                                                    r_typed=self.r_typed())
                 self._key = key
                 self._fill_steps()
         except (OSError, KeyError):
@@ -208,6 +235,12 @@ class TitrationPanel(QWidget):
                      "background rising from the previous step's) is the far bound")
         notes.append("Q_head: before the first current sample, extrapolated; NOT in "
                      "dQ_u")
+        r_typed = self.r_typed()
+        notes.append("D: long-time decay from %.0f%% of the hold, R-corrected "
+                     "(Montella); R from each step's sweep, else typed (%s), else "
+                     "none (D a lower bound)"
+                     % (100 * pa.LONG_TIME_START_FRACTION,
+                        f"{r_typed:g} ohm" if r_typed else "none typed"))
         hyst = pa.staircase_hysteresis(self.results)
         if hyst:
             parts = []
@@ -258,6 +291,9 @@ class TitrationPanel(QWidget):
         dqde = self.view_combo.currentData() == "dqde"
         self.head_check.setVisible(dqde)
         self.span_check.setVisible(dqde)
+        transport = self.view_combo.currentData() in ("d", "step")
+        self.r_label.setVisible(transport)
+        self.r_spin.setVisible(transport)
         if not self.results:
             if getattr(self.win, "dataset_state", None) == "Running":
                 self.canvas.show_message("Each PITT step is saved when the next "
@@ -270,12 +306,12 @@ class TitrationPanel(QWidget):
             self._draw_dqde()
         elif view == "q":
             self._draw_q()
+        elif view == "d":
+            self._draw_d()
         elif view == "step":
             self._draw_step()
         elif view in ("timeline", "overlay", "spectra", "bands"):
             self._draw_all_steps(view)
-        else:
-            self._draw_impedance(view)
 
     def _dqde_values(self, r, head):
         """(y, y_err, label unit) for one step: g with a film size, else C."""
@@ -346,6 +382,49 @@ class TitrationPanel(QWidget):
             footnote="from 0 at the first step; the return leg carries on from the "
                      "forward total; the charge before each first sample is not in it")
 
+    def _draw_d(self):
+        curves, ring, sources = [], [], set()
+        for role in (ROLE_FORWARD, ROLE_RETURN):
+            rows = sorted((r for r in self.results if r.role == role
+                           and r.d is not None and r.e_mid is not None),
+                          key=lambda r: r.e_mid)
+            if not rows:
+                continue
+            xs = [r.e_mid for r in rows]
+            corrected = any(r.r_used for r in rows)
+            if corrected:
+                curves.append((xs, [r.d_uncorr for r in rows],
+                               f"{role}: uncorrected (no R)",
+                               {**LEG_STYLE[role], "alpha": 0.35}))
+            style = dict(LEG_STYLE[role])
+            if any(r.d_u is not None for r in rows):
+                style["yerr"] = [r.d_u for r in rows]
+            curves.append((xs, [r.d for r in rows],
+                           f"{role}: R-corrected" if corrected else
+                           f"{role}: no R (a lower bound)", style))
+            ring += [(r.e_mid, r.d) for r in rows if r.d_reasons]
+            sources |= {r.r_source or "none" for r in rows}
+        tl = [(r.e, r.d_tl) for r in self.results if r.d_tl is not None]
+        if tl:
+            curves.append(([p[0] for p in tl], [p[1] for p in tl],
+                           "impedance transmission line",
+                           {"color": "#2ca02c", "marker": "^", "linestyle": "none"}))
+        if not curves:
+            thickness = self._film_where[0] if getattr(self, "_film_where", None) else 0
+            self.canvas.show_message(
+                "No step has a D." + ("" if thickness else
+                                      " D needs the film thickness (Charge tab)."))
+            return
+        if ring:
+            curves.append(([p[0] for p in ring], [p[1] for p in ring],
+                           "needs review (D_concerns)", RING))
+        foot = ("x: the midpoint of each step; D from the step's late current, "
+                "I = A exp(-kt) + I_bg; bars: the fit's k only, not the film "
+                "thickness (D goes as L^2); R used: " + ", ".join(sorted(sources)))
+        self.canvas.plot_multi_xy(curves, "Potential (V)", "D (cm$^2$ s$^{-1}$)",
+                                  title="PITT: D from the long-time decay", logy=True,
+                                  footnote=foot, footnote_warn=bool(ring))
+
     def _draw_step(self):
         r = self._selected()
         if r is None:
@@ -371,12 +450,24 @@ class TitrationPanel(QWidget):
         if (~keep).any():
             curves.append((t[~keep], excess[~keep], "after the impedance sweep",
                            {"color": "0.5", "marker": ".", "linestyle": "none"}))
+        parts = [f"I_ss = {r.i_ss:.3g} A (tail mean)", f"end: {r.end_reason}"]
+        if r.long_curve is not None and r.k_long:
+            ft, fi = r.long_curve
+            fit_excess = np.abs(np.asarray(fi) - (r.i_ss or 0.0))
+            curves.append((ft, fit_excess,
+                           f"long-time fit from {r.long_t0:.0f} s: "
+                           f"τ = {1 / r.k_long:.1f} s, I_bg = {r.i_bg_long:.3g} A",
+                           {"color": "#d62728", "linestyle": "-", "lw": 1.6}))
+            if r.d is not None:
+                parts.append(f"D = {r.d:.3g} cm2/s"
+                             + (f" (R {r.r_used:.0f} ohm, {r.r_source})" if r.r_used
+                                else " (no R: a lower bound)"))
+        concerns = list(r.reasons) + list(r.d_reasons)
         self.canvas.plot_multi_xy(
             curves, "Time in step (s)", "|I - I_ss| (A)", logy=True,
             title=f"Step {r.index}: {r.potential_set:+.3f} V ({r.role})",
-            footnote=f"I_ss = {r.i_ss:.3g} A (tail mean); "
-                     f"end: {r.end_reason}; " + ("; ".join(r.reasons) or "no concerns"),
-            footnote_warn=bool(r.reasons))
+            footnote="; ".join(parts + (concerns or ["no concerns"])),
+            footnote_warn=bool(concerns))
 
     def _step_label(self, index):
         for r in self.results:
@@ -412,36 +503,6 @@ class TitrationPanel(QWidget):
                           "Potential (V), measured at the step's end",
                           "PITT: the bands at each step's end")
 
-    def _draw_impedance(self, view):
-        r = self._selected()
-        if r is None or r.sweep is None:
-            swept = [x.index for x in self.results if x.sweep is not None]
-            self.canvas.show_message(
-                "This step has no impedance sweep." +
-                (f" Swept steps: {', '.join(map(str, swept))}." if swept
-                 else " No step in this run was swept."))
-            return
-        if view == "nyquist":
-            frame = read_impedance_h5(self._path(), r.index)
-            self.canvas.show_nyquist(frame, title=f"Step {r.index}: "
-                                                  f"{r.potential_set:+.3f} V")
-            return
-        sw = r.sweep
-        f = np.asarray(sw["f"], dtype=float)
-        curves = [(f, sw["c_parallel"], "C′ = Im[1/(Z - Rs)]/ω",
-                   {"color": "#1f77b4", "marker": "o", "linestyle": "-",
-                    "yerr": np.asarray(sw["c_u"]) * np.abs(sw["c_parallel"])}),
-                  (f, sw["c_series"], "-1/(ω Z″), for reference",
-                   {"color": "0.55", "marker": ".", "linestyle": ":"})]
-        concerns = list(sw.get("concerns") or []) + list(
-            (sw.get("low") or {}).get("concerns") or [])
-        self.canvas.plot_multi_xy(
-            curves, "Frequency (Hz)", "C (F)", logy=True,
-            title=f"Step {r.index}: {r.potential_set:+.3f} V, Rs = {sw['rs']:.4g} ohm",
-            footnote="; ".join(concerns) or "no concerns", footnote_warn=bool(concerns))
-        self.canvas.ax.set_xscale("log")
-        self.canvas.draw_idle()
-
     # --- table and export ------------------------------------------------------
 
     def rows(self):
@@ -460,6 +521,8 @@ class TitrationPanel(QWidget):
                         else str(value))
                 if flagged and key in ("dQ_C", "C_F", "C_head_F", "g_per_eV_cm3",
                                        "g_head_per_eV_cm3") and text:
+                    text = "? " + text
+                if row["D_concerns"] and key == "D_cm2_s" and text:
                     text = "? " + text
                 self.table.setItem(r, c, QTableWidgetItem(text))
         self.table.resizeColumnsToContents()

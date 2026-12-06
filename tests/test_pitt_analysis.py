@@ -214,3 +214,107 @@ def test_only_a_swept_step_ends_its_hold_at_a_gap():
     assert plain.n_dropped == 0 and plain.n_used == t.size
     swept = _step(t, i, v, row=_row(sweep_end="complete"))
     assert swept.n_dropped == 300
+
+
+# --- D from the long-time decay (2026-12-05) -------------------------------------
+
+L_CM = 125e-7
+
+
+def _k_for(d, r, c, length=L_CM):
+    """The long-time rate a film of D shows behind R (Montella): b tan b = L^2/(DRC),
+    k = b^2 D / L^2."""
+    from scipy.optimize import brentq
+    lam = length ** 2 / (d * r * c)
+    b = brentq(lambda x: x * np.tan(x) - lam, 1e-12, np.pi / 2 - 1e-12)
+    return b * b * d / length ** 2
+
+
+def test_the_r_correction_recovers_d_and_without_it_d_reads_low():
+    d, c = 3e-12, 1.7e-3
+    for r in (500.0, 3000.0, 7000.0):
+        k = _k_for(d, r, c)
+        corrected, ratio = pa.montella_d(k, L_CM, r, c)
+        assert corrected == pytest.approx(d, rel=1e-6)
+        uncorrected, one = pa.montella_d(k, L_CM)
+        assert one == 1.0 and uncorrected < d
+        assert ratio < 1.0
+    # With no R the two agree: Wen-Huggins, k = pi^2 D / 4L^2.
+    k0 = np.pi ** 2 * d / (4 * L_CM ** 2)
+    assert pa.montella_d(k0, L_CM)[0] == pytest.approx(d, rel=1e-9)
+
+
+def test_the_long_time_fit_finds_the_rate_and_the_slow_background():
+    rng = np.random.default_rng(1)
+    t = np.arange(0.2, 120.0, 0.2)
+    i = 2e-5 * np.exp(-t / 24.0) + 1e-6 + 2e-9 * rng.normal(size=t.size)
+    fit = pa.long_time_fit(t, i)
+    assert 1.0 / fit["k"] == pytest.approx(24.0, rel=0.02)
+    assert fit["i_bg"] == pytest.approx(1e-6, rel=0.02)
+    assert fit["t0"] == pytest.approx(0.2 + 0.25 * (t[-1] - 0.2))
+    assert fit["k_u"] > 0 and fit["rel_rms"] < 0.05
+
+
+def _decay_step(d, r, c, role=ROLE_FORWARD):
+    t = np.arange(0.1, 120.0, 0.1)
+    i = 2e-5 * np.exp(-_k_for(d, r, c) * t) + 5e-7
+    res = pa.PittStepResult(index=3, role=role, hold_s=float(t[-1] - t[0]), c=c)
+    return res, t, i
+
+
+def test_a_step_with_r_and_c_gets_the_corrected_d_and_one_without_r_a_lower_bound():
+    d, r, c = 3e-12, 3000.0, 1.7e-3
+    res, t, i = _decay_step(d, r, c)
+    pa.step_diffusion(res, t, i, 125.0, r, "typed")
+    assert res.d == pytest.approx(d, rel=0.01)
+    assert res.r_used == r and res.r_source == "typed" and res.b_ratio < 1
+    assert res.d_uncorr < res.d and not res.d_reasons
+    res, t, i = _decay_step(d, r, c)
+    pa.step_diffusion(res, t, i, 125.0)
+    assert res.d == res.d_uncorr < d
+    assert any("LOWER bound" in x for x in res.d_reasons)
+    res, t, i = _decay_step(d, r, c)
+    pa.step_diffusion(res, t, i, None, r, "typed")
+    assert res.d is None and res.k_long and "no film thickness" in res.d_reasons[-1]
+
+
+def test_a_decay_the_hold_does_not_resolve_is_flagged():
+    t = np.arange(0.1, 30.0, 0.1)
+    i = 2e-5 * np.exp(-t / 40.0)
+    res = pa.PittStepResult(index=1, role=ROLE_FORWARD, hold_s=float(t[-1] - t[0]),
+                            c=1e-3)
+    pa.step_diffusion(res, t, i, 125.0, 1000.0, "typed")
+    assert any("not resolved" in x for x in res.d_reasons)
+
+
+def test_the_staircase_takes_r_from_a_sweep_else_the_typed_value(tmp_path):
+    s = fixed(pitt_eis_enabled=True, pitt_eis_every_n=2, pitt_eis_f_high_hz=1e4,
+              pitt_eis_f_low_hz=1.0, pitt_eis_points_per_decade=5)
+    clock = Clock()
+    pot = FakeEreisPotentiostat(s, point_s=0.5, clock=clock, r_series=R, c=C)
+    record = acquire_pitt(ClockedSpectrometer(clock), pot, pitt_plan(s), s,
+                          clock=clock, sleep=clock.sleep)
+    wl = FakeSpectrometer().wavelengths()[1]
+    path = write_pitt_h5(record, np.full(wl.size, 100.0), np.full(wl.size, 4e4), wl,
+                         tmp_path, "20261205_eis", settings=s)
+    res = pa.analyse_staircase(path, area_cm2=1.0, thickness_nm=100.0, r_typed=750.0)
+    swept = {r.index: r for r in res if r.sweep is not None}
+    assert swept
+    for r in res:
+        if r.k_long is None:
+            continue
+        if r.index in swept:
+            # The fake's sweep is the Randles dummy, 200 + 3010 ohm || 1 uF.
+            assert r.r_used == pytest.approx(3210.0, rel=0.02)
+            assert "sweep" in r.r_source
+        else:
+            assert r.r_used == 750.0 and r.r_source == "typed"
+    row = pa.pitt_table_rows(res)[2]
+    assert row["R_source"] and row["Z_best"] in ("randles", "cpe_randles", "cpe_tl",
+                                                 "cpe")
+    assert row["Z_KK_worst_pct"] < imp_limit()
+
+
+def imp_limit():
+    from spec_echem.impedance import KK_WORST_LIMIT_PCT
+    return KK_WORST_LIMIT_PCT

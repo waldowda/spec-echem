@@ -299,7 +299,7 @@ Fitting, after a run.
 | **Fit segment / Fit all segments** | Fits absorbance, current and charge. |
 | **Fit table** | One row per trace; **click a row to plot it**. Columns follow the model the fits were made with: `exp` τ; `biexp` τ1, τ2; `stretched` τ, β; and always ⟨τ⟩ with its 95% CI, which is what the ladder plots. Each value's SD is on its tooltip. Amplitudes and the offset are in the plot legend and in **All fits…**. |
 | **All fits…** | Every fit in the run, one row per segment per trace. Carries **every fitted parameter with its SD** — the columns follow whichever model was used — plus y(0), ⟨τ⟩, its 95% CI, the point count and the residual split. **Copy as CSV** / **Save CSV…**. |
-| **Kinetics / Charge / PITT / GITT tabs** | Four views under the fit plot. **Kinetics** is the ladder of fit results against potential. **Charge** is the charge each doping-ladder step moved, **PITT** a PITT staircase's charge per step, and **GITT** a GITT's pulses; see below. (**PITT** was called **Titration** until 2026-11-21.) |
+| **Kinetics / Charge / PITT / GITT / Impedance / Compare tabs** | Six views under the fit plot. **Kinetics** is the ladder of fit results against potential. **Charge** is the charge each doping-ladder step moved, **PITT** a PITT staircase's charge and D per step, **GITT** a GITT's pulses, **Impedance** every impedance sweep fitted with every model, and **Compare** D, C and R from all of them on one plot; see below. (**PITT** was called **Titration** until 2026-11-21.) In the PITT, GITT and Impedance tabs the **Plot** list is grouped by what a view tells you: *Charge*, *Transport*, *One step*, *All steps*. |
 | **Plot** (Kinetics) | What the ladder draws: **mean tau** (⟨τ⟩, the physical timescale for every model), **tau** (the raw fitted τ; for `biexp` the slower one), **beta** (from a `stretched` fit only; otherwise the plot says so), or **tau(abs) / tau(current)**. Every value carries its 95% CI. A PITT's steps are drawn at their setpoints, the forward and return legs as separate series (solid and dashed); its end dedope has no place and is named as left out. **Fit all segments** fits every PITT step. |
 | **Show / log y** | Which traces appear on the ladder, and whether its y-axis is logarithmic. **charge** starts unticked: its ⟨τ⟩ typically runs ~100× the others and flattens them. It is still fitted and in the table. |
 | **hide flagged points** | Leave the ringed needs-review points off the ladder, so both axes scale to the fits you trust. Off by default. Does nothing in the ratio view, which rings nothing, so it is disabled there. |
@@ -441,13 +441,30 @@ What each step's numbers mean:
   the steady current.
 - The double layer is NOT in a PITT dQ: it charges in about a millisecond, before
   any sample. A PITT C is the film's own (chemical) capacitance.
+- **D** comes from each step's late current, which decays as one exponential
+  I = A e^(−kt) + I_bg once the faster terms have died away. The fit runs over the
+  last three quarters of the hold; **tau_long** = 1/k and **I_bg_long** are its
+  numbers. With no resistance in front of the film, D = 4L²k/π². A resistance R
+  slows the decay, so D is corrected for it (**R_used**, **R_source**, and
+  **b_ratio**: 1 means R made no difference, 0.5 means it doubled D's correction).
+  R is the step's own impedance sweep, Rs + Rct of its CPE Randles fit, when the
+  sweep pins Rct down; otherwise the **R for steps without a sweep** box (shown with
+  the D and step views); otherwise none. With no R, **D** is the uncorrected value
+  and is said to be a **lower bound**: on the 2026-12-04 film the correction raised D
+  by up to 2.3×. **D_uncorr** is always there for comparison. A GITT's R_off or an
+  impedance Rs + Rct on the same film is a fair value to type. D goes as L², so it
+  rests on the film thickness (Charge tab) as much as on the fit.
 
 A step a check objects to keeps its numbers, with `?` beside them in the table, a
 ring on the plot, and the reason in **reasons**: the hold reached its maximum, the
 step was cut short (dQ is then a lower bound), the current was still changing at the
 end by more than its own noise, Q_head or the background is a large part of dQ, dQ
 has the wrong sign, or the measured E is more than 2 mV from the setpoint. An
-impedance sweep's concerns are in **Z_concerns**, since they say nothing about dQ.
+impedance sweep's concerns are in **Z_concerns**, since they say nothing about dQ,
+and D's in **D_concerns** (with `?` beside D): the late current is not one
+exponential, the decay is too slow for the hold to resolve, the fit window starts
+too early, there is no R, R is from a sweep that fails the self-consistency check,
+or the correction is more than 2×.
 
 The views:
 
@@ -455,7 +472,8 @@ The views:
 |---|---|
 | **dQ/dE vs potential** | Forward and return legs. If the film is at equilibrium the two lie on one curve; the CSV notes the Gaussian centre of each and how far apart they are. |
 | **Charge Q(E)** | The running sum of dQ along each leg, from 0 at the first step. The return leg ends at the charge left in the film (the CSV's "closure"). |
-| **Step current** | One step's current less I_ss, on a log axis. A straight line is a single exponential; a curve that bends is diffusion. Points after an impedance sweep are grey and not in dQ. |
+| **D vs potential (long-time decay)** | D per step at its midpoint, forward and return legs, the uncorrected D faint behind the corrected one, and the impedance transmission line's D where a sweep gives one. Bars are the fit's k only. |
+| **Step current, with the long-time fit** | One step's current less I_ss, on a log axis, and the long-time fit over its window. A straight tail is a single exponential; a curve that bends is diffusion. Points after an impedance sweep are grey and not in dQ. |
 | **All steps: current vs run time** | Every step's \|I\| on one log axis against the run's own clock, so the whole staircase reads as one experiment: how fast each step decays, and whether the leak grows. |
 | **All steps: overlaid from each start** | Every step's \|I\| against time from its own start, on a log axis. Steps that decay alike lie on top of each other; one that is slower stands out. It plots \|I\|, not \|I − I_ss\|, because the latter crosses zero in the tail and wrecks a log axis. |
 | **All steps: spectra at each step's end** | The last spectrum of every step, less the first spectrum of the first step: how the film's absorption moved along the staircase. |
@@ -464,13 +482,12 @@ The views:
 In the every-step views the colour runs from dark (early) to light (late), and the
 legend names at most five steps: the first, the last and a few between.
 
-| Plot | What it shows |
-|---|---|
-| **Impedance: Nyquist** | A swept step's impedance (marked `[Z]` in the step list). |
-| **Impedance: C′ vs frequency** | C′ = Im[1/(Z − R_s)]/ω, the capacitance behind the series resistance, with −1/(ωZ″) beside it for reference. With any DC path the latter climbs without limit at low frequency, which is why C′ is the one to read. The plateau at low frequency is the film's capacitance; if C′ is still rising at the lowest frequency, the value there is a lower bound and **Z_concerns** says so. |
+A swept step is marked `[Z]` in the step list; its impedance is on the **Impedance**
+tab.
 
 The formulas, the windows and every threshold behind a concern are in Part 2,
-*PITT — charge per step* and *Impedance — C′ and the Randles fit*.
+*PITT — charge per step* and *Impedance — C′, the models and the self-consistency
+check*.
 
 ### The GITT tab
 
@@ -515,11 +532,61 @@ pulse is not linear in √t (R² < 0.99), or τ is not ≪ L²/D.
 |---|---|
 | **Relaxed E vs charge** | The equilibrium titration curve: E_relaxed against the running total of q (0 at the rest), with E at the end of each pulse beside it. The gap between the two is the overpotential the pulse needed. |
 | **C per pulse vs potential** | C at the midpoint of each step's relaxed potentials. |
+| **D vs potential (Weppner–Huggins)** | D per pulse at the same midpoint, on a log axis; a ringed pulse is in the table with its reason (often τ not ≪ L²/D on the first pulses). |
 | **Step potential** | One step's E against time: the pulse, the IR step at switch-off, the relaxation. |
 | **All steps: potential vs run time** | Every step on the run's own clock: the whole titration as one trace. |
 | **All steps: overlaid from each start** | Every step's E − E at its start, in mV, against time from the pulse: pulses that respond alike lie on top of each other. |
 | **All steps: spectra at each step's end** | As on the PITT tab. |
 | **All steps: bands vs charge** | As on the PITT tab, against the running charge instead of potential. |
+
+### The Impedance tab
+
+For a run whose PITT had the impedance box ticked. It reads the PITT tab's analysis
+(one film size, one typed R) and lists only the swept steps; a step whose sweep fails
+the self-consistency check is marked `[fails KK]`. Every sweep is fitted with four
+models:
+
+| Model | Circuit | When it is the one |
+|---|---|---|
+| **CPE alone** | Rs + CPE | A film that passes no DC current on the sweep's time scale: the low-doping steps of the 2026-12-04 film. |
+| **CPE Randles** | Rs + CPE ∥ Rct | An interfacial arc: that film at 0.4 and 0.6 V, Rct falling as doping rose. |
+| **CPE + transmission line** | Rs + CPE ∥ (Rct + Z_TL) | The film's ion resistance and capacitance spread through its thickness, giving D = L²/(R_ion·C). Only meaningful once the sweep reaches the film's capacitance, below about 1/(2π·L²/D) — a few mHz for D ≈ 3×10⁻¹² cm²/s and 125 nm. |
+| **Randles (ideal Cdl)** | Rs + Cdl ∥ Rct | For reference: it missed every sweep of the first real film by 10–20%. |
+
+A **CPE** (constant-phase element) is a capacitor whose phase is not quite −90°:
+admittance Q(jω)ⁿ, n = 1 a capacitor. On the first film n was 0.78–0.83 at every
+potential, and no ideal-capacitor model fitted.
+
+| Plot | What it shows |
+|---|---|
+| **Fit: Nyquist, residuals above** | The sweep and each model's curve, the residuals (% of \|Z\|, real ●, imaginary □) in a strip above. The legend gives each model's misfit, AICc and parameters; `?` marks a parameter this sweep does not determine. |
+| **Fit: Bode \|Z\| and phase, residuals above** | The same against frequency: where a model leaves the data shows here more plainly than on a Nyquist plot. |
+| **Self-consistency (Kramers–Kronig)** | How far each point is from the nearest response ANY linear, unchanging system could give. Within ±5% passes. A sweep that fails changed while it was measured (the film drifting during a slow sweep, the instrument changing range) or was not linear; no model fitted below where it fails can be trusted. |
+| **C′ vs frequency** | C′ = Im[1/(Z − R_s)]/ω, the capacitance behind the series resistance, with −1/(ωZ″) beside it for reference. With any DC path the latter climbs without limit at low frequency, which is why C′ is the one to read. The plateau at low frequency is the film's capacitance; if C′ is still rising at the lowest frequency, the value there is a lower bound and the PITT table's **Z_concerns** says so. |
+| **All sweeps: Nyquist** | Every sweep on one plot, dark (early) to light (late); a sweep failing the check is dotted. |
+
+**Model** draws one model or all four. The table has one row per sweep and model:
+rms misfit, AICc and **dAICc** (its difference from the lowest; under about 2 does
+not tell two models apart), every parameter with its SD, the transmission line's D,
+the self-consistency result and the model's concerns. **Save table (CSV)** writes it.
+
+### The Compare tab
+
+D, C and R against potential from every technique on one plot (**Plot** picks which):
+
+| | GITT | PITT | Impedance |
+|---|---|---|---|
+| **D** | Weppner–Huggins per pulse | long-time decay, R-corrected (dotted when there is no R: a lower bound) | transmission line, when the sweep determines it |
+| **C** | q / dE_s per pulse | dQ/dE per step (with the head) | C′ at the lowest frequency; the transmission line's C |
+| **R** | R_off at each switch-off | | Rs + Rct of the CPE Randles fit |
+
+It takes the loaded run and any others added with **Add run…** (a GITT and a PITT on
+one film are usually two runs); **Clear added** drops them. Every run is analysed with
+the Charge tab's film size and the PITT tab's typed R. Circles are GITT, squares PITT,
+triangles impedance; the return leg is hollow and dashed. A point a check objects to
+is ringed, and the table under the plot has every point with its reasons. Where the
+techniques agree a number is believable; where they part, the difference is the
+finding.
 
 ## 6. Band Fits
 
@@ -574,8 +641,13 @@ made it (see *Where things are recorded*).
 | GITT q, E_relaxed, R_off, C | per pulse, on the step's own clock | `gitt_analysis.analyse_gitt_step` | *GITT — per pulse* |
 | GITT D | Weppner–Huggins, 4L²/(πτ)·(dE_s/dE_t)², valid for τ ≪ L²/D | `gitt_analysis.analyse_gitt_step` | *GITT — per pulse* |
 | Bands per step | largest fall and rise of the most-changed step's ΔA | `staircase_views.band_wavelengths` | *Every-step views* |
-| C′(ω), C at low f, Cdl | Im[1/(Z − R_s)]/ω; a plateau test; the flattest high-f stretch | `impedance.capacitance_spectrum`, `impedance.low_frequency_capacitance`, `impedance.high_frequency_capacitance` | *Impedance — C′ and the Randles fit* |
-| Randles R_s, R_ct, C_dl | least squares on the relative complex residual | `impedance.fit_impedance` | *Impedance — C′ and the Randles fit* |
+| C′(ω), C at low f, Cdl | Im[1/(Z − R_s)]/ω; a plateau test; the flattest high-f stretch | `impedance.capacitance_spectrum`, `impedance.low_frequency_capacitance`, `impedance.high_frequency_capacitance` | *Impedance — C′, the models and the self-consistency check* |
+| Randles R_s, R_ct, C_dl | least squares on the relative complex residual | `impedance.fit_impedance` | *Impedance — C′, the models and the self-consistency check* |
+| CPE, CPE Randles, CPE + line; best model | the same, in four models; lowest AICc | `impedance.fit_all`, `impedance.best_model` | *Impedance — C′, the models and the self-consistency check* |
+| Self-consistency (KK) | linear Kramers–Kronig: fixed R ∥ C ladder, worst point > 5% fails | `impedance.kk_check` | *Impedance — C′, the models and the self-consistency check* |
+| Impedance D | L²/(R_ion·C) of the CPE + line fit | `impedance.tl_diffusion` | *Impedance — C′, the models and the self-consistency check* |
+| PITT D | late current = A e^(−kt) + I_bg; Wen–Huggins, R-corrected by Montella | `pitt_analysis.long_time_fit`, `pitt_analysis.montella_d`, `pitt_analysis.step_diffusion` | *PITT — charge per step* |
+| D, C, R by technique | the above, side by side by potential | `cross_check.run_points` | §5 The Compare tab |
 | CV DOS g(E) | i/(v·e·V), v measured from the data | `analysis.density_of_states` | *Density of states* |
 | DOS σ and centre | Gaussian + constant; also with the kT smearing fitted out | `analysis.fit_gaussian_dos` | *How it is plotted, and why* |
 | Tail energy E₀ | a straight line in log g against E, with its R² | `analysis.fit_exponential_tail` | *The equilibrium check* |
@@ -843,9 +915,38 @@ return leg over the forward total (0 = all of it came back). The *centre shift* 
 the return leg's Gaussian centre less the forward leg's, from `fit_gaussian_dos` on C
 against −E_mid, with at least 5 steps per leg.
 
-**Not done yet**, waiting on a real film: a fit of each step's current to a
-diffusion model (a better head, the diffusion time, D), the impedance film models,
-and the cross-check of PITT, impedance and CV.
+**D from the long-time decay** (`long_time_fit`, `montella_d`, `step_diffusion`).
+For a film on a blocking substrate stepped in potential, the current after the
+first moments is a sum of exponentials, and late in the step the slowest is left:
+
+```
+I(t) ≈ A exp(−k t) + I_bg          fitted over t ≥ t₀ = 0.25 × the hold
+no series R:   k = π² D / (4 L²)                      (Wen and Huggins)
+series R:      k = b² D / L²,   b tan b = L² / (D R C)   (Montella, 2002)
+               i.e. tan b = b / (k R C), solved for b in (0, π/2), then D = k L² / b²
+```
+
+C is the step's dQ/dE. b/(π/2) is **b_ratio**: 1 when R does not matter. Without R
+the first line is used, and since R only slows the decay, that D is a **lower bound**.
+**I_bg** is a slow background beside the decay (on the 2026-12-04 film, 0.7–2.7 µA on
+the forward steps and near 0 on the return ones: doping had a slow process that
+dedoping lacked). D's uncertainty is the fit's k only, not L, which enters as L².
+
+Fitting the whole transient (R and D at once, Crank's series) was tried first and is
+not used: on 100 s holds of a real film it could not tell R from D.
+
+| D concern | Threshold |
+|---|---|
+| not one exponential | rms misfit over the window > 5% of the mean \|I − I_bg\| |
+| not resolved | 1/k > half the hold |
+| window too early | k·t₀ < 0.3: the next term (≥ 9× faster) may not have died away |
+| no R | no sweep that determines Rct and none typed: D is a lower bound |
+| R from a failed sweep | the sweep giving R fails the Kramers–Kronig check |
+| correction large | b_ratio < 0.5: D rests on R more than on the decay |
+| faster than RC | k·R·C > 1: no b exists, so R or C is wrong; D is the uncorrected one |
+| line's C not the film's | the transmission line's C < 20% of the step's dQ/dE: its D is not the film's |
+
+**Not done yet**: the cross-check with the CV.
 
 ## GITT — per pulse
 
@@ -934,7 +1035,7 @@ Code: `spec_echem/staircase_views.py` (the numbers) and `gui/tabs/staircase_draw
   most positive ΔA are the *largest fall* and *largest rise*. ΔA at those two
   wavelengths is then read for every step.
 
-## Impedance — C′ and the Randles fit
+## Impedance — C′, the models and the self-consistency check
 
 Code: `spec_echem/impedance.py`. A sweep at one DC potential gives Z at each frequency
 f, ω = 2πf. Use the measured frequency (`zfreq`), not the one asked for, and only rows
@@ -965,6 +1066,32 @@ frequency towards the total capacitance.
   complex residual (Z_fit − Z)/\|Z\|, real and imaginary parts, in log parameters. A parameter
   with a relative SD above 50% is "not determined by this sweep", and an rms misfit
   \|ΔZ\|/\|Z\| above 2% "misses the data".
+
+**The film models** (`fit_all`), fitted the same way, seven starts each and the CPE +
+transmission line also from the CPE Randles result:
+
+```
+CPE                    Z_Q  = 1 / (Q (jω)ⁿ),   0.3 ≤ n ≤ 1
+CPE alone              Z = R_s + Z_Q
+CPE Randles            Z = R_s + 1 / (1/R_ct + Q (jω)ⁿ)
+transmission line      Z_TL = √(R_ion/(jωC)) · coth √(jω R_ion C)
+CPE + line             Z = R_s + 1 / (1/(R_ct + Z_TL) + Q (jω)ⁿ)
+                       D = L² / (R_ion C)
+AICc                   n ln(RSS/n) + 2k + 2k(k+1)/(n − k − 1),   n = 2 × frequencies
+```
+
+The lowest AICc is **best**; a difference under about 2 does not separate two models.
+n at 1 is reported as "an ideal capacitor here", not as a failure. The series R that
+a PITT step's D uses is R_s + R_ct of the CPE Randles fit, when R_ct is determined
+(`series_r`).
+
+**The self-consistency check** (`kk_check`, the linear Kramers–Kronig test): fit Z with
+a series R, a series C and a ladder of R ∥ C elements whose time constants are FIXED,
+1.5 per decade across the sweep, by linear least squares weighted 1/\|Z\|. Any linear,
+stable, unchanging system can be written that way, so a sweep the ladder cannot follow
+is not one. Few enough elements that it cannot follow noise or a jump. The worst point
+beyond **5% of \|Z\|** fails: on 2026-12-04 the consistent sweeps' worst points were
+0.5–3.8% and the failing ones 7.6–23%, all at 1–4 Hz on the PITT2 runs at 0.4 V and up.
 
 ## Density of states — under development
 
