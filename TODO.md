@@ -17,7 +17,10 @@ The CHANGELOG says what shipped; git log says when.
       120 s holds); ReadZ held at the step's potential through every sweep
       (`PITT-EIS3`: vdc within 1 mV, absorbance stable, no dedoping); steps saved as
       the run goes, no `.partial` left, on PITT and GITT; the GITT window stop.
-      1. **PITT:** a run with the return leg (kinetics vs hysteresis); the cutoff on a
+      1. **PITT:** the return leg RAN (`PITT1`, 0 -> 0.8 -> 0 V, 0.1 V steps, 120 s
+         holds): the return gives back 91% of the forward charge and its centre sits
+         ~64 mV below the forward's; kinetics vs hysteresis is now an analysis
+         question, not a rig one. Still for the rig: the cutoff on a
          film (judge it against the settled leak floor rather than zero? a noise-floor
          check for the Gamry?). Look for a blip in the step current at a chain join
          (~90 s). An early first sample helps Q_head.
@@ -31,12 +34,19 @@ The CHANGELOG says what shipped; git log says when.
          at a relaxed +0.6 V (`GITT2`). Next: a smaller current (more pulses) or, if
          the film tolerates it, a wider window. D passed its checks from the 4th pulse
          on with 2 s pulses (10 s pulses failed every step); its value depends on the
-         thickness, still the 150 nm estimate. Relaxations drift down 120-190 uV/s at
-         60 s (the film loses charge at 0 A), so "relaxed" E is not equilibrium.
+         thickness, still the 150 nm estimate. (Those D verdicts came from the app's dE_t,
+         which starts at the first sample, 0.1 s in, and so reads D high; see Code.)
+         Relaxations drift down 120-200 uV/s at 60 s, so "relaxed" E is not
+         equilibrium; the absorbance kept moving in the doping direction meanwhile,
+         so the drift looks like charge still spreading, not charge lost. A GITT with
+         a ~5 min relaxation on 2-3 pulses would settle it.
       4. **GITT relaxation longer than one curve** (>~90 s at 0.1 s), to see the
          chaining hold on the rig; none tonight exceeded 70 s.
-      5. **R_off of 2-3 kOhm vs Rs 175 Ohm from EIS:** the GITT's instant drop is mostly
-         fast film processes inside the first 0.1 s sample. What should the tab call it?
+      5. **R_off of 2-3 kOhm vs Rs 175 Ohm from EIS:** it is Rs plus the impedance arc
+         (at 0.6 V, `PITT-EIS3`: 196 + 1909 Ohm = 2.1 kOhm vs GITT R_off 2.06-2.13 kOhm;
+         the arc's time constant is ~30 ms, inside the first 0.1 s sample). Rename it
+         and correct the manual's "resistance between the reference and the film"
+         (part of the GITT prototype).
 - [ ] **GITT on dummies** (built 2026-10-29; a film ran first, 2026-12-04).
       The UDC4 Randles (tau 3 ms) looks like a resistor at 0.1 s, so use about
       **1000 uF** (electrolytic is fine for + pulses: + toward WE, keep E under ~1 V):

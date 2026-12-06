@@ -222,9 +222,14 @@ thickness** above.
   of film when the film size is filled in.
 - **Number of pulses** and **Relax at 0 A for** — the relaxation should be long
   enough for the potential to stop drifting, or the "equilibrium" curve is not one.
-  A film that loses charge on its own (a steady leak, e.g. in an electrolyte that is
-  not degassed) never stops drifting down at 0 A; the GITT tab's drift and C_leak
-  columns show how much that matters.
+  A potential still drifting at 0 A has two possible causes. The film may be
+  losing charge (a side reaction, e.g. in an electrolyte that is not degassed), or
+  the charge from the pulse may still be spreading through the film. The absorbance
+  tells them apart: lost charge undoes the pulse's spectral change, while charge
+  still spreading carries it on. In the 2026-12-04 runs the potential fell
+  120-200 uV/s while the absorbance kept moving in the doping direction, so that
+  drift was not charge loss. The GITT tab's drift and C_leak columns show how much
+  the drift matters if it is a leak.
 - **Rest before the first pulse** — at 0 A, to record where the film starts.
 - **End a relaxation early once dE/dt is below …** (off by default) — like the PITT
   cutoff: it saves time on a film that settles quickly. dE/dt is a straight-line fit
@@ -486,10 +491,13 @@ What each step's numbers mean (the formulas are in Part 2, *GITT — per pulse*)
   resistance between the reference and the film.
 - **dE_s** is the change in E_relaxed from the step before, and **C = q / dE_s** the
   film's capacitance over that step.
-- **i_leak** and **C_leak**: at 0 A a film that keeps losing charge drifts. i_leak =
-  −C × drift is the current that would explain the drift, and C_leak the capacitance
-  with that leak taken out of q. It assumes the leak held at its end-of-step rate all
-  step, so it is shown **beside** C, never folded into it.
+- **i_leak** and **C_leak**: what the drift would mean IF it were charge leaving the
+  film. i_leak = −C × drift is the current that would explain the drift, and C_leak
+  the capacitance with that leak taken out of q. The drift may instead be charge
+  still spreading through the film (the absorbance then keeps moving in the
+  pulse's direction, see **Relax at 0 A for** above), and then there is no leak and
+  C is the value to use. C_leak also assumes the leak held at its end-of-step rate
+  all step, so it is shown **beside** C, never folded into it.
 - **dE/d√t** and its **R²**: during a pulse into a film limited by diffusion, E is a
   straight line in √t.
 - **D** by Weppner–Huggins, using the film thickness. It is valid only while the
