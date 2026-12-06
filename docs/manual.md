@@ -228,8 +228,9 @@ thickness** above.
   tells them apart: lost charge undoes the pulse's spectral change, while charge
   still spreading carries it on. In the 2026-12-04 runs the potential fell
   120-200 uV/s while the absorbance kept moving in the doping direction, so that
-  drift was not charge loss. The GITT tab's drift and C_leak columns show how much
-  the drift matters if it is a leak.
+  drift was not charge loss. As is standard for GITT, the tab takes E at the end
+  of the relaxation, reports the drift and flags it, and corrects nothing for it;
+  a longer relaxation is the remedy.
 - **Rest before the first pulse** — at 0 A, to record where the film starts.
 - **End a relaxation early once dE/dt is below …** (off by default) — like the PITT
   cutoff: it saves time on a film that settles quickly. dE/dt is a straight-line fit
@@ -245,8 +246,9 @@ thickness** above.
   to +0.6 V. To reach further, use a smaller current (more pulses), or a wider
   window if the film tolerates it.
 - **Pulse length and D** — D is only valid for a pulse much shorter than L²/D. On
-  that film, 10 s pulses failed this at every step and 2 s pulses passed from the
-  fourth step on; start around 1–2 s.
+  that film (125 nm), 2 s pulses passed from the third step on and 10 s pulses
+  were over the limit (τ at 0.16–0.5 of L²/D), though their D came within 15–20%
+  of the 2 s run's; start around 1–2 s.
 - **Charge cap** — the total charge of all pulses together. Start refuses a plan that
   exceeds it. It mainly catches a units slip (µA typed as mA).
 - **Spectra at full rate for …** — after each pulse starts and again after it ends,
@@ -487,23 +489,21 @@ What each step's numbers mean (the formulas are in Part 2, *GITT — per pulse*)
   received too, which is why q, not q_set, is used.
 - **E_relaxed** is the mean potential at the end of the relaxation, and **drift** its
   slope there. A relaxation still drifting gives a bound, not an equilibrium value.
-- **R_off** is the IR step when the current switches off, divided by I: the
-  resistance between the reference and the film.
+- **R_off** is the step in E when the current switches off, divided by I. It is
+  the solution resistance PLUS the film's fast interfacial arc, which settles well
+  inside the first 0.1 s sample: on the 2026-12-04 film it was 2–3 kΩ and matched
+  the impedance sweep's Rs + Rct (2.1 kΩ at 0.6 V), not Rs (~200 Ω).
 - **dE_s** is the change in E_relaxed from the step before, and **C = q / dE_s** the
   film's capacitance over that step.
-- **i_leak** and **C_leak**: what the drift would mean IF it were charge leaving the
-  film. i_leak = −C × drift is the current that would explain the drift, and C_leak
-  the capacitance with that leak taken out of q. The drift may instead be charge
-  still spreading through the film (the absorbance then keeps moving in the
-  pulse's direction, see **Relax at 0 A for** above), and then there is no leak and
-  C is the value to use. C_leak also assumes the leak held at its end-of-step rate
-  all step, so it is shown **beside** C, never folded into it.
 - **dE/d√t** and its **R²**: during a pulse into a film limited by diffusion, E is a
-  straight line in √t.
+  straight line in √t. The fit leaves out the pulse's first sample.
+- **dE_t** = dE/d√t × √τ: the √t line carried back to the moment the current
+  switched on. The steepest part of the transient comes before the first sample
+  (0.1 s), so E(last) − E(first sample) reads dE_t short and D high (by 1.2–1.6× on
+  a simulated film).
 - **D** by Weppner–Huggins, using the film thickness. It is valid only while the
   pulse is short compared with the diffusion time across the film (τ ≪ L²/D), and
-  the step says so when it is not. With 10 s pulses on a 150 nm film, every D was
-  flagged; pulses of about 1 s are needed there.
+  the step says so when it is not. τ is the applied pulse length.
 
 A step a check objects to keeps its numbers, with `?` beside the flagged columns, a
 ring on the plot, and the reason in **reasons**: the potential left the safety window
@@ -514,7 +514,7 @@ pulse is not linear in √t (R² < 0.99), or τ is not ≪ L²/D.
 | Plot | What it shows |
 |---|---|
 | **Relaxed E vs charge** | The equilibrium titration curve: E_relaxed against the running total of q (0 at the rest), with E at the end of each pulse beside it. The gap between the two is the overpotential the pulse needed. |
-| **C per pulse vs potential** | C, and C_leak beside it, at the midpoint of each step's relaxed potentials. |
+| **C per pulse vs potential** | C at the midpoint of each step's relaxed potentials. |
 | **Step potential** | One step's E against time: the pulse, the IR step at switch-off, the relaxation. |
 | **All steps: potential vs run time** | Every step on the run's own clock: the whole titration as one trace. |
 | **All steps: overlaid from each start** | Every step's E − E at its start, in mV, against time from the pulse: pulses that respond alike lie on top of each other. |
@@ -571,7 +571,7 @@ made it (see *Where things are recorded*).
 | PITT dQ, dQ_ramp, dQ_u | ∫I dt − I_ss·T; the ramp bound; three parts in quadrature | `pitt_analysis.analyse_pitt_step` | *PITT — charge per step* |
 | PITT C, C/V, g(E), R_dc | dQ/dE at E_mid; C/(e·V) at −E_mid; dE/ΔI_ss | `pitt_analysis.analyse_pitt_step` | *PITT — charge per step* |
 | PITT Q(E), hysteresis | running sum of dQ per leg; gap, closure, centre shift | `pitt_analysis.running_charge`, `pitt_analysis.staircase_hysteresis` | *PITT — charge per step* |
-| GITT q, E_relaxed, R_off, C, C_leak | per pulse, on the step's own clock | `gitt_analysis.analyse_gitt_step` | *GITT — per pulse* |
+| GITT q, E_relaxed, R_off, C | per pulse, on the step's own clock | `gitt_analysis.analyse_gitt_step` | *GITT — per pulse* |
 | GITT D | Weppner–Huggins, 4L²/(πτ)·(dE_s/dE_t)², valid for τ ≪ L²/D | `gitt_analysis.analyse_gitt_step` | *GITT — per pulse* |
 | Bands per step | largest fall and rise of the most-changed step's ΔA | `staircase_views.band_wavelengths` | *Every-step views* |
 | C′(ω), C at low f, Cdl | Im[1/(Z − R_s)]/ω; a plateau test; the flattest high-f stretch | `impedance.capacitance_spectrum`, `impedance.low_frequency_capacitance`, `impedance.high_frequency_capacitance` | *Impedance — C′ and the Randles fit* |
@@ -886,16 +886,14 @@ Without that carry R reads low: by a third on a 3 mF film sampled every 100 ms.
 
 ```
 dE_s     = E_relaxed − E_start           the equilibrium change
-dE_t     = E_last pulse − E_first pulse  the change under current, IR step excluded
 C        = q / dE_s
-i_leak   = −C × drift                    the current that would explain the drift
-q_leak   = i_leak × T                    T the step's duration
-C_leak   = (q − q_leak) / dE_s           beside C, never folded into it
-dE/d√t   = slope of E against √t over the pulse, with its R²
+dE/d√t   = slope of E against √t over the pulse (first sample left out), with its R²
+dE_t     = dE/d√t × √τ                   the change under current, back to switch-on
 ```
 
-q_leak assumes the leak held at its end-of-step rate for the whole step; that is why
-C_leak is a second column and not a correction.
+The drift at the end of the relaxation is reported and flagged, never corrected
+for: standard GITT practice takes E at the end of the relaxation as the
+quasi-equilibrium value.
 
 **Weppner–Huggins D**, for a film of thickness L (in cm):
 

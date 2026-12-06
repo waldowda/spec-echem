@@ -11,6 +11,22 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — GITT analysis checked against a simulated film (2026-12-05)
+
+- **D** now takes dE_t from the √t line carried back to switch-on (dE/d√t × √τ,
+  the fit leaving out the first sample) instead of E(last) − E(first sample). The
+  old dE_t missed the steepest part of the transient, before the first 0.1 s
+  sample, and read D 1.2–1.6× high on a simulated film; the new one recovers the
+  simulated D. On the 2026-12-04 film the 10 s and 2 s runs now agree within
+  15–20% (they were 1.5–1.9× apart).
+- **The leak columns are gone** (i_leak, q_leak, C_leak and the C_leak curve). As
+  in standard GITT practice, E at the end of each relaxation is the
+  quasi-equilibrium value and its drift is reported and flagged, not corrected
+  for. On the 2026-12-04 film the absorbance kept moving in the doping direction
+  while E drifted down, so the drift was not charge leaving the film.
+- Manual: R_off is Rs plus the film's fast interfacial arc (it matched the
+  impedance sweep's Rs + Rct), not the solution resistance.
+
 ### Added — GITT analysis (2026-11-20)
 
 - `spec_echem/gitt_analysis.py` reads a `_gitt.h5` and gives, per pulse: the measured

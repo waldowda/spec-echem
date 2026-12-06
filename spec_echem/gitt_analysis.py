@@ -1,6 +1,6 @@
 """
 GITT analysis: per pulse the charge, the relaxed potential, the IR drop, the
-capacitance, the leak and the Weppner-Huggins D.
+capacitance, the relaxation's drift and the Weppner-Huggins D.
 
 Reads a `{folder}_gitt.h5` (docs/data-format.md §6) and never writes to it, as
 pitt_analysis does for a PITT.
@@ -13,18 +13,23 @@ Per titration step (one pulse at I, then a relaxation at 0 A):
   - E_relaxed, the mean potential over the relaxation's tail, and its drift dE/dt
     over the last `drift_window_s`. A relaxation that has not levelled off makes
     E_relaxed a bound, not an equilibrium value;
-  - R from the IR step when the current switches off: E at the end of the pulse
+  - R from the step in E when the current switches off (Rs plus the film's fast
+    interfacial arc, whose ~30 ms time constant is inside the first 0.1 s sample;
+    on 2026-12-04 it matched the impedance sweep's Rs + Rct, not Rs alone): E at the end of the pulse
     (the last pulse sample carried forward along the pulse's own slope to the
     applied pulse time) minus the first relaxation sample, over I. Without that
     carry the charge passed between the last sample and the switch-off reads as a
     smaller R (2/3 of it on a 3 mF film at 100 ms sampling);
   - dE_s, E_relaxed less the previous step's, and C = q / dE_s;
-  - the leak: at 0 A a film that keeps losing charge drifts, and
-    i_leak = -C x dE/dt. q_leak = i_leak x the step's duration is the charge that
-    went somewhere other than the film, IF the leak was steady at its end-of-step
-    rate. It is an estimate, given beside C (as C_leak), never folded into it;
-  - dE_t, the change in potential during the pulse with the IR step excluded, and
-    the slope dE/dsqrt(t) with how linear the pulse is in sqrt(t);
+  - the drift is reported and flagged, never corrected for: the standard GITT
+    practice takes E at the end of the relaxation as the quasi-equilibrium value.
+    A drift can be charge lost OR charge still spreading through the film, and
+    on 2026-12-04 the absorbance said spreading;
+  - the slope dE/dsqrt(t) over the pulse (its first sample left out) with how
+    linear the pulse is in sqrt(t), and dE_t = that slope x sqrt(tau): the line
+    extrapolated back to the switch-on. E(last) - E(first sample) misses the
+    steepest part of the transient, before the first sample (0.1 s), and read D
+    1.2-1.6x high on a simulated film (private prototype, 2026-12-05);
   - D by Weppner-Huggins for a film of thickness L:
         D = (4 L^2 / (pi tau)) (dE_s / dE_t)^2
     valid only while tau << L^2 / D. The step says when that does not hold.
@@ -46,7 +51,7 @@ DEFAULT_TAIL_S = 5.0
 TAIL_FRACTION = 0.2          # of the relaxation; a longer tail averages the decay
 DEFAULT_DRIFT_WINDOW_S = 10.0
 RELAX_SKIP_S = 1.0           # gitt.RELAX_SKIP_S: the IR step is not drift
-PULSE_SKIP_S = 0.0           # the sqrt(t) fit uses the whole pulse after its first sample
+PULSE_SKIP_SAMPLES = 1       # the sqrt(t) fit leaves out the pulse's first sample
 # A relaxation whose drift, carried over the drift window, moves E by more than this
 # fraction of the step's dE_s has not levelled off.
 DRIFT_FRACTION = 0.10
@@ -76,11 +81,8 @@ class GittStepResult:
         self.drift = kw.get("drift")                  # V/s at the step's end
         self.r_off = kw.get("r_off")                  # ohm, from the switch-off step
         self.de_s = kw.get("de_s")                    # V
-        self.de_t = kw.get("de_t")                    # V, IR excluded
+        self.de_t = kw.get("de_t")                    # V, sqrt(t) slope x sqrt(tau)
         self.c = kw.get("c")                          # F
-        self.i_leak = kw.get("i_leak")                # A
-        self.q_leak = kw.get("q_leak")                # C
-        self.c_leak = kw.get("c_leak")                # F, with q_leak taken out
         self.sqrt_slope = kw.get("sqrt_slope")        # V / s^0.5
         self.sqrt_r2 = kw.get("sqrt_r2")
         self.d = kw.get("d")                          # cm^2/s
@@ -141,6 +143,7 @@ def analyse_gitt_step(row, time, current, potential, prev=None, thickness_nm=Non
         t_off = float(t[last])
         out["pulse_s"] = t_off - float(t[first])
         applied = row.get("pulse_s_applied") or row.get("pulse_s")
+        out["tau"] = float(applied) if applied else out["pulse_s"]
         if applied:
             out["q_set"] = current_set * float(applied)
             if abs(q - out["q_set"]) > Q_SET_FRACTION * abs(out["q_set"]):
@@ -158,10 +161,9 @@ def analyse_gitt_step(row, time, current, potential, prev=None, thickness_nm=Non
                 e_end += slope_end * (t_end - t_off)
             out["r_off"] = (e_end - float(v[after[0]])) / current_set
         # The pulse in sqrt(time from its start): the step's clock starts with it.
-        tp = t[first: last + 1]
-        sel = tp >= PULSE_SKIP_S
-        out["sqrt_slope"], out["sqrt_r2"] = _fit_line(np.sqrt(np.clip(tp[sel], 0, None)),
-                                                      v[first: last + 1][sel])
+        tp = t[first: last + 1][PULSE_SKIP_SAMPLES:]
+        out["sqrt_slope"], out["sqrt_r2"] = _fit_line(np.sqrt(np.clip(tp, 0, None)),
+                                                      v[first: last + 1][PULSE_SKIP_SAMPLES:])
     else:
         t_off = 0.0
         if current_set:
@@ -184,8 +186,8 @@ def analyse_gitt_step(row, time, current, potential, prev=None, thickness_nm=Non
 
     e_start = prev.e_relaxed if prev is not None else None
     out["e_start"] = e_start
-    if out.get("e_pulse_first") is not None and out.get("e_pulse_end") is not None:
-        out["de_t"] = out["e_pulse_end"] - out["e_pulse_first"]
+    if out.get("sqrt_slope") is not None and out.get("tau"):
+        out["de_t"] = out["sqrt_slope"] * math.sqrt(out["tau"])
 
     if row.get("role") == ROLE_TITRATION and e_start is not None and \
             out.get("e_relaxed") is not None:
@@ -201,17 +203,10 @@ def analyse_gitt_step(row, time, current, potential, prev=None, thickness_nm=Non
                     " E_relaxed is a bound" % (drift * 1e6,
                                                100 * abs(drift) * drift_window_s / abs(de_s),
                                                drift_window_s))
-            if out.get("c") is not None:
-                out["i_leak"] = -out["c"] * drift
-                out["q_leak"] = out["i_leak"] * duration
-                if q - out["q_leak"] != 0:
-                    out["c_leak"] = (q - out["q_leak"]) / de_s
-                notes.append("q_leak assumes the end-of-step leak held for the whole "
-                             "step")
         if out.get("sqrt_r2") is not None and out["sqrt_r2"] < SQRT_T_R2_MIN:
             reasons.append("the pulse is not linear in sqrt(t) (R2 %.3f)" % out["sqrt_r2"])
         de_t = out.get("de_t")
-        tau = out.get("pulse_s")
+        tau = out.get("tau")
         if thickness_nm and de_t and tau and tau > 0:
             length_cm = float(thickness_nm) * 1e-7
             d = 4.0 * length_cm ** 2 / (math.pi * tau) * (de_s / de_t) ** 2
@@ -260,7 +255,6 @@ TABLE_COLUMNS = [
     ("pulse_s", "s"), ("q_C", "C"), ("q_set_C", "C"), ("Q_total_C", "C"),
     ("E_start_V", "V"), ("E_relaxed_V", "V"), ("drift_V_s", "V/s"),
     ("R_off_ohm", "ohm"), ("dE_s_V", "V"), ("dE_t_V", "V"), ("C_F", "F"),
-    ("i_leak_A", "A"), ("q_leak_C", "C"), ("C_leak_F", "F"),
     ("dE_dsqrt_t", "V s^-0.5"), ("sqrt_t_R2", ""), ("D_cm2_s", "cm^2/s"),
     ("L2_over_D_s", "s"), ("status", ""), ("reasons", ""), ("notes", ""),
 ]
@@ -273,8 +267,7 @@ def gitt_table_rows(results):
         "hold_s": r.hold_s, "pulse_s": r.pulse_s, "q_C": r.q, "q_set_C": r.q_set,
         "Q_total_C": r.q_total, "E_start_V": r.e_start, "E_relaxed_V": r.e_relaxed,
         "drift_V_s": r.drift, "R_off_ohm": r.r_off, "dE_s_V": r.de_s,
-        "dE_t_V": r.de_t, "C_F": r.c, "i_leak_A": r.i_leak, "q_leak_C": r.q_leak,
-        "C_leak_F": r.c_leak, "dE_dsqrt_t": r.sqrt_slope, "sqrt_t_R2": r.sqrt_r2,
+        "dE_t_V": r.de_t, "C_F": r.c, "dE_dsqrt_t": r.sqrt_slope, "sqrt_t_R2": r.sqrt_r2,
         "D_cm2_s": r.d, "L2_over_D_s": r.tau_limit_s, "status": r.status,
         "reasons": "; ".join(r.reasons), "notes": "; ".join(r.notes),
     } for r in results]

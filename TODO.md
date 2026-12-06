@@ -25,28 +25,22 @@ The CHANGELOG says what shipped; git log says when.
          check for the Gamry?). Look for a blip in the step current at a chain join
          (~90 s). An early first sample helps Q_head.
       2. **PITT impedance:** rms vs peak amplitude (item 4 below); Stop mid-sweep
-         (item 5); a few steps swept down to ~0.05 Hz. The "current after the sweep is
+         (item 5); 2 steps swept down to ~0.02 Hz: the 1 Hz sweeps cannot pin the
+         film's capacitance or ion resistance (transmission-line fit, prototype
+         2026-12-05, factor 2-400 uncertain). The "current after the sweep is
          not the current before it" warning fired on a 0.2 V step whose current was
          still decaying at a few hundred nA (`PITT-EIS3`): loosen it for small,
          decaying currents?
       3. **GITT:** the film doped little below ~0.6 V in every run. With a +0.8 V stop,
          50 uA pulses overshot the relaxed potential by 0.2-0.25 V and ended the run
          at a relaxed +0.6 V (`GITT2`). Next: a smaller current (more pulses) or, if
-         the film tolerates it, a wider window. D passed its checks from the 4th pulse
-         on with 2 s pulses (10 s pulses failed every step); its value depends on the
-         thickness, still the 150 nm estimate. (Those D verdicts came from the app's dE_t,
-         which starts at the first sample, 0.1 s in, and so reads D high; see Code.)
-         Relaxations drift down 120-200 uV/s at 60 s, so "relaxed" E is not
-         equilibrium; the absorbance kept moving in the doping direction meanwhile,
-         so the drift looks like charge still spreading, not charge lost. A GITT with
-         a ~5 min relaxation on 2-3 pulses would settle it.
+         the film tolerates it, a wider window. Relaxations drift down 120-200 uV/s
+         at 60 s, so "relaxed" E is not equilibrium; the absorbance kept moving in
+         the doping direction meanwhile (30-68% of each step's bleach arrived after
+         the pulse), so the drift looks like charge still spreading, not charge
+         lost. A GITT with a ~5 min relaxation on 2-3 pulses would settle it.
       4. **GITT relaxation longer than one curve** (>~90 s at 0.1 s), to see the
          chaining hold on the rig; none tonight exceeded 70 s.
-      5. **R_off of 2-3 kOhm vs Rs 175 Ohm from EIS:** it is Rs plus the impedance arc
-         (at 0.6 V, `PITT-EIS3`: 196 + 1909 Ohm = 2.1 kOhm vs GITT R_off 2.06-2.13 kOhm;
-         the arc's time constant is ~30 ms, inside the first 0.1 s sample). Rename it
-         and correct the manual's "resistance between the reference and the film"
-         (part of the GITT prototype).
 - [ ] **GITT on dummies** (built 2026-10-29; a film ran first, 2026-12-04).
       The UDC4 Randles (tau 3 ms) looks like a resistor at 0.1 s, so use about
       **1000 uF** (electrolytic is fine for + pulses: + toward WE, keep E under ~1 V):
@@ -139,6 +133,30 @@ The CHANGELOG says what shipped; git log says when.
       about the v0.3.0/v0.3.1 archives (they predate both rewrites).
 
 ## Code, no rig needed
+
+- [ ] **PITT, impedance and GITT analysis: prototypes -> app** (started 2026-12-05).
+      Prototypes in `private-notes/gitt-prototype/` (each checked on a simulated
+      film first); film size for the 2026-12-04 runs: 125 nm, 2.4 cm2 (the user's).
+      GITT: D from the sqrt(t) line and no leak columns are IN the app (2026-12-05).
+      Still to build:
+      1. **PITT D** from the long-time decay (Wen-Huggins) corrected for the
+         series R (Montella: tan b = b/(k R C)); uncorrected it reads up to 2.3x
+         low at this film's R. `PITT1` gives 2.7-3.3e-12 (forward) and
+         3.1-4.3e-12 cm2/s (return) at 0.4-0.7 V, against GITT 2.6-5.3e-12. Needs
+         R per step: from the run's own impedance sweeps, a GITT's R_off, or a
+         typed value? (decision). Full-transient fits are not identifiable on
+         100 s holds; the forward steps carry a slow tail (0.7-1.7 uA at 100 s)
+         the return steps lack: flag it.
+      2. **Impedance:** add a Warburg (Rs + Cdl||(Rct+W)) and the transmission-line
+         film model beside Randles (both beat Randles by 35-50 AICc on
+         `PITT-EIS3`); C_chem, R_ion and D only once sweeps reach ~0.02 Hz.
+         Cross-check sigma against the GITT's (dE/dsqrt(t) sqrt(pi)/(2 sqrt(2) I),
+         1340-1575 ohm s^-1/2): the 1 Hz sweeps gave 2460 at 0.6 V and 7700 at
+         0.4 V, unexplained.
+      3. **GITT optics:** dA per pulse at chosen bands, the coloration efficiency,
+         and how much of each step's change arrives after the pulse.
+      4. **All three on one plot:** C(E) and D(E) from PITT, GITT and impedance;
+         R_off beside Rs + Rct.
 
 - [ ] **3 test failures in the Win11 base env** (they pass on the Mac). Get the
       failing names and output from that box first.

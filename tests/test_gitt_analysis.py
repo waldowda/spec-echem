@@ -51,7 +51,6 @@ def test_a_series_rc_step_gives_c_and_r():
     # The switch-off step is I R, with the pulse carried to its applied end.
     assert r.r_off == pytest.approx(R, rel=0.01)
     assert r.drift == pytest.approx(0.0, abs=1e-9)
-    assert r.i_leak == pytest.approx(0.0, abs=1e-12)
     # A capacitor charges linearly in t, not in sqrt(t): the one concern is right.
     assert len(r.reasons) == 1 and "sqrt(t)" in r.reasons[0], r.reasons
 
@@ -68,19 +67,18 @@ def test_the_charge_accumulates_and_the_start_is_the_previous_relaxed_e():
     assert two.q_total == pytest.approx(2 * I_SET * 10.0, rel=0.01)
 
 
-def test_a_drifting_relaxation_is_a_bound_and_its_leak_is_estimated():
-    """2026-11-20 on a film: E fell 55-190 uV/s at 0 A. The relaxed E is a bound, and
-    -C dE/dt is the leak, given beside C and never folded into it."""
+def test_a_drifting_relaxation_is_flagged_not_corrected():
+    """2026-11-20 and 2026-12-04 on a film: E fell 55-200 uV/s at 0 A. As in standard
+    GITT practice the relaxed E is the end of the relaxation, flagged as a bound;
+    nothing is taken out of q or C for the drift (it may not be charge lost)."""
     drift = -150e-6
     row, t, i, v = _pulse(0.30, drift=drift)
     r = ga.analyse_gitt_step(row, t, i, v, prev=_prev(0.30))
     assert r.drift == pytest.approx(drift, rel=0.01)
-    assert r.i_leak == pytest.approx(-r.c * drift, rel=1e-9)
-    assert r.i_leak > 0
-    assert r.q_leak == pytest.approx(r.i_leak * r.hold_s, rel=1e-9)
-    assert r.c_leak == pytest.approx((r.q - r.q_leak) / r.de_s, rel=1e-9)
-    assert r.c_leak < r.c
+    assert r.c == pytest.approx(r.q / r.de_s, rel=1e-9)
     assert any("not relaxed" in s for s in r.reasons)
+    names = [name for name, _unit in ga.TABLE_COLUMNS]
+    assert not any("leak" in name for name in names)
 
 
 def test_a_steady_relaxation_raises_no_drift_concern():
@@ -94,15 +92,35 @@ def test_weppner_huggins_d_and_its_validity():
     row, t, i, v = _pulse(0.30, pulse_s=1.0, relax_s=10.0, k_sqrt=0.02)
     r = ga.analyse_gitt_step(row, t, i, v, prev=_prev(0.30), thickness_nm=1000.0)
     L = 1000e-7
-    expect = 4 * L ** 2 / (math.pi * r.pulse_s) * (r.de_s / r.de_t) ** 2
+    expect = 4 * L ** 2 / (math.pi * 1.0) * (r.de_s / r.de_t) ** 2
     assert r.d == pytest.approx(expect, rel=1e-9)
     assert r.tau_limit_s == pytest.approx(L ** 2 / r.d, rel=1e-9)
     assert r.sqrt_r2 > 0.99
-    valid = r.pulse_s <= ga.WH_TAU_FRACTION * r.tau_limit_s
+    valid = 1.0 <= ga.WH_TAU_FRACTION * r.tau_limit_s
     assert valid == (not any("not <<" in s for s in r.reasons))
     # With no thickness there is no D, and nothing is invented.
     r2 = ga.analyse_gitt_step(row, t, i, v, prev=_prev(0.30))
     assert r2.d is None and r2.tau_limit_s is None
+
+
+def test_de_t_is_the_sqrt_t_line_back_to_the_switch_on():
+    """A pulse that is pure sqrt(t) after the IR step, first sample at 0.05 s:
+    dE_t is k sqrt(tau), the line extrapolated to t = 0, not E(last) - E(first
+    sample), which misses the steepest part of the transient. 2026-12-05: the
+    first-sample dE_t read D 1.2-1.6x high on a simulated film."""
+    k, tau, de_s = 0.03, 2.0, 0.02
+    t = np.arange(0.05, tau + 30.0, DT)
+    on = t < tau
+    i = np.where(on, I_SET, 0.0)
+    v = np.where(on, 0.30 + I_SET * R + k * np.sqrt(t), 0.30 + de_s)
+    row = dict(index=1, role=ROLE_TITRATION, current_set_A=I_SET, pulse_s=tau,
+               pulse_s_applied=tau, end_reason=END_FIXED)
+    r = ga.analyse_gitt_step(row, t, i, v, prev=_prev(0.30), thickness_nm=125.0)
+    assert r.sqrt_r2 == pytest.approx(1.0, abs=1e-9)
+    assert r.de_t == pytest.approx(k * math.sqrt(tau), rel=1e-6)
+    L = 125e-7
+    assert r.d == pytest.approx(4 * L ** 2 / (math.pi * tau) * (de_s / (k * math.sqrt(tau))) ** 2,
+                                rel=1e-5)
 
 
 def test_a_long_pulse_on_a_thin_film_says_d_is_not_valid():

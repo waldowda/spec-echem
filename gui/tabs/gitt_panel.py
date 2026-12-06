@@ -36,7 +36,7 @@ VIEWS = (
 
 RING = {"marker": "o", "ms": 11, "mfc": "none", "mec": "#e07b00", "mew": 1.6,
         "linestyle": "none"}
-FLAG_COLUMNS = ("C_F", "C_leak_F", "D_cm2_s", "E_relaxed_V")
+FLAG_COLUMNS = ("C_F", "D_cm2_s", "E_relaxed_V")
 
 
 class GittPanel(QWidget):
@@ -166,7 +166,8 @@ class GittPanel(QWidget):
                        (f"film {thickness:g} nm ({where}) for D" if thickness
                         else "no film thickness: no D"),
                        "q: measured current over the whole step; C = q / dE_s; "
-                       "C_leak takes out -C dE/dt x the step, an estimate"]
+                       "E_relaxed: the end of each relaxation, its drift flagged, "
+                       "not corrected for"]
         return self.results
 
     def _fill_steps(self):
@@ -263,11 +264,6 @@ class GittPanel(QWidget):
         mid = [0.5 * (r.e_start + r.e_relaxed) for r in rows]
         curves = [(mid, [1e3 * r.c for r in rows], "C = q / dE_s",
                    {"color": "#1f77b4", "marker": "o", "linestyle": "-"})]
-        leak = [(m, 1e3 * r.c_leak) for m, r in zip(mid, rows) if r.c_leak is not None]
-        if leak:
-            curves.append(([p[0] for p in leak], [p[1] for p in leak],
-                           "C with the leak taken out (estimate)",
-                           {"color": "#2ca02c", "marker": "s", "linestyle": "--"}))
         ring = [(m, 1e3 * r.c) for m, r in zip(mid, rows) if r.reasons]
         if ring:
             curves.append(([p[0] for p in ring], [p[1] for p in ring],
@@ -275,8 +271,9 @@ class GittPanel(QWidget):
         self.canvas.plot_multi_xy(
             curves, "Potential (V), midpoint of the relaxed E", "C (mF)",
             title="GITT capacitance per pulse",
-            footnote="the leak is -C dE/dt at the step's end, assumed steady over the "
-                     "step", footnote_warn=bool(ring))
+            footnote="relaxed E is the end of each relaxation; a ringed pulse had "
+                     "not stopped drifting, or another check objects",
+            footnote_warn=bool(ring))
 
     def _draw_step(self):
         r = self._selected()
