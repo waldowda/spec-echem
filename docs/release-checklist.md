@@ -1,0 +1,127 @@
+# Release checklist: `gui-dev` → v0.4.0
+
+Written 2026-12-07. `main` is v0.3.1 (2026-09-18); `gui-dev` is 286 commits ahead.
+Since then: PITT, GITT, PITT impedance, the Autolab Ei backend, HDF5 output, and the
+Analysis tabs (Kinetics, Charge, PITT, GITT, Impedance, Compare). Most of it has run
+on hardware; some has run only against the fakes. Tick each item here as it closes;
+open work that is not a release gate stays in [`TODO.md`](../TODO.md).
+
+The rule for what blocks: **a release must not lose or corrupt data, and must not
+claim more than has been shown.** A feature that works only on fakes can ship if the
+release notes and the GUI say so; a known path to a wrong number or a live cell
+cannot.
+
+## 1. Decide the scope
+
+- [ ] **Freeze `gui-dev`.** Only fixes from here until the tag.
+- [ ] **The `fast-tau-check` branch:** merge, flag only the fast component, or drop.
+      Not merged means it is not in the release; that is a fine answer.
+- [ ] **Label what is fakes-only or experimental** in the GUI and the release notes.
+      Candidates: PITT impedance (Gamry only; amplitude rms vs peak unconfirmed), the
+      DOS view (already titled "under development"), the transmission-line and film
+      impedance models (not built). Nothing presented as finished that has not run on
+      a rig.
+
+## 2. Close the known safety and correctness items (blockers)
+
+From the v0.4.0 reviews in `TODO.md`:
+
+- [ ] **Autolab GITT, first pulse with no E window.** While spectrum 0 waits for its
+      trigger nothing reads E, so a first pulse runs its whole length (+ ~1 s)
+      unguarded. Suggested: start every Autolab GITT with a short 0 A rest, so the
+      trigger is proven before current flows.
+- [ ] **Autolab cell-off failure after a failed 0 A write:** say plainly that current
+      may still flow, and have the next PITT/GITT refuse to prepare while `Ei` reads
+      the cell on.
+- [ ] **Autolab GITT with a trigger that reaches nothing** (dummy, `autolab_dio_mask`
+      on an unused pin): the pulse is cut ~1 s past its end, cell off, with the "No
+      spectrum came back" error. Put the mask back after.
+- [ ] **The 3 test failures in the Win11 base env.** Get their names and output; fix
+      or show they are environment-only.
+- [ ] **Gamry `CiivCurve` t = 0 point** (dummy): settles whether the applied pulse
+      length is exact or ±1 period.
+
+## 3. Tests
+
+- [ ] Full suite passes on the Mac.
+- [ ] Full suite passes in **both** Win11 envs: the 32-bit Python 3.7 one (Gamry,
+      Python mode) and the 64-bit one (Autolab). Python 3.7 is the one most likely
+      to break (grammar, matplotlib fallbacks).
+- [ ] A fresh clone installs from `requirements.txt` / `setup.py` on each Win11 box,
+      with the 32-bit h5py pin, and the GUI starts.
+
+## 4. Rig gates: one normal run of each experiment
+
+The v0.3.0 gate was "a normal run ends `Run finished: done.` with every segment ✓";
+the same here, per rig and experiment. Back up `config/bench.ini` first.
+
+| Experiment | Reference 600 | PGSTAT302N |
+|---|---|---|
+| CV + doping/dedoping ladder | [ ] | [ ] |
+| PITT, with return leg and end dedope | [ ] | [ ] |
+| GITT (E-window stop reached) | [ ] | [ ] |
+| PITT with impedance | [ ] | n/a (FRA under repair) |
+
+For each: every segment ✓; spectra cadence on target; steps saved as the run goes,
+no `.partial` left; the run log names the build. Real-film runs since 2026-11-20
+already cover several cells of this table; tick those from their logs.
+
+- [ ] **GITT on a dummy** (series RC, 1 kΩ + 1000 µF): the staircase it should give
+      (TODO § GITT on dummies, item 1), on both rigs.
+
+## 5. The analysis on the rig PC
+
+- [ ] Every Analysis tab opens a real run at the Win11 canvas size with nothing
+      clipped: Kinetics, Charge, PITT, GITT (incl. Absorbance), Impedance, Compare.
+- [ ] **Charge tab on a fresh run:** every view, the CSV, and a step that genuinely
+      fails the 5 τ or drift check.
+- [ ] **Export:** one exported CSV opened beside its plot on real data.
+
+## 6. Data format and downstream
+
+- [ ] `docs/data-format.md` matches what the writers produce (HDF5 §4–§8: PITT,
+      GITT, impedance, film file). Compare one real `_pitt.h5` and `_gitt.h5`
+      against it.
+- [ ] One real-film run read cleanly by the downstream readers
+      (`rajgiriUW/specechem_processing`). Tell that maintainer before the tag if
+      anything they read has changed.
+- [ ] The 8-column spectra text files are unchanged from v0.3.1 (golden tests).
+
+## 7. Public-repo vet (the whole release, not just the last commit)
+
+- [ ] Grep every file tracked on `gui-dev`, and `git log main..gui-dev` messages,
+      for sample identity, people, institutions, serial numbers and usernames in
+      paths (the standing pre-commit pattern).
+- [ ] No tracked file or folder name encodes a sample.
+- [ ] Read the CHANGELOG and the manual for meaning, not just words: methods and
+      evidence only, nothing about what a sample is or means.
+
+## 8. Documentation
+
+- [ ] `docs/manual.md` covers every tab and setting that ships; rebuild the PDF
+      (`docs/build_manual_pdf.sh`).
+- [ ] `README.md` front page: what the release does, which rigs, which env for which
+      potentiostat, the citation.
+- [ ] `STATUS.md` brought up to date (last updated 2026-11-06).
+- [ ] `CLAUDE.md`: the test count and any stale "fakes only" lines.
+- [ ] `docs/sop.md`: the student-facing steps for PITT and GITT.
+- [ ] CHANGELOG `[Unreleased]` → `[0.4.0] — <date>`, with a short summary at the top
+      (it is ~670 lines; readers need the headline first) and a "not yet validated on
+      hardware" list.
+
+## 9. Cut it
+
+1. Bump `__version__` in `spec_echem/build_info.py` (the single source).
+2. Commit; `git merge --no-ff gui-dev` into `main`; tag `v0.4.0`; push both and the tag.
+3. GitHub release from the tag, so Zenodo archives it. Wait for the version DOI
+   (ingest took ~40 min last time).
+4. Put the version DOI in `README.md` and the CHANGELOG; fast-forward `gui-dev` to
+   `main`.
+5. On both Win11 boxes: back up `config/bench.ini`, pull, confirm the GUI title shows
+   `0.4.0`.
+
+## Not gates (stay in TODO)
+
+Richer kinetic models, the transmission-line D, the CV cross-check in Compare, the
+Autolab FRA, faster early-step sampling, the hardware charge integrator, current-range
+UI moves, the ascii retirement. Each is useful; none makes this release wrong.

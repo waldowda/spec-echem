@@ -149,11 +149,12 @@ The CHANGELOG says what shipped; git log says when.
 - [ ] **Look for O₂ reduction in the −0.5 V dedoping holds (2026-11-20).** When the
       bench test runs are analysed, check the end of each dedoping hold. A film's
       dedoping current decays toward zero, while O₂ reduction leaves a steady cathodic
-      plateau. Check both the ACN runs (Autolab) and the aqueous NaCl runs (Gamry), and
+      plateau. Check both the non-aqueous runs (PGSTAT302N) and the aqueous runs (Reference 600), and
       compare the plateau with the Charge tab's leak term. If it's there, the dedoping
       charge is inflated and the cell needs purging. The spectra are not affected.
 
-- [ ] **Cut v0.4.0** — 243 commits since v0.3.1. The review of the hardware paths
+- [ ] **Cut v0.4.0** — 286 commits since v0.3.1; the gates are in
+      [`docs/release-checklist.md`](docs/release-checklist.md). The review of the hardware paths
       (potentiostat runners, `acquire_pitt`, worker) ran 2026-11-14; fix its findings
       below, then merge to `main`.
 - [ ] **v0.4.0 review findings** — 8 of 9 FIXED 2026-11-14, each with a fakes test
