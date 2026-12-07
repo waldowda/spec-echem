@@ -11,6 +11,17 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Fixed — a ladder and a PITT on one Kinetics plot (2026-12-07)
+
+- With doping rungs and PITT steps both fitted, each series was padded onto the
+  union of their measured potentials, so it was empty at the other's points and its
+  line broke at nearly every one; doping and PITT forward were also drawn alike.
+  Each series now joins only its own points, and the PITT's legs have their own
+  marker and dash pattern (forward: dash-dot, up triangles; return: dotted, down
+  triangles) and their own color: blue for the ladder, green for the PITT, darker
+  for current and lighter for charge. The exported CSV still has one row per
+  potential.
+
 ### Added — the scan rate on every CV title (2026-12-07)
 
 - A CV's title and its place in the segment lists now carry the run's set scan rate

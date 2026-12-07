@@ -521,3 +521,65 @@ def test_the_cutoff_is_off_by_default_and_every_step_holds_the_full_time(window)
     for key in ("pitt_cutoff_pct", "pitt_min_hold_s", "pitt_peak_settled"):
         assert tab._widgets[key].isEnabledTo(tab), key
     assert tab._pitt_max_label.text() == "Maximum hold:"
+
+
+def test_a_ladder_and_a_pitt_on_one_plot_stay_joined_and_distinct(window, tmp_path):
+    """2026-12-07: with doping rungs and PITT steps on one Kinetics plot, both
+    series were padded onto the union of their MEASURED potentials, so each was
+    NaN at the other's x and its line broke at every point; doping and PITT
+    forward were also drawn alike. Each series now keeps its own x, and each leg
+    has a marker of its own."""
+    from unittest.mock import patch
+    from qtpy.QtWidgets import QMessageBox
+    from spec_echem.acquisition import acquire_pitt
+    from spec_echem.data import write_pitt_h5
+    from spec_echem.fakes import FakePittPotentiostat, FakeSpectrometer
+    from spec_echem.pitt import pitt_plan
+    from spec_echem.settings import DEFAULT_SETTINGS
+
+    s = dict(DEFAULT_SETTINGS, pitt_enabled=True, pitt_start_v=0.1, pitt_stop_v=0.3,
+             pitt_step_mv=100.0, pitt_return=True, pitt_end_dedope=False,
+             pitt_min_hold_s=1.0, pitt_max_hold_s=1.0, pitt_fast_s=0.1,
+             pitt_slow_interval_s=0.1, chrono_delta_time=0.05)
+    spec = FakeSpectrometer()
+    wl = spec.wavelengths()[1]
+    record = acquire_pitt(spec, FakePittPotentiostat(r_leak=3210.0), pitt_plan(s), s)
+    write_pitt_h5(record, np.full(wl.size, 100.0), np.full(wl.size, 40000.0), wl,
+                  tmp_path, "20261204_pitt", settings=s)
+    folder = tmp_path / "20261204_pitt"
+    results, by_label, _e, _ = window.results_tab._read_segments(
+        window.results_tab._discover(folder)[0])
+    window.results, window.segments_by_label = results, by_label
+    window.run_folder, window.loaded_run_settings = folder, s
+    window._potential_cache.clear()
+    tab = window.analysis_tab
+    tab.refresh_segments()
+    with patch.object(QMessageBox, "warning", lambda *a: None):
+        tab.on_fit_all()
+    # The return steps stand in for doping rungs measured a hair off the PITT's.
+    legs = {label: (tab._direction_for(seg), tab._ladder_potential(seg))
+            for label, seg in by_label.items()}
+
+    def direction(seg):
+        d = legs[seg.label][0]
+        return "doping" if d == "PITT return" else d
+
+    def potential(seg):
+        d, x = legs[seg.label]
+        return x + 0.0004 if d == "PITT return" else x
+
+    with patch.object(tab, "_direction_for", direction), \
+            patch.object(tab, "_ladder_potential", potential):
+        tab._draw_ladder()
+    # Error-bar plots carry their label on the container; its first line is the data.
+    lines = {c.get_label(): c.lines[0] for c in tab.ladder_canvas.ax.containers}
+    fwd, dop = lines["current (PITT forward)"], lines["current (doping)"]
+    assert np.isfinite(fwd.get_ydata()).all() and len(fwd.get_ydata()) == 3
+    assert np.isfinite(dop.get_ydata()).all() and len(dop.get_ydata()) == 2
+    assert fwd.get_marker() != dop.get_marker()
+    assert fwd.get_linestyle() != dop.get_linestyle()
+    assert fwd.get_color() != dop.get_color()
+    # The CSV export keeps one row per potential, each series where it has one.
+    frame = tab.ladder_canvas.last_data()
+    assert len(frame) == 5
+    assert frame["current (PITT forward)"].notna().sum() == 3

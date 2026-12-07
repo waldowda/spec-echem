@@ -293,6 +293,16 @@ class MplCanvas(FigureCanvasQTAgg):
                 return frame
             if name == "plot_series":
                 x, series = args[0], args[1]
+                if isinstance(x, dict):
+                    # One x per series: a row per x any series has, NaN where a
+                    # series has no point there.
+                    xs = sorted({float(v) for key in series for v in x[key]})
+                    frame = pd.DataFrame({"x": np.asarray(xs, dtype=float)})
+                    for key, values in series.items():
+                        col = pd.Series(np.asarray(values, dtype=float),
+                                        index=np.asarray(x[key], dtype=float))
+                        frame[str(key)] = col.reindex(frame["x"]).to_numpy()
+                    return frame
                 frame = pd.DataFrame({"x": np.asarray(x, dtype=float)})
                 for key, values in series.items():
                     frame[str(key)] = np.asarray(values, dtype=float)
@@ -740,7 +750,8 @@ class MplCanvas(FigureCanvasQTAgg):
     @_records
     def plot_series(self, x, series, xlabel, ylabel, title=None, styles=None,
                     yerr=None, flags=None, logy=False, footnote=""):
-        """Several named y-series against one x, as markers joined by lines.
+        """Several named y-series against one x, as markers joined by lines. `x` may
+        instead be {name: x}, one x per series, when the series sit at different x.
 
         NaN is left as NaN on purpose: the analysis tab uses it where a fit failed, so
         the line shows a visible gap rather than joining across a potential that was
@@ -757,8 +768,10 @@ class MplCanvas(FigureCanvasQTAgg):
 
         self._xlabel, self._ylabel = xlabel, ylabel
         self._new_axes()
-        x = _np.asarray(x, dtype=float)
+        x_of = x if isinstance(x, dict) else None
+        shared = None if x_of is not None else _np.asarray(x, dtype=float)
         for name, y in series.items():
+            x = _np.asarray(x_of[name], dtype=float) if x_of is not None else shared
             kw = dict(marker="o", ms=4, lw=1.0)
             kw.update((styles or {}).get(name, {}))
             marked = (flags or {}).get(name)

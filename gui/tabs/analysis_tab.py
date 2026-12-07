@@ -118,15 +118,26 @@ def _ratio_ci95(ratio, numerator, denominator):
 # The three traces fitted per segment, in table order.
 TRACES = ("absorbance", "current", "charge")
 # The series of the Kinetics plot, in legend order. A PITT's legs are series of
-# their own, at each step's setpoint (2026-12-04). Rising legs draw solid with
-# circles, falling ones dashed with squares.
+# their own, at each step's setpoint (2026-12-04). Rising legs draw solid, falling
+# ones dashed; the PITT's legs have markers and dash patterns of their own, so a
+# run with both a ladder and a PITT does not draw two series alike (2026-12-07).
 PITT_LEGS = ("PITT forward", "PITT return")
 LADDER_DIRECTIONS = ("doping", "dedoping") + PITT_LEGS
 RISING = ("doping", "PITT forward")
+LADDER_STYLE = {"doping": ("-", "o"), "dedoping": ("--", "s"),
+                "PITT forward": ("-.", "^"), "PITT return": (":", "v")}
 
-# One color per trace, so doping and dedoping of the SAME trace are visibly a pair
-# rather than two unrelated series.
-TRACE_COLORS = {"absorbance": "#1f77b4", "current": "#ff7f0e", "charge": "#2ca02c"}
+# Doping and dedoping of the SAME trace share a color, so they read as a pair.
+# 2026-12-07: color by trace alone drew a ladder and a PITT in the same blue. Hue
+# now says which experiment (blue: the doping/dedoping ladder; green: the PITT),
+# lightness which trace (absorbance mid, current dark, charge light), and the dash
+# and marker which direction (LADDER_STYLE). The two hues and each three-step ramp
+# were checked for color-blind separation; a trace keeps its color whatever else is
+# ticked.
+LADDER_COLORS = {
+    "ladder": {"absorbance": "#2a78d6", "current": "#184f95", "charge": "#86b6ef"},
+    "PITT": {"absorbance": "#14956a", "current": "#07533a", "charge": "#4dbf93"},
+}
 
 # What the Kinetics plot draws against potential. beta was asked for 2026-11-06; it
 # exists only for a stretched fit, and the plot says so rather than drawing nothing.
@@ -1420,28 +1431,37 @@ class AnalysisTab(QWidget):
         xs = sorted({r[0] for r in rows})
         at = {x: k for k, x in enumerate(xs)}
         probe = self._ladder_probe_text([r[2] for r in rows])
-        series, styles, errors, flags = {}, {}, {}, {}
+        series, styles, errors, flags, series_x = {}, {}, {}, {}, {}
 
-        def add(name, values, trace, direction, errs=None):
-            series[name] = values
+        def add(name, values, trace, direction, errs=None, has=None):
+            # Each series keeps only the potentials it has a segment at. Padded onto
+            # the union, a doping rung measured at +0.3996 V and a PITT step at
+            # +0.4001 V left each series NaN at the other's x, and the line broke
+            # at every one (2026-12-07). A fit that did not converge stays NaN at
+            # its own potential, so that gap still shows.
+            keep = [k for k in range(len(xs)) if has is None or has[k]]
+            series_x[name] = [xs[k] for k in keep]
+            series[name] = [values[k] for k in keep]
             if errs is not None:
-                errors[name] = errs
-            styles[name] = {
-                "color": TRACE_COLORS.get(trace, None),
-                "linestyle": "-" if direction in RISING else "--",
-                "marker": "o" if direction in RISING else "s",
-            }
+                errors[name] = [errs[k] for k in keep]
+            if name in flags:
+                flags[name] = [flags[name][k] for k in keep]
+            linestyle, marker = LADDER_STYLE[direction]
+            experiment = "PITT" if direction in PITT_LEGS else "ladder"
+            styles[name] = {"color": LADDER_COLORS[experiment].get(trace),
+                            "linestyle": linestyle, "marker": marker}
 
         if quantity == "ratio":
             hide_flagged = self.hide_flagged_check.isChecked()
             hidden = 0
             for direction in LADDER_DIRECTIONS:
                 vals, errs, present = [np.nan] * len(xs), [np.nan] * len(xs), False
-                flagged = [False] * len(xs)
+                flagged, has = [False] * len(xs), [False] * len(xs)
                 for x, d, _label, fits in rows:
                     if d != direction:
                         continue
                     present = True
+                    has[at[x]] = True
                     # As the ladder: a fit that needs review gives a ringed point,
                     # never a gap. Only a fit that did not converge (no numbers)
                     # leaves one -- there is nothing to divide.
@@ -1458,9 +1478,9 @@ class AnalysisTab(QWidget):
                     name = f"ratio ({direction})"
                     if hide_flagged and not np.any(np.isfinite(vals)):
                         continue
-                    add(name, vals, "absorbance", direction, errs)
                     if any(flagged) and not hide_flagged:
                         flags[name] = flagged
+                    add(name, vals, "absorbance", direction, errs, has)
             if hidden:
                 excluded.append(f"{hidden} flagged point(s) hidden")
             # Units on BOTH sides, so it is visible that they cancel. Requested: "so
@@ -1476,12 +1496,13 @@ class AnalysisTab(QWidget):
                     continue
                 for direction in LADDER_DIRECTIONS:
                     vals, errs = [np.nan] * len(xs), [np.nan] * len(xs)
-                    flagged = [False] * len(xs)
+                    flagged, has = [False] * len(xs), [False] * len(xs)
                     present = False
                     for x, d, _label, fits in rows:
                         if d != direction or trace not in fits:
                             continue
                         present = True
+                        has[at[x]] = True
                         fit = fits[trace]
                         # Plotted and ringed, never dropped. A gap would be the
                         # software deciding the scientist should not see a result.
@@ -1508,9 +1529,9 @@ class AnalysisTab(QWidget):
                                 and not np.any(np.isfinite(vals))):
                             # Hidden, or no such number: beta from an exp fit.
                             continue
-                        add(name, vals, trace, direction, errs)
                         if any(flagged) and not hide_flagged:
                             flags[name] = flagged
+                        add(name, vals, trace, direction, errs, has)
             ylabel = {"mean_tau": "mean relaxation time (s)",
                       "tau": "tau (s)",
                       "beta": "beta (stretch)"}[quantity]
@@ -1545,7 +1566,7 @@ class AnalysisTab(QWidget):
         xlabel = ("PITT step potential (V)" if all(pitt) else
                   "Potential doped to, or PITT step potential (V)" if any(pitt) else
                   "Potential doped to (V)")
-        self.ladder_canvas.plot_series(xs, series, xlabel, ylabel,
+        self.ladder_canvas.plot_series(series_x, series, xlabel, ylabel,
                                        title=title, styles=styles, yerr=errors,
                                        flags=flags, footnote=footnote,
                                        logy=self.log_y_check.isChecked())
