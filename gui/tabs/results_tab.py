@@ -806,7 +806,7 @@ class ResultsTab(QWidget):
                 self.echem_canvas.show_nyquist(z, title=label)
             elif seg.data_type == DATA_TYPE_CV:
                 self.echem_canvas.show_cv(read_cv(path) if df is None else df,
-                                          title=label)
+                                          title=self._segment_title(label))
             elif seg.data_type == DATA_TYPE_GITT and df is not None:
                 self.echem_canvas.show_potential_vs_time(df, title=label)
             else:

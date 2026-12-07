@@ -247,8 +247,8 @@ class MainWindow(QMainWindow):
         return None
 
     def _cv_range_text(self, seg, decimals=3):
-        """'-0.499 to +0.699 V' -- the range the CV actually swept, measured from
-        its file, else the nominal range for this run. Cached like the step
+        """'-0.499 to +0.699 V, 20 mV/s' -- the range the CV actually swept, measured
+        from its file, else the nominal range for this run, and its set scan rate. Cached like the step
         potentials: the file is read once, not on every redraw.
 
         The SPAN is cached, not the formatted string, so the dropdowns can ask for
@@ -263,9 +263,16 @@ class MainWindow(QMainWindow):
             self._potential_cache[key] = span
         span = self._potential_cache[key]
         if span is None:
-            return nominal_potential_text(self.label_settings(), seg.data_type,
+            text = nominal_potential_text(self.label_settings(), seg.data_type,
                                           seg.run_number, decimals=decimals)
-        return f"{span[0]:+.{decimals}f} to {span[1]:+.{decimals}f} V"
+        else:
+            text = f"{span[0]:+.{decimals}f} to {span[1]:+.{decimals}f} V"
+        # The scan rate the run was set to (requested 2026-12-07: CVs at two rates
+        # looked alike). Nothing is said when the run recorded none.
+        rate = self.label_settings().get("cv_scan_rate")
+        if text and rate:
+            text += f", {float(rate):g} mV/s"
+        return text
 
     def segment_potential_text(self, seg, decimals=3):
         """'+0.700 V' for a graph title, or '' when nothing can vouch for a value.

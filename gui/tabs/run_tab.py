@@ -512,6 +512,7 @@ class RunTab(QWidget):
         self._current_segment = None
         self._run_cv_cycles = settings.get("cv_cycles", 1)   # the frozen run's, for the readout
         self._run_cv_start = (settings.get("cv_initial_v"), settings.get("cv_limit1_v"))
+        self._run_cv_rate = settings.get("cv_scan_rate")
         if python_mode and self.live_check.isChecked():
             self.live_canvas.show_message("Waiting for the first segment…")
             self._live_timer = QTimer(self)
@@ -649,9 +650,12 @@ class RunTab(QWidget):
         status = live_status(is_cv, data.time, data.potential, current,
                              getattr(self, "_run_cv_cycles", 1), start_v, limit1_v)
         if is_cv:
+            rate = getattr(self, "_run_cv_rate", None)
+            title = (f"{seg.label}, {float(rate):g} mV/s — live" if rate
+                     else f"{seg.label} — live")
             self.live_canvas.update_live_line(
                 data.potential, current, "Potential (V)", "Current",
-                title=f"{seg.label} — live", y_unit="A", status=status)
+                title=title, y_unit="A", status=status)
         else:
             t = data.time
             t0 = t[0] if len(t) else 0.0

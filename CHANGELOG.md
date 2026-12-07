@@ -11,6 +11,13 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — the scan rate on every CV title (2026-12-07)
+
+- A CV's title and its place in the segment lists now carry the run's set scan rate
+  beside its swept range (`CV  (-0.500 to +0.900 V, 20 mV/s)`), as does the live CV
+  plot, so CVs at different rates can be told apart. A run that recorded no scan
+  rate shows none. The Results tab's echem plot of a CV uses the same title.
+
 ### Added — the absorbance through each GITT pulse (2026-12-07)
 
 - The GITT tab's plots gain an **Absorbance** group: per pulse, each band's ΔA per
