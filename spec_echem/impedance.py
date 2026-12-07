@@ -118,6 +118,10 @@ LOG_BOUND = 34.0
 # 0.5-3.8%, the inconsistent ones 7.6-23%.
 KK_WORST_LIMIT_PCT = 5.0
 KK_PER_DECADE = 1.5
+# A sweep whose instrument-read DC potential (vdc) strays further than this from the
+# step's is not that step's impedance (the 2026-12-04 Gamry sweeps before the fix sat
+# at the run's first potential and dedoped the film); same limit as the driver's.
+VDC_TOL_V = 0.010
 
 
 def sweep_arrays(frame):
@@ -450,20 +454,43 @@ def fit_impedance(f, z, model="randles", p0=None, extra_starts=()):
             "concerns": concerns, "curve_z": func(f, *p)}
 
 
-def analyse_sweep(frame):
+def vdc_concern(frame, potential):
+    """A concern when the frame's vdc (the instrument's own DC potential at each
+    frequency) strays more than VDC_TOL_V from `potential`, else None."""
+    if potential is None or "vdc" not in frame:
+        return None
+    vdc = np.asarray(frame["vdc"], dtype=float)
+    keep = np.isfinite(vdc)
+    if "ok" in frame:
+        keep &= np.asarray(frame["ok"]).astype(bool)
+    vdc = vdc[keep]
+    off = np.abs(vdc - potential) > VDC_TOL_V
+    if not off.any():
+        return None
+    worst = vdc[np.argmax(np.abs(vdc - potential))]
+    return ("%d of %d frequencies were measured at a DC potential of up to %+.3f V, not "
+            "the step's %+.3f V: this is not the step's impedance, and the film was "
+            "changing during the sweep" % (int(off.sum()), vdc.size, worst, potential))
+
+
+def analyse_sweep(frame, potential=None):
     """Everything model-free about one step's sweep, the KK check and every model.
 
     -> dict: f, z, rs, rs_phase_deg, c_parallel, c_series, c_u, low (see
     low_frequency_capacitance), high (see high_frequency_capacitance), kk (see
     kk_check), fits ({model: fit_impedance}), best (lowest AICc), randles (=
-    fits["randles"]), r_series and r_series_source (see series_r), concerns
-    (sweep-level, the KK check's among them). None when the frame has no usable rows.
+    fits["randles"]), r_series and r_series_source (see series_r), e_concern (see
+    vdc_concern, given the step's `potential`), concerns (sweep-level, the KK check's
+    and e_concern among them). None when the frame has no usable rows.
     """
     f, z = sweep_arrays(frame)
     if f.size < 3:
         return None
     rs, phase = series_resistance(f, z)
     concerns = []
+    e_concern = vdc_concern(frame, potential)
+    if e_concern:
+        concerns.append(e_concern)
     n_bad = int(len(frame) - f.size)
     if n_bad:
         concerns.append("%d frequenc%s without a value" % (n_bad, "y" if n_bad == 1 else "ies"))
@@ -481,4 +508,5 @@ def analyse_sweep(frame):
             "high": high_frequency_capacitance(f, z, rs),
             "kk": kk, "fits": fits, "best": best_model(fits),
             "randles": fits["randles"], "r_series": r_series,
-            "r_series_source": r_source, "concerns": concerns}
+            "r_series_source": r_source, "e_concern": e_concern,
+            "concerns": concerns}

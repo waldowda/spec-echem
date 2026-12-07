@@ -318,3 +318,14 @@ def test_the_staircase_takes_r_from_a_sweep_else_the_typed_value(tmp_path):
 def imp_limit():
     from spec_echem.impedance import KK_WORST_LIMIT_PCT
     return KK_WORST_LIMIT_PCT
+
+
+def test_r_from_a_sweep_not_at_the_steps_potential_is_not_used():
+    res = pa.PittStepResult(index=1, potential_set=0.4)
+    res.sweep = {"r_series": 3000.0, "r_series_source": "CPE Randles Rs + Rct",
+                 "kk": {"passed": True}, "e_concern": "not the step's"}
+    assert pa._series_r(res, 750.0) == (750.0, "typed")
+    assert any("not at the step's potential" in s for s in res.d_reasons)
+    res = pa.PittStepResult(index=1, potential_set=0.4)
+    res.sweep = dict(e_concern="not the step's", r_series=3000.0)
+    assert pa._series_r(res, None) == (None, None)

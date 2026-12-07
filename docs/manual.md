@@ -543,8 +543,10 @@ pulse is not linear in √t (R² < 0.99), or τ is not ≪ L²/D.
 
 For a run whose PITT had the impedance box ticked. It reads the PITT tab's analysis
 (one film size, one typed R) and lists only the swept steps; a step whose sweep fails
-the self-consistency check is marked `[fails KK]`. Every sweep is fitted with four
-models:
+the self-consistency check is marked `[fails KK]`, and one whose DC potential (the
+instrument's own `vdc`) strayed more than 10 mV from the step's is marked `[not at this
+E]`: it is not that step's impedance, and its R is never used for the PITT D. Every
+sweep is fitted with four models:
 
 | Model | Circuit | When it is the one |
 |---|---|---|
@@ -942,6 +944,7 @@ not used: on 100 s holds of a real film it could not tell R from D.
 | window too early | k·t₀ < 0.3: the next term (≥ 9× faster) may not have died away |
 | no R | no sweep that determines Rct and none typed: D is a lower bound |
 | R from a failed sweep | the sweep giving R fails the Kramers–Kronig check |
+| sweep not at the step's E | the sweep's `vdc` strayed > 10 mV from the step's: its R is not used (typed R instead, else none) |
 | correction large | b_ratio < 0.5: D rests on R more than on the decay |
 | faster than RC | k·R·C > 1: no b exists, so R or C is wrong; D is the uncorrected one |
 | line's C not the film's | the transmission line's C < 20% of the step's dQ/dE: its D is not the film's |

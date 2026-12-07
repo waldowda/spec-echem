@@ -215,3 +215,17 @@ def test_a_sweep_carries_every_model_its_best_and_the_kk_result():
     assert sweep["randles"] is sweep["fits"]["randles"]
     assert sweep["kk"]["passed"] and sweep["best"] in imp.MODELS
     assert sweep["r_series"] == pytest.approx(2980.0, rel=0.03)
+
+
+def test_a_sweep_not_at_the_steps_potential_is_named():
+    z = _noisy(imp.z_cpe_randles(F_WIDE, 180.0, 2800.0, 4e-5, 0.79))
+    vdc = np.full(F_WIDE.size, 0.001)
+    vdc[0] = 0.401          # the 2026-12-04 shape: only the first frequency at the step's E
+    frame = pd.DataFrame({"zfreq": F_WIDE, "zreal": z.real, "zimag": z.imag,
+                          "ok": np.ones(F_WIDE.size), "vdc": vdc})
+    sweep = imp.analyse_sweep(frame, potential=0.4)
+    assert "not the step's" in sweep["e_concern"]
+    assert sweep["e_concern"] in sweep["concerns"]
+    frame["vdc"] = 0.4 + 0.004 * np.sin(np.arange(F_WIDE.size))   # within 10 mV
+    assert imp.analyse_sweep(frame, potential=0.4)["e_concern"] is None
+    assert imp.analyse_sweep(frame)["e_concern"] is None           # no E given

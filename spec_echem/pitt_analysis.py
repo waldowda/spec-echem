@@ -437,7 +437,7 @@ def analyse_staircase(path, area_cm2=None, thickness_nm=None, tail_s=DEFAULT_TAI
             z = read_impedance_h5(path, k)
             if z is not None:
                 from spec_echem.impedance import analyse_sweep
-                res.sweep = analyse_sweep(z)
+                res.sweep = analyse_sweep(z, res.potential_set)
                 if row.get("sweep_end") not in (None, "complete"):
                     res.reasons.append("impedance sweep ended %s" % row.get("sweep_end"))
         r, r_source = _series_r(res, r_typed)
@@ -455,7 +455,10 @@ def analyse_staircase(path, area_cm2=None, thickness_nm=None, tail_s=DEFAULT_TAI
 
 def _series_r(res, r_typed):
     sweep = res.sweep or {}
-    if sweep.get("r_series"):
+    if sweep.get("e_concern"):
+        res.d_reasons.append("this step's sweep was not at the step's potential, so its "
+                             "R is not used")
+    elif sweep.get("r_series"):
         source = "this step's sweep (%s)" % sweep.get("r_series_source")
         kk = sweep.get("kk") or {}
         if kk.get("passed") is False:

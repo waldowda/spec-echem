@@ -259,6 +259,8 @@ class ImpedancePanel(QWidget):
         for r in self.results:
             kk = r.sweep.get("kk") or {}
             mark = "" if kk.get("passed") is not False else "  [fails KK]"
+            if r.sweep.get("e_concern"):
+                mark += "  [not at this E]"
             self.step_combo.addItem(f"{r.index}: {r.potential_set:+.3f} V, "
                                     f"{r.role}{mark}", r.index)
         if previous is not None:
@@ -400,7 +402,8 @@ class ImpedancePanel(QWidget):
             failed += bad
             curves.append((z.real, -z.imag,
                            f"{r.index}: {r.potential_set:+.3f} V"
-                           + (" (fails KK)" if bad else ""),
+                           + (" (fails KK)" if bad else "")
+                           + (" (not at this E)" if r.sweep.get("e_concern") else ""),
                            {"color": color, "marker": "o", "ms": 3,
                             "linestyle": ":" if bad else "-"}))
         foot = sd.ORDER_NOTE
@@ -428,9 +431,10 @@ class ImpedancePanel(QWidget):
                            best="yes" if name == sweep.get("best") else "",
                            KK_worst_pct=kk.get("worst_pct"), KK_f_Hz=kk.get("f_worst"),
                            KK_passed=kk.get("passed"),
-                           concerns="; ".join(fit.get("concerns") or
-                                              ([fit["reason"]] if fit.get("reason")
-                                               else [])))
+                           concerns="; ".join(
+                    ([sweep["e_concern"]] if sweep.get("e_concern") else [])
+                    + (fit.get("concerns") or
+                       ([fit["reason"]] if fit.get("reason") else []))))
                 if "aicc" in fit:
                     row.update(rms_pct=100 * fit["rel_rms"], AICc=fit["aicc"],
                                dAICc=fit["aicc"] - low)

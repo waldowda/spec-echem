@@ -11,6 +11,15 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Fixed — a sweep not at its step's potential is named (2026-12-06)
+
+- The analysis now reads each sweep's `vdc`. A sweep that strayed more than 10 mV
+  from the step's potential is flagged in the Impedance tab, the Compare tab and the
+  PITT table, and its R is not used for the PITT D. The 2026-12-04 sweeps taken
+  before the driver fix (below) sat at about 0 V after their first frequency and are
+  flagged; their failed Kramers–Kronig checks follow from the film dedoping during
+  the sweep (the absorbance falls through each one, by more at higher potential).
+
 ### Added — PITT D, impedance film models, and all techniques on one plot (2026-12-05)
 
 Prototyped on the 2026-12-04 film (each method first checked on a simulated film),

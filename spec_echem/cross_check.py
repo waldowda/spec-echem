@@ -70,8 +70,7 @@ def pitt_points(results, run=""):
         sweep = r.sweep
         if not sweep or r.e is None:
             continue
-        kk = sweep.get("kk") or {}
-        z_reasons = list(kk.get("concerns") or [])
+        z_reasons = list(sweep.get("concerns") or [])
         fits = sweep.get("fits") or {}
         if r.d_tl is not None:
             out.append(_point("D", "impedance (transmission line)", run, r.e, r.d_tl,
