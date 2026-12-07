@@ -536,8 +536,32 @@ pulse is not linear in √t (R² < 0.99), or τ is not ≪ L²/D.
 | **Step potential** | One step's E against time: the pulse, the IR step at switch-off, the relaxation. |
 | **All steps: potential vs run time** | Every step on the run's own clock: the whole titration as one trace. |
 | **All steps: overlaid from each start** | Every step's E − E at its start, in mV, against time from the pulse: pulses that respond alike lie on top of each other. |
-| **All steps: spectra at each step's end** | As on the PITT tab. |
-| **All steps: bands vs charge** | As on the PITT tab, against the running charge instead of potential. |
+| **Absorbance: bands vs charge** | As on the PITT tab, against the running charge instead of potential. |
+| **Absorbance: ΔA per charge vs potential** | Each band's ΔA over the whole step divided by the charge q. With the film area set (Charge tab) it is the coloration efficiency η = ΔA / (q/area), cm² C⁻¹; without it, ΔA per mC. |
+| **Absorbance: ΔA after the pulse vs potential** | The share of each step's ΔA that arrived after the current stopped, in %. |
+| **Absorbance: one step, ΔA vs time** | The chosen step's two bands from its first spectrum, with the moment the current stopped marked. |
+| **Absorbance: spectra at each step's end** | As on the PITT tab. |
+
+**The absorbance through each pulse.** Each pulse puts a known charge into the film,
+so the spectra say what that charge did. The two bands are the run's own: the
+wavelengths of the largest rise and the largest fall at the most-changed step's end,
+as for *Bands vs charge*, each averaged over ±5 nm. For each pulse (not the rest):
+
+- **dA** runs from the step's first spectrum (the pulse's start) to the mean of the
+  relaxation's last 5 s.
+- **dA_after** is the part that arrived after the current stopped, and
+  **frac_after** its share of dA. No charge enters then, so a change means charge
+  spreading through the film's depth, or the film itself changing (polarons pairing,
+  the film reorganising). Below 0, the band moved back.
+- **dA_per_q** and **η** (with the area) are dA per charge. η stays constant if
+  every charge makes the same species. A trend says charge is going somewhere else:
+  a different species, something optically silent, or a band near saturation.
+
+Concerns, in **A_concerns**, ring the point and keep the number: dA within 3× the
+band's noise over the last 5 s (no share after the pulse is given then); the band
+still moving more than 10% of dA over the last 10 s (as for E_relaxed: dA and the
+part after the pulse are bounds); a step that ended before relaxing (an E limit),
+whose dA is the pulse's alone.
 
 ### The Impedance tab
 

@@ -139,11 +139,9 @@ The CHANGELOG says what shipped; git log says when.
       2.4 cm2, the user's).
       1. **Check the new tabs on the rig PC** with the 2026-12-04 runs (layout at the
          Win11 canvas size; the Compare tab's Add run…).
-      2. **GITT optics:** dA per pulse at chosen bands, the coloration efficiency,
-         and how much of each step's change arrives after the pulse.
-      3. The transmission-line D needs a sweep to ~0.01 Hz (diffusion time L^2/D
+      2. The transmission-line D needs a sweep to ~0.01 Hz (diffusion time L^2/D
          ~50 s); none so far reaches it.
-      4. The CV cross-check (DOS vs PITT dQ/dE) is not in Compare yet.
+      3. The CV cross-check (DOS vs PITT dQ/dE) is not in Compare yet.
 
 - [ ] **3 test failures in the Win11 base env** (they pass on the Mac). Get the
       failing names and output from that box first.

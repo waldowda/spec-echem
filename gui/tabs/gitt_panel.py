@@ -2,8 +2,9 @@
 
 Beside the PITT tab, this reads the run's `{folder}_gitt.h5` through
 spec_echem.gitt_analysis and draws the relaxed potential against charge, C per
-pulse, every step on one plot, one step's potential, and the spectra at each step's
-end. The table under the plot has every number for every step, with the reasons
+pulse, every step on one plot, one step's potential, the spectra at each step's
+end, and what each pulse's charge did to the absorbance (spec_echem.gitt_absorbance).
+The table under the plot has every number for every step, with the reasons
 beside any it objects to; nothing is hidden.
 
 The film thickness for D is the Charge tab's (its Edit... box), as the PITT tab's is.
@@ -16,6 +17,7 @@ from qtpy.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLab
                             QMessageBox, QPushButton, QSplitter, QTableWidget,
                             QTableWidgetItem, QVBoxLayout, QWidget)
 
+from spec_echem import gitt_absorbance as gab
 from spec_echem import gitt_analysis as ga
 from spec_echem import staircase_views as sv
 from spec_echem.data import DATA_TYPE_GITT, h5_path
@@ -29,17 +31,24 @@ VIEW_GROUPS = (
     ("Charge", (("Relaxed E vs charge", "titration"),
                 ("C per pulse vs potential", "c"))),
     ("Transport", (("D vs potential (Weppner-Huggins)", "d"),)),
+    # What each pulse's charge did to the spectra (2026-12-07).
+    ("Absorbance", (("Bands vs charge", "bands"),
+                    ("ΔA per charge vs potential", "eta"),
+                    ("ΔA after the pulse vs potential", "after"),
+                    ("One step: ΔA vs time", "pulse_a"),
+                    ("Spectra at each step's end", "spectra"))),
     ("One step", (("Step potential", "step"),)),
     ("All steps", (("Potential vs run time", "timeline"),
-                   ("Overlaid from each start", "overlay"),
-                   ("Spectra at each step's end", "spectra"),
-                   ("Bands vs charge", "bands"))),
+                   ("Overlaid from each start", "overlay"))),
 )
+BAND_STYLE = {"rise": {"color": "#d62728", "marker": "s", "linestyle": "-"},
+              "fall": {"color": "#1f77b4", "marker": "o", "linestyle": "-"}}
 VIEWS = tuple(v for _heading, views in VIEW_GROUPS for v in views)
 
 RING = {"marker": "o", "ms": 11, "mfc": "none", "mec": "#e07b00", "mew": 1.6,
         "linestyle": "none"}
 FLAG_COLUMNS = ("C_F", "D_cm2_s", "E_relaxed_V")
+COLUMNS = list(ga.TABLE_COLUMNS) + list(gab.TABLE_COLUMNS)
 
 
 class GittPanel(QWidget):
@@ -50,6 +59,7 @@ class GittPanel(QWidget):
         self.tab = analysis_tab
         self.win = analysis_tab.win
         self.results = []
+        self.bands, self.absorbance = {}, {}      # gitt_absorbance, per pulse
         self._key = None
         self._stale = True
         self._notes = []
@@ -68,7 +78,7 @@ class GittPanel(QWidget):
         row.addSpacing(16)
         row.addWidget(QLabel("Step:"))
         self.step_combo = QComboBox(self)
-        self.step_combo.setToolTip("The step drawn by the Step potential view.")
+        self.step_combo.setToolTip("The step drawn by the One step views.")
         self.step_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.step_combo)
         row.addStretch()
@@ -103,10 +113,10 @@ class GittPanel(QWidget):
         plot_layout.addLayout(buttons)
         split.addWidget(plot_box)
 
-        names = [name for name, _unit in ga.TABLE_COLUMNS]
+        names = [name for name, _unit in COLUMNS]
         self.table = QTableWidget(0, len(names), self)
         self.table.setHorizontalHeaderLabels(names)
-        for c, (_name, unit) in enumerate(ga.TABLE_COLUMNS):
+        for c, (_name, unit) in enumerate(COLUMNS):
             if unit:
                 self.table.horizontalHeaderItem(c).setToolTip(unit)
         self.table.verticalHeader().setVisible(False)
@@ -137,11 +147,16 @@ class GittPanel(QWidget):
 
     def _thickness(self):
         """(thickness_nm, where), from the Charge tab's film box."""
-        try:
-            thickness, _area, _ut, _ua, where = self.tab.charge_panel._film()
-        except Exception:  # noqa: BLE001 -- no film size is a state, not a crash
-            return 0.0, "not set"
+        thickness, _area, where = self._film()
         return thickness, where
+
+    def _film(self):
+        """(thickness_nm, area_cm2, where), from the Charge tab's film box."""
+        try:
+            thickness, area, _ut, _ua, where = self.tab.charge_panel._film()
+        except Exception:  # noqa: BLE001 -- no film size is a state, not a crash
+            return 0.0, 0.0, "not set"
+        return thickness, area, where
 
     def compute(self):
         """Analyse the run's GITT, unless the file and thickness are as last time."""
@@ -150,11 +165,13 @@ class GittPanel(QWidget):
         if path is None:
             self.results, self._key = [], None
             return self.results
-        thickness, where = self._thickness()
+        thickness, area, where = self._film()
         try:
-            key = (str(path), path.stat().st_mtime, thickness)
+            key = (str(path), path.stat().st_mtime, thickness, area)
             if key != self._key:
                 self.results = ga.analyse_gitt(path, thickness_nm=thickness or None)
+                self.bands, self.absorbance = gab.analyse_absorbance(
+                    path, self.results, area or None)
                 self._key = key
                 self._fill_steps()
         except (OSError, KeyError):
@@ -169,7 +186,13 @@ class GittPanel(QWidget):
                         else "no film thickness: no D"),
                        "q: measured current over the whole step; C = q / dE_s; "
                        "E_relaxed: the end of each relaxation, its drift flagged, "
-                       "not corrected for"]
+                       "not corrected for",
+                       (f"film area {area:g} cm2 ({where}) for the coloration "
+                        "efficiency" if area else "no film area: dA per charge, "
+                        "not per charge density"),
+                       "absorbance: band mean +/- %g nm; dA from the pulse's first "
+                       "spectrum to the mean of the relaxation's last %g s"
+                       % (gab.BAND_HALF_WIDTH_NM, gab.END_WINDOW_S)]
         return self.results
 
     def _fill_steps(self):
@@ -224,6 +247,10 @@ class GittPanel(QWidget):
             self._draw_d()
         elif view == "step":
             self._draw_step()
+        elif view in ("eta", "after"):
+            self._draw_absorbance(view)
+        elif view == "pulse_a":
+            self._draw_pulse_absorbance()
         elif view is not None:
             self._draw_all_steps(view)
 
@@ -302,6 +329,101 @@ class GittPanel(QWidget):
                         if ring else ""),
             footnote_warn=bool(ring))
 
+    def _band_label(self, name):
+        kind = "largest rise" if name == "rise" else "largest fall"
+        return "%.0f nm (%s)" % (self.bands[name], kind)
+
+    def _draw_absorbance(self, view):
+        if not self.absorbance:
+            self.canvas.show_message("This GITT has no spectra, or no band changed.")
+            return
+        area = self._film()[1]
+        curves, ring = [], []
+        for name in gab.BANDS:
+            if name not in self.bands:
+                continue
+            xs, ys = [], []
+            for r in self._pulses():
+                ch = (self.absorbance.get(r.index) or {}).get(name)
+                if not ch or r.e_start is None or r.e_relaxed is None:
+                    continue
+                if view == "eta":
+                    y = ch["eta"] if area else (
+                        1e-3 * ch["da_per_q"] if ch["da_per_q"] is not None else None)
+                else:
+                    y = 100 * ch["frac_after"] if ch["frac_after"] is not None else None
+                if y is None:
+                    continue
+                xs.append(0.5 * (r.e_start + r.e_relaxed))
+                ys.append(y)
+                if ch["reasons"]:
+                    ring.append((xs[-1], y))
+            if xs:
+                curves.append((xs, ys, self._band_label(name), BAND_STYLE[name]))
+        if not curves:
+            self.canvas.show_message("No pulse has an absorbance change above its "
+                                     "noise.")
+            return
+        if ring:
+            curves.append(([p[0] for p in ring], [p[1] for p in ring],
+                           "needs review", RING))
+        if view == "eta":
+            ylabel = ("η = ΔA / (q/area) (cm$^2$ C$^{-1}$)" if area
+                      else "ΔA / q (mC$^{-1}$)")
+            title = "GITT: absorbance change per charge"
+            foot = ("constant if every charge makes the same species; ΔA over the "
+                    "whole step (pulse + relaxation)"
+                    + ("" if area else "; set the film area (Charge tab) for η"))
+        else:
+            ylabel = "ΔA after the pulse (% of the step's ΔA)"
+            title = "GITT: how much of the change comes after the current stops"
+            foot = ("no charge enters after the pulse: a change then is charge "
+                    "spreading through the film, or the film itself changing; "
+                    "below 0 the band moves back")
+        if ring:
+            foot += f"; {len(ring)} point(s) ringed (reason in the table)"
+        self.canvas.plot_multi_xy(
+            curves, "Potential (V), midpoint of the relaxed E", ylabel, title=title,
+            footnote=foot, footnote_warn=bool(ring))
+        if view == "after":
+            self.canvas.ax.axhline(0, color="0.6", lw=0.6)
+            self.canvas.draw_idle()
+
+    def _draw_pulse_absorbance(self):
+        r = self._selected()
+        if r is None:
+            self.canvas.show_message("Choose a step.")
+            return
+        traces = gab.step_band_traces(self._path(), self.bands) if self.bands else {}
+        if r.index not in traces:
+            self.canvas.show_message(f"Step {r.index} has no spectra, or the run "
+                                     "has no band that changed.")
+            return
+        t, by_band = traces[r.index]
+        curves, parts, warn = [], [], False
+        for name in gab.BANDS:
+            if name not in by_band:
+                continue
+            a = np.asarray(by_band[name], dtype=float)
+            style = dict(BAND_STYLE[name], marker=".", ms=3)
+            curves.append((t, a - a[0], self._band_label(name), style))
+            ch = (self.absorbance.get(r.index) or {}).get(name)
+            if ch and ch.get("frac_after") is not None:
+                parts.append(f"{name}: {100 * ch['frac_after']:.0f}% after the pulse")
+            if ch and ch["reasons"]:
+                parts += [f"{name}: {x}" for x in ch["reasons"]]
+                warn = True
+        self.canvas.plot_multi_xy(
+            curves, "Time in step (s)", "ΔA from the step's first spectrum",
+            title=f"Step {self._step_label(r.index)}: the bands",
+            footnote="; ".join(parts) or "no concerns", footnote_warn=warn)
+        if r.pulse_s:
+            self.canvas.ax.axvline(r.pulse_s, color="0.5", ls=":", lw=1.0)
+            self.canvas.ax.text(r.pulse_s, 1.0, " current off", fontsize=8,
+                                color="0.4", va="top",
+                                transform=self.canvas.ax.get_xaxis_transform())
+        self.canvas.draw_idle()
+
     def _draw_step(self):
         r = self._selected()
         if r is None:
@@ -358,11 +480,16 @@ class GittPanel(QWidget):
     # --- table and export ------------------------------------------------------
 
     def rows(self):
-        return ga.gitt_table_rows(self.results)
+        extra = gab.table_rows(self.bands, self.absorbance)
+        blank = {name: None for name, _unit in gab.TABLE_COLUMNS}
+        rows = ga.gitt_table_rows(self.results)
+        for row in rows:
+            row.update(extra.get(row["step"], blank))
+        return rows
 
     def _fill_table(self):
         rows = self.rows()
-        names = [name for name, _unit in ga.TABLE_COLUMNS]
+        names = [name for name, _unit in COLUMNS]
         self.table.setRowCount(len(rows))
         for r, row in enumerate(rows):
             flagged = row["status"] != "ok"
@@ -397,8 +524,8 @@ class GittPanel(QWidget):
             with open(path, "w", encoding="utf-8", newline="") as f:
                 for note in self._notes:
                     f.write(f"# {note}\n")
-                names = [name for name, _unit in ga.TABLE_COLUMNS]
-                units = dict(ga.TABLE_COLUMNS)
+                names = [name for name, _unit in COLUMNS]
+                units = dict(COLUMNS)
                 f.write("# units: " + ", ".join(f"{n} [{units[n]}]" for n in names
                                                  if units[n]) + "\n")
                 pd.DataFrame(self.rows(), columns=names).to_csv(f, index=False)

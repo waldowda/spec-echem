@@ -11,6 +11,15 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — the absorbance through each GITT pulse (2026-12-07)
+
+- The GITT tab's plots gain an **Absorbance** group: per pulse, each band's ΔA per
+  charge (the coloration efficiency, with the film area), the share of ΔA that
+  arrives after the current stops, and one step's bands against time. The bands are
+  the run's own largest rise and fall (`spec_echem/gitt_absorbance.py`); the table
+  gains the matching columns and `A_concerns`. *Spectra at each step's end* and
+  *Bands vs charge* moved into the group.
+
 ### Fixed — a sweep not at its step's potential is named (2026-12-06)
 
 - The analysis now reads each sweep's `vdc`. A sweep that strayed more than 10 mV

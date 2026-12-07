@@ -107,10 +107,7 @@ def band_points(path, x_of_index):
     wl, ref, ends = sv.step_end_spectra(path)
     if ref is None or not ends:
         return {}, (None, None)
-    # The bands of the most-changed step: the last one may be a dedope back to
-    # where the run began.
-    biggest = max(ends, key=lambda e: float(np.nanmax(np.abs(e[2] - ref))))
-    fall, rise = sv.band_wavelengths(wl, biggest[2] - ref)
+    fall, rise = sv.run_bands(path)
     out = {}
     for name, w in (("fall", fall), ("rise", rise)):
         if w is None:

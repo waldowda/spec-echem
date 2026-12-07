@@ -142,7 +142,8 @@ def test_the_gitt_tab_tabulates_every_step_and_draws_every_view(gitt_win):
     panel = gitt_win.analysis_tab.gitt_panel
     panel.refresh()
     assert panel.table.rowCount() == 3 == len(panel.results)    # rest + 2 pulses
-    names = [n for n, _u in ga.TABLE_COLUMNS]
+    from gui.tabs.gitt_panel import COLUMNS
+    names = [n for n, _u in COLUMNS]
     assert panel.table.columnCount() == len(names)
     for i in range(panel.view_combo.count()):
         panel.view_combo.setCurrentIndex(i)
@@ -170,4 +171,5 @@ def test_the_gitt_csv_carries_its_provenance(gitt_win, tmp_path, monkeypatch):
     assert text.startswith("# run: 20261029_gitt")
     assert "film 100 nm" in text
     frame = pd.read_csv(out, comment="#")
-    assert list(frame.columns) == [n for n, _u in ga.TABLE_COLUMNS] and len(frame) == 3
+    from gui.tabs.gitt_panel import COLUMNS
+    assert list(frame.columns) == [n for n, _u in COLUMNS] and len(frame) == 3

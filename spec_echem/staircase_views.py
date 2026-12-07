@@ -134,6 +134,17 @@ def band_wavelengths(wavelengths, change):
     return fall, rise
 
 
+def run_bands(path):
+    """(fall, rise) wavelengths of a run: those of the most-changed step's end
+    (the last step may be a dedope back to where the run began). (None, None)
+    when the file has no spectra."""
+    wl, ref, ends = step_end_spectra(path)
+    if ref is None or not ends:
+        return None, None
+    biggest = max(ends, key=lambda e: float(np.nanmax(np.abs(e[2] - ref))))
+    return band_wavelengths(wl, biggest[2] - ref)
+
+
 def absorbance_at(wavelengths, spectrum, wavelength):
     wl = np.asarray(wavelengths, dtype=float)
     return float(np.asarray(spectrum, dtype=float)[int(np.argmin(np.abs(wl - wavelength)))])
