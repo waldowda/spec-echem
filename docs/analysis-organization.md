@@ -1,0 +1,142 @@
+# Analysis organization: review and plan
+
+Written 2026-12-07, after the PITT, GITT, Impedance, Compare and GITT Absorbance
+views were added in quick succession. Each was built where it was easiest to put it
+at the time; together they no longer have one organizing idea. This note reviews the
+layout as it stands and proposes a reorganization in phases. Nothing here is built.
+
+## 1. What is where today
+
+| Top-level tab | Part | What it shows | Selector |
+|---|---|---|---|
+| 4. Results | upper plot | per segment: spectra; kinetics at one wavelength; modulation across the ladder; CV density of states (in development) | view dropdown |
+| | lower plot | per segment: echem (CV, chrono, GITT potential, a swept step's Nyquist) | follows the segment |
+| 5. Analysis | upper area | per segment: transient fit (model, window, wavelength or trace) and its plot | segment dropdown |
+| | Kinetics | τ, ⟨τ⟩, β, ratio vs potential: ladder and PITT steps | Plot dropdown + trace boxes |
+| | Charge | charge, carrier and charge density, bleach vs density, Q out/in (doping ladder); **the film size is edited here** | view dropdown |
+| | PITT | dQ/dE, Q(E), D, a step's current, all steps, spectra, bands; **the typed R is here** | grouped views |
+| | GITT | relaxed E, C, D, absorbance (η, after-pulse), a step, all steps | grouped views |
+| | Impedance | Nyquist, Bode, Kramers–Kronig, C′, all sweeps | view + model + step |
+| | Compare | D, C, R vs potential from GITT, PITT and impedance, across runs | Plot dropdown + Add run |
+| 6. Band Fits | | τ at every wavelength in a band, one segment or the ladder | its own model and range |
+
+Code: `gui/tabs/analysis_tab.py` is 1722 lines; the six panels add about 2700 more.
+
+## 2. What has gone wrong
+
+**Two organizing ideas at once.** The Analysis sub-tabs are partly by *quantity*
+(Kinetics, Charge, Compare) and partly by *experiment* (PITT, GITT, Impedance).
+So the same quantity lives in several tabs, and a reader has to know which:
+
+| Quantity | Where it appears |
+|---|---|
+| Capacitance / DOS | Results (CV DOS), PITT (dQ/dE), GITT (C), Compare (C) |
+| D | PITT, GITT, Compare (and the impedance transmission line, not built) |
+| Spectra at each step's end, band traces | PITT, GITT |
+| Kinetics at one wavelength | Results (view), Analysis (the fit) |
+| Film size | edited on Charge, used by PITT, GITT, Compare, the DOS |
+| Series R | typed on PITT, used by PITT D and Compare |
+
+**Every tab shows for every run.** A CV and ladder run shows empty PITT, GITT and
+Impedance tabs; a GITT run shows Charge and Kinetics, which have nothing to say
+about it. Each empty tab explains itself in a message, but the reader still has to
+click through to find where the run's analysis is.
+
+**The upper fit area takes half the Analysis tab whatever you are looking at.** It
+is the per-segment transient fit. That is the main tool for a doping ladder, but on
+the GITT or Impedance tab it is unrelated to what is below it.
+
+**Hidden dependencies between tabs.** The film size is edited on the Charge tab and
+changes the PITT, GITT and Compare numbers; the R typed on the PITT tab changes
+Compare. Neither is visible from where its effect shows.
+
+**Encodings disagree from tab to tab.** Doping/forward is blue and dedoping/return
+red on Charge and PITT; on Kinetics the ladder is blue and the PITT green; GITT's
+rise is red and fall blue; Impedance colors by model; Compare uses markers by method.
+Each choice is reasonable alone; together the same color means different things on
+neighbouring tabs. Each panel also carries its own copy of the "needs review" ring.
+
+**Selectors differ for no reason.** Grouped view lists (PITT, GITT), flat view lists
+(Results, Charge, Impedance), a Plot dropdown with checkboxes (Kinetics), a Plot
+dropdown (Compare).
+
+**Results is half viewer, half analysis.** Spectra and echem are a data viewer;
+modulation and the DOS are analysis and have their nearest relatives elsewhere.
+
+## 3. The proposal
+
+Organize by **the experiment that produced the data**, then bring the film's
+properties together in one place for comparison. A reader opens a run and finds its
+experiments; the film's D, C/DOS and R across experiments are in one summary.
+
+```
+4. Data        spectra and echem for any segment (today's Results, viewer only)
+5. Analysis
+   ├─ film bar  film size (measured/estimate) · series R · reference   ← always visible
+   ├─ CV        I–E, DOS (from Results), scan rate, the window
+   ├─ Ladder    transient fit (today's upper area) · Kinetics · Charge · Modulation
+   ├─ PITT      dQ/dE, Q(E), D, steps, spectra/bands, + its impedance sweeps
+   ├─ GITT      E, C, D, absorbance, steps
+   └─ Film      D, C (CV DOS, PITT dQ/dE, GITT C), R, τ vs E; across runs (today's Compare)
+6. Band Fits   unchanged (it is a ladder tool; could become a Ladder sub-tab later)
+```
+
+The rules behind it:
+
+1. **A run shows only the tabs it has data for.** The others are disabled with a
+   tooltip saying what would fill them, not removed, so the layout never jumps.
+2. **The film bar holds every cross-tab input**: film size, series R, and (later) the
+   reference electrode and its Fc/Fc⁺ offset. One place to set them, visible
+   wherever they are used.
+3. **One quantity, one definition, one home for comparison.** Each experiment tab
+   shows its own estimate; the Film tab puts them side by side. The CV DOS joins
+   PITT dQ/dE and GITT C there; that is the CV cross-check already in TODO.
+4. **One style table** (`gui/styles.py`) for experiment, direction, trace and the
+   review ring, used by every panel, so a color means the same thing everywhere.
+5. **One view selector**: the grouped list (heading, then views), on every tab.
+6. **The transient fit belongs to the ladder**, not to the Analysis tab as a whole.
+   PITT and GITT steps can still be fitted, from their own tab.
+
+## 4. Phases
+
+Each phase ships on its own, keeps every existing view and export, and is checked on
+the rig PC at the Win11 canvas size before the next starts.
+
+**Phase 0: consistency, no moves (small).**
+- `gui/styles.py`: one table for experiment/direction/trace colors, dash, markers and
+  the ring; every panel reads it.
+- The same grouped view selector on Charge, Impedance, Compare and Results.
+- Lower tabs with nothing for this run: disabled, with the reason as a tooltip.
+
+**Phase 1: the film bar (small–medium).**
+- Move the film-size editor and the series R out of Charge and PITT into a bar
+  across the top of Analysis. Same files, same behaviour (`{folder}_film.json`, the
+  typed R); only the place changes.
+
+**Phase 2: experiment tabs (medium).**
+- Analysis sub-tabs become CV, Ladder, PITT, GITT, Film. The transient fit area moves
+  into Ladder; Impedance becomes part of PITT (its sweeps are PITT steps).
+- Compare becomes Film.
+- Results is renamed Data and keeps spectra and echem only.
+
+**Phase 3: the CV analysis and the cross-check (medium).**
+- The DOS moves from Results into CV, with its scan-rate series.
+- The Film tab adds the CV DOS beside PITT dQ/dE and GITT C (the cross-check).
+
+**Phase 4 (later, optional):** Band Fits as a Ladder sub-tab; a run overview (what
+the run contains, its film, its concerns) as the first thing the Analysis tab shows.
+
+## 5. Decisions for the user before building
+
+1. **Experiment-first (above) or quantity-first** (Kinetics, Charge/DOS, Transport,
+   Impedance, each covering every experiment)? Experiment-first matches how runs are
+   made and checked; quantity-first matches how a paper's figures are built. The Film
+   tab is the quantity-first view inside the experiment-first layout.
+2. **Results → Data, viewer only:** agreed, or keep modulation and the DOS there?
+3. **Band Fits:** stay top-level, or become part of Ladder?
+4. **Phase order:** Phase 0 and 1 are low-risk and useful on their own; is the full
+   restructure (Phase 2) wanted before the v0.4.0 release, or after it?
+
+Recommendation: Phases 0 and 1 before v0.4.0 (they fix real confusion without
+moving much); Phases 2–3 after the release, once the new film's data has shown which
+views get used.

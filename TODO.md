@@ -105,6 +105,9 @@ The CHANGELOG says what shipped; git log says when.
 
 ## Needs a decision
 
+- [ ] **Reorganize the analysis** ([`docs/analysis-organization.md`](docs/analysis-organization.md),
+      2026-12-07): experiment-first or quantity-first; Results as a viewer only; Band
+      Fits' place; which phases before v0.4.0 (recommended: 0 and 1).
 - [ ] **The `fast-tau-check` branch** (`9daaee6`, built 2026-10-03, not merged). On real
       data it flags 2.5% of biexp fits, nearly all in the first steps of one run, and it
       flags the whole fit though the slow tau may be fine. Merge as is; flag only the
