@@ -30,12 +30,12 @@ from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dial
 from gui.widgets.plot_canvas import MplCanvas
 from gui.styles import MODEL_COLORS as COLORS
 
-VIEWS = (
-    ("Fit: Nyquist, residuals above", "nyquist"),
-    ("Fit: Bode |Z| and phase, residuals above", "bode"),
-    ("Self-consistency (Kramers-Kronig)", "kk"),
-    ("C′ vs frequency", "cprime"),
-    ("All sweeps: Nyquist", "all"),
+VIEW_GROUPS = (
+    ("One sweep", (("Fit: Nyquist, residuals above", "nyquist"),
+                   ("Fit: Bode |Z| and phase, residuals above", "bode"),
+                   ("Self-consistency (Kramers-Kronig)", "kk"),
+                   ("C′ vs frequency", "cprime"))),
+    ("All sweeps", (("Nyquist", "all"),)),
 )
 ALL_MODELS = "all"
 UNITS = {"rs": "Ω", "rct": "Ω", "rion": "Ω", "cdl": "F",
@@ -158,8 +158,7 @@ class ImpedancePanel(QWidget):
         row = QHBoxLayout()
         row.addWidget(QLabel("Plot:"))
         self.view_combo = QComboBox(self)
-        for text, key in VIEWS:
-            self.view_combo.addItem(text, key)
+        sd.fill_grouped_combo(self.view_combo, VIEW_GROUPS)
         self.view_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.view_combo)
         row.addSpacing(16)

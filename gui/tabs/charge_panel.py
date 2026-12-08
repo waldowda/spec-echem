@@ -28,18 +28,19 @@ from gui.widgets.plot_canvas import MplCanvas
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from spec_echem import film as film_store
 from gui.styles import FALLING, RING, RISING
+from gui.tabs import staircase_draw as sd
 
 # One film size per run, shared by every view; said wherever it is edited.
 FILM_USES = ("Sets every per-volume number for this run: carrier and charge "
              "density, the DOS, and GITT's D.")
 
-VIEWS = (
-    ("Charge vs potential", "charge"),
-    ("Carrier density vs potential", "density"),
-    ("Charge density vs potential", "charge_density"),
-    ("Bleach vs carrier density", "bleach"),
-    ("Bleach vs charge density", "bleach_charge"),
-    ("Q out / Q in vs potential", "reversibility"),
+VIEW_GROUPS = (
+    ("Charge", (("Charge vs potential", "charge"),
+                ("Q out / Q in vs potential", "reversibility"))),
+    ("Density", (("Carrier density vs potential", "density"),
+                 ("Charge density vs potential", "charge_density"))),
+    ("Optical", (("Bleach vs carrier density", "bleach"),
+                 ("Bleach vs charge density", "bleach_charge"))),
 )
 
 # Which StepCharge fields each density view reads: (raw, leak-corrected, its +-).
@@ -134,8 +135,7 @@ class ChargePanel(QWidget):
         row = QHBoxLayout()
         row.addWidget(QLabel("Plot:"))
         self.view_combo = QComboBox(self)
-        for text, key in VIEWS:
-            self.view_combo.addItem(text, key)
+        sd.fill_grouped_combo(self.view_combo, VIEW_GROUPS)
         self.view_combo.currentIndexChanged.connect(self.refresh)
         row.addWidget(self.view_combo)
         row.addSpacing(16)

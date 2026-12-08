@@ -11,6 +11,15 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — every Analysis selector lists its views under headings (2026-12-07)
+
+Phase 0, last part. Kinetics (Plot), Charge, Impedance and Compare now use the grouped
+list the PITT and GITT tabs already had: greyed headings with the views under them
+(Charge: Charge / Density / Optical; Impedance: One sweep / All sweeps; Kinetics:
+Relaxation time / Shape / Absorbance vs current). A heading selected in code or
+stepped onto moves to the next view, so no panel draws "no view". The Results tab's
+list is left for Phase 2, which splits it.
+
 ### Changed — Analysis sub-tabs with nothing for the run are greyed out (2026-12-07)
 
 Phase 0, third part. Kinetics, Charge, PITT, GITT and Impedance are disabled, never

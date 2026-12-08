@@ -44,6 +44,7 @@ from gui.segment_labels import (prepare_segment_combo, segment_display,
                                 DROPDOWN_DECIMALS)
 from gui.forms import form_layout
 from gui.styles import LADDER_COLORS, LADDER_STYLE
+from gui.tabs import staircase_draw as sd
 
 # How far a measured rung potential may sit outside the potential-range boxes and
 # still count as inside. Measured potentials differ from the nominal step by a
@@ -129,11 +130,11 @@ RISING = ("doping", "PITT forward")
 
 # What the Kinetics plot draws against potential. beta was asked for 2026-11-06; it
 # exists only for a stretched fit, and the plot says so rather than drawing nothing.
-LADDER_QUANTITIES = (
-    ("mean tau", "mean_tau"),
-    ("tau", "tau"),
-    ("beta", "beta"),
-    ("tau(abs) / tau(current)", "ratio"),
+LADDER_QUANTITY_GROUPS = (
+    ("Relaxation time", (("mean tau", "mean_tau"),
+                         ("tau", "tau"))),
+    ("Shape", (("beta", "beta"),)),
+    ("Absorbance vs current", (("tau(abs) / tau(current)", "ratio"),)),
 )
 
 TRACE_UNITS = {
@@ -391,8 +392,7 @@ class AnalysisTab(QWidget):
         plot_box = QWidget()
         plot_layout = QVBoxLayout(plot_box)
         self.ladder_quantity = QComboBox()
-        for text, key in LADDER_QUANTITIES:
-            self.ladder_quantity.addItem(text, key)
+        sd.fill_grouped_combo(self.ladder_quantity, LADDER_QUANTITY_GROUPS)
         self.ladder_quantity.setToolTip(
             "What to plot against potential.\n"
             "mean tau: <tau>, the physical timescale for every model.\n"
@@ -655,7 +655,7 @@ class AnalysisTab(QWidget):
     def _ladder_context(self):
         """One line per fitted segment: its wavelength, model and window. The ladder
         compares segments, so each rung's conditions belong in its file."""
-        lines = [f"quantity: {self.ladder_quantity.currentText()}"]
+        lines = [f"quantity: {self.ladder_quantity.currentText().strip()}"]
         for i in range(self.segment_combo.count()):
             label = self.segment_combo.itemData(i)
             fits = self._fits.get(label)

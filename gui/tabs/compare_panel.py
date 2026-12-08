@@ -19,11 +19,12 @@ from spec_echem import cross_check as cc
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
 from gui.styles import METHOD_MARKERS as MARKERS, RING
+from gui.tabs import staircase_draw as sd
 
-QUANTITY_LABELS = (
-    ("D, diffusion coefficient", "D"),
-    ("C, capacitance (dQ/dE)", "C"),
-    ("R in front of the film", "R"),
+QUANTITY_GROUPS = (
+    ("Across runs and methods", (("D, diffusion coefficient", "D"),
+                                 ("C, capacitance (dQ/dE)", "C"),
+                                 ("R in front of the film", "R"))),
 )
 TABLE_COLUMNS = ("quantity", "method", "run", "role", "e", "value", "u", "flagged",
                  "reasons")
@@ -53,8 +54,7 @@ class ComparePanel(QWidget):
         row = QHBoxLayout()
         row.addWidget(QLabel("Plot:"))
         self.quantity_combo = QComboBox(self)
-        for text, key in QUANTITY_LABELS:
-            self.quantity_combo.addItem(text, key)
+        sd.fill_grouped_combo(self.quantity_combo, QUANTITY_GROUPS)
         self.quantity_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.quantity_combo)
         row.addSpacing(16)

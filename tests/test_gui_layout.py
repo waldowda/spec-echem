@@ -4224,3 +4224,22 @@ def test_analysis_sub_tabs_with_nothing_for_this_run_are_greyed_with_a_reason(wi
     window.settings["pitt_eis_enabled"] = True
     tab.refresh_segments()
     assert state()["Impedance"]
+
+
+def test_every_analysis_selector_is_grouped_and_a_heading_lands_on_a_view(window):
+    # One kind of selector on every tab (Phase 0, 2026-12-07): greyed headings with
+    # the views under them. A heading picked in code, or stepped onto, must not
+    # leave a panel drawing "no view".
+    tab = window.analysis_tab
+    combos = {"Kinetics": tab.ladder_quantity,
+              "Charge": tab.charge_panel.view_combo,
+              "PITT": tab.titration_panel.view_combo,
+              "GITT": tab.gitt_panel.view_combo,
+              "Impedance": tab.impedance_panel.view_combo,
+              "Compare": tab.compare_panel.quantity_combo}
+    for name, combo in combos.items():
+        assert combo.itemData(0) is None, name
+        assert not combo.model().item(0).isEnabled(), name
+        combo.setCurrentIndex(1)
+        combo.setCurrentIndex(0)
+        assert combo.currentData() is not None, name

@@ -103,11 +103,14 @@ The rules behind it:
 Each phase ships on its own, keeps every existing view and export, and is checked on
 the rig PC at the Win11 canvas size before the next starts.
 
-**Phase 0: consistency, no moves (small).**
+**Phase 0: consistency, no moves (small). BUILT 2026-12-07, awaiting the user's check.**
 - `gui/styles.py`: one table for experiment/direction/trace colors, dash, markers and
-  the ring; every panel reads it.
-- The same grouped view selector on Charge, Impedance, Compare and Results.
+  the ring; every panel reads it. Red and blue mean direction only (the user's choice):
+  GITT bands purple/ochre, impedance models purple/ochre/green/gray.
+- The same grouped view selector on Kinetics, Charge, Impedance and Compare. Results
+  is left for Phase 2, which splits its views between Data, Ladder and CV.
 - Lower tabs with nothing for this run: disabled, with the reason as a tooltip.
+- Also: a PITT step's interval is drawn as a faint line, not an x error bar.
 
 **Phase 1: the film bar (small–medium).**
 - Move the film-size editor and the series R out of Charge and PITT into a bar

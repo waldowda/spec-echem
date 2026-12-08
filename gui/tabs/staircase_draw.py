@@ -155,3 +155,17 @@ def fill_grouped_combo(combo, groups):
                 first = combo.count() - 1
     if first is not None:
         combo.setCurrentIndex(first)
+    # A heading can still be selected in code (or by stepping through the list);
+    # move on to the next view, so a panel never draws "no view". Connected once,
+    # and before the panel's own handler, which then reads the view landed on.
+    if not combo.property("skips_headings"):
+        combo.setProperty("skips_headings", True)
+
+        def skip(i, combo=combo):
+            if i < 0 or combo.itemData(i) is not None:
+                return
+            for j in list(range(i + 1, combo.count())) + list(range(i)):
+                if combo.itemData(j) is not None:
+                    combo.setCurrentIndex(j)
+                    return
+        combo.currentIndexChanged.connect(skip)
