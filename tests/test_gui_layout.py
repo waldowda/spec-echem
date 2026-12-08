@@ -4109,3 +4109,13 @@ def test_a_saved_nyquist_fits_each_axis_to_its_data(canvas):
     x0, x1 = canvas.ax.get_xlim()
     assert x0 < 175.0 and x1 > 200.0 and (x1 - x0) < 1.25 * 25.0
     assert canvas.ax.get_aspect() == "auto"
+
+
+def test_no_analysis_sub_tab_widens_the_tab_past_a_laptop_screen(window):
+    # A tab widget is as wide as its widest page, hidden or not. The PITT page once
+    # put every control on one row (~1500 px), and the whole Analysis tab then
+    # scrolled sideways on a laptop with the plots cut off at the right.
+    tabs = window.analysis_tab.lower_tabs
+    for i in range(tabs.count()):
+        width = tabs.widget(i).minimumSizeHint().width()
+        assert width <= 900, (tabs.tabText(i), width)

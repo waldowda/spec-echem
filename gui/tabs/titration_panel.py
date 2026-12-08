@@ -79,7 +79,12 @@ class TitrationPanel(QWidget):
                                    "[Z]: swept for impedance (Impedance tab).")
         self.step_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.step_combo)
-        row.addSpacing(16)
+        row.addStretch()
+        layout.addLayout(row)
+        # The options for one view go on a row of their own: on one row with the
+        # selectors they made this tab ~1500 px wide, and a tab widget is as wide as
+        # its widest page, so the whole Analysis tab scrolled sideways on a laptop.
+        row = QHBoxLayout()
         self.head_check = QCheckBox("include the charge before the first sample", self)
         self.head_check.setChecked(True)
         self.head_check.setToolTip(
@@ -121,6 +126,7 @@ class TitrationPanel(QWidget):
         row.addWidget(self.r_spin)
         row.addStretch()
         layout.addLayout(row)
+        self._sync_options()
 
         split = QSplitter(Qt.Vertical, self)
         plot_box = QWidget(self)
@@ -285,7 +291,7 @@ class TitrationPanel(QWidget):
         self._fill_table()
         self.redraw()
 
-    def redraw(self, *_):
+    def _sync_options(self):
         # Both act on dQ/dE only; elsewhere they read as if they did something
         # (2026-12-04).
         dqde = self.view_combo.currentData() == "dqde"
@@ -294,6 +300,9 @@ class TitrationPanel(QWidget):
         transport = self.view_combo.currentData() in ("d", "step")
         self.r_label.setVisible(transport)
         self.r_spin.setVisible(transport)
+
+    def redraw(self, *_):
+        self._sync_options()
         if not self.results:
             if getattr(self.win, "dataset_state", None) == "Running":
                 self.canvas.show_message("Each PITT step is saved when the next "

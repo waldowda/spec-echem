@@ -11,6 +11,14 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Fixed — the Analysis tab scrolled sideways on a laptop (2026-12-07)
+
+The PITT sub-tab put every control on one row, about 1500 px wide, and a tab widget is
+as wide as its widest page: the whole Analysis tab scrolled sideways on a laptop with
+its plots cut off at the right, whichever sub-tab was showing. Its view options (the
+dQ/dE checkboxes, R) now sit on a second row, and the tab needs about 1000 px. The Mac
+style's larger controls made it worse there than on Win11.
+
 ### Fixed — a ladder and a PITT on one Kinetics plot (2026-12-07)
 
 - With doping rungs and PITT steps both fitted, each series was padded onto the
