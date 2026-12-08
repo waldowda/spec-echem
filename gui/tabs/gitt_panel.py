@@ -25,6 +25,7 @@ from spec_echem.gitt import ROLE_TITRATION
 from gui.tabs import staircase_draw as sd
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
+from gui.styles import BAND_STYLE, RING
 
 # Grouped as the PITT tab's are (2026-12-05).
 VIEW_GROUPS = (
@@ -41,12 +42,8 @@ VIEW_GROUPS = (
     ("All steps", (("Potential vs run time", "timeline"),
                    ("Overlaid from each start", "overlay"))),
 )
-BAND_STYLE = {"rise": {"color": "#d62728", "marker": "s", "linestyle": "-"},
-              "fall": {"color": "#1f77b4", "marker": "o", "linestyle": "-"}}
 VIEWS = tuple(v for _heading, views in VIEW_GROUPS for v in views)
 
-RING = {"marker": "o", "ms": 11, "mfc": "none", "mec": "#e07b00", "mew": 1.6,
-        "linestyle": "none"}
 FLAG_COLUMNS = ("C_F", "D_cm2_s", "E_relaxed_V")
 COLUMNS = list(ga.TABLE_COLUMNS) + list(gab.TABLE_COLUMNS)
 

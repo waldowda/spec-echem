@@ -28,6 +28,7 @@ from spec_echem import impedance as imp
 from gui.tabs import staircase_draw as sd
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
+from gui.styles import MODEL_COLORS as COLORS
 
 VIEWS = (
     ("Fit: Nyquist, residuals above", "nyquist"),
@@ -37,8 +38,6 @@ VIEWS = (
     ("All sweeps: Nyquist", "all"),
 )
 ALL_MODELS = "all"
-COLORS = {"cpe": "#ff7f0e", "cpe_randles": "#1f77b4", "cpe_tl": "#2ca02c",
-          "randles": "#d62728"}
 UNITS = {"rs": "Ω", "rct": "Ω", "rion": "Ω", "cdl": "F",
          "c_chem": "F", "q": "F s^(n-1)", "n": ""}
 PARAMS = ("rs", "rct", "cdl", "q", "n", "rion", "c_chem")

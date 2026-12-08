@@ -27,6 +27,7 @@ from spec_echem.data import DATA_TYPE_DEDOPING, DATA_TYPE_DOPING, DATA_TYPE_PRED
 from gui.widgets.plot_canvas import MplCanvas
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from spec_echem import film as film_store
+from gui.styles import FALLING, RING, RISING
 
 # One film size per run, shared by every view; said wherever it is edited.
 FILM_USES = ("Sets every per-volume number for this run: carrier and charge "
@@ -52,12 +53,7 @@ DENSITY_LABELS = {
     "charge_density": ("Charge density", "C cm$^{-3}$"),
 }
 
-DIRECTION_STYLE = {
-    "doping": {"color": "#1f77b4", "marker": "o", "linestyle": "-"},
-    "dedoping": {"color": "#d62728", "marker": "s", "linestyle": "--"},
-}
-RING = {"marker": "o", "ms": 11, "mfc": "none", "mec": "#e07b00", "mew": 1.6,
-        "linestyle": "none"}
+DIRECTION_STYLE = {"doping": RISING, "dedoping": FALLING}
 
 COLUMNS = ("segment", "doped_to_V", "direction", "duration_s", "Q_raw_mC",
            "Q_corrected_mC", "Q_u_mC", "Q_head_max_mC", "leak_uA",

@@ -18,15 +18,13 @@ from qtpy.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLab
 from spec_echem import cross_check as cc
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
+from gui.styles import METHOD_MARKERS as MARKERS, RING
 
 QUANTITY_LABELS = (
     ("D, diffusion coefficient", "D"),
     ("C, capacitance (dQ/dE)", "C"),
     ("R in front of the film", "R"),
 )
-MARKERS = {"GITT": "o", "PITT": "s", "impedance": "^"}
-RING = {"marker": "o", "ms": 11, "mfc": "none", "mec": "#e07b00", "mew": 1.6,
-        "linestyle": "none"}
 TABLE_COLUMNS = ("quantity", "method", "run", "role", "e", "value", "u", "flagged",
                  "reasons")
 

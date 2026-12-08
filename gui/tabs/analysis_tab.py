@@ -43,6 +43,7 @@ from gui.widgets.figure_dialog import (EXPORT_LABEL, EXPORT_TIP, open_figure_dia
 from gui.segment_labels import (prepare_segment_combo, segment_display,
                                 DROPDOWN_DECIMALS)
 from gui.forms import form_layout
+from gui.styles import LADDER_COLORS, LADDER_STYLE
 
 # How far a measured rung potential may sit outside the potential-range boxes and
 # still count as inside. Measured potentials differ from the nominal step by a
@@ -124,20 +125,7 @@ TRACES = ("absorbance", "current", "charge")
 PITT_LEGS = ("PITT forward", "PITT return")
 LADDER_DIRECTIONS = ("doping", "dedoping") + PITT_LEGS
 RISING = ("doping", "PITT forward")
-LADDER_STYLE = {"doping": ("-", "o"), "dedoping": ("--", "s"),
-                "PITT forward": ("-.", "^"), "PITT return": (":", "v")}
-
-# Doping and dedoping of the SAME trace share a color, so they read as a pair.
-# 2026-12-07: color by trace alone drew a ladder and a PITT in the same blue. Hue
-# now says which experiment (blue: the doping/dedoping ladder; green: the PITT),
-# lightness which trace (absorbance mid, current dark, charge light), and the dash
-# and marker which direction (LADDER_STYLE). The two hues and each three-step ramp
-# were checked for color-blind separation; a trace keeps its color whatever else is
-# ticked.
-LADDER_COLORS = {
-    "ladder": {"absorbance": "#2a78d6", "current": "#184f95", "charge": "#86b6ef"},
-    "PITT": {"absorbance": "#14956a", "current": "#07533a", "charge": "#4dbf93"},
-}
+# Their styles: gui/styles.py (LADDER_STYLE, LADDER_COLORS).
 
 # What the Kinetics plot draws against potential. beta was asked for 2026-11-06; it
 # exists only for a stretched fit, and the plot says so rather than drawing nothing.

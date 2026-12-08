@@ -4138,3 +4138,45 @@ def test_the_save_location_is_set_from_a_bar_above_every_tab(window):
     window.parameters_tab.collect_into(settings)
     assert settings["data_folder"] == "20261207_bar"
     assert settings["data_root"] == widgets["data_root"].text()
+
+
+def test_a_step_interval_is_drawn_and_exported_as_an_interval_not_an_error(canvas):
+    # A PITT dQ/dE point averages over its step's interval. With error-bar caps it
+    # was read as an x uncertainty (2026-12-07), and its CSV column said x_err.
+    from matplotlib.collections import LineCollection
+    canvas.plot_multi_xy([([0.1, 0.2], [1.0, 2.0], "fwd",
+                           {"color": "#1f77b4", "xspan": [0.025, 0.025],
+                            "yerr": [0.1, 0.1]})], "E", "C")
+    spans = [c for c in canvas.ax.collections
+             if isinstance(c, LineCollection) and c.get_alpha() == 0.45]
+    assert len(spans) == 1
+    segs = spans[0].get_segments()
+    import numpy as np
+    assert np.allclose([s[:, 0] for s in segs], [[0.075, 0.125], [0.175, 0.225]])
+    assert all(s[0, 1] == s[1, 1] for s in segs)          # horizontal
+    container = canvas.ax.containers[0]
+    assert container.has_yerr and not container.has_xerr   # no caps on x
+    frame = canvas.last_data()
+    assert "x_err" not in frame.columns
+    assert list(frame["x_half_interval"]) == [0.025, 0.025]
+
+
+def test_every_panel_draws_with_the_one_style_table():
+    # Each panel used to carry its own copy of the ring and the direction colors,
+    # and copies drift. A color means the same thing on every tab only if there is
+    # one definition (Phase 0 of docs/analysis-organization.md).
+    from gui import styles
+    from gui.tabs import (analysis_tab, charge_panel, compare_panel, gitt_panel,
+                          impedance_panel, titration_panel)
+    from gui.widgets import plot_canvas
+    for module in (charge_panel, compare_panel, gitt_panel, titration_panel,
+                   plot_canvas):
+        assert module.RING is styles.RING, module.__name__
+    assert charge_panel.DIRECTION_STYLE["doping"] is styles.RISING
+    assert charge_panel.DIRECTION_STYLE["dedoping"] is styles.FALLING
+    legs = list(titration_panel.LEG_STYLE.values())
+    assert legs == [styles.RISING, styles.FALLING]
+    assert analysis_tab.LADDER_COLORS is styles.LADDER_COLORS
+    assert gitt_panel.BAND_STYLE is styles.BAND_STYLE
+    assert impedance_panel.COLORS is styles.MODEL_COLORS
+    assert compare_panel.MARKERS is styles.METHOD_MARKERS

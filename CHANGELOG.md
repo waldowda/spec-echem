@@ -11,6 +11,15 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — one style table, and a PITT step's interval no longer looks like an x error (2026-12-07)
+
+Phase 0 of `docs/analysis-organization.md`, first part. Every Analysis panel now
+draws from `gui/styles.py`: one "needs review" ring (it was defined six times), one
+pair of direction styles, the Kinetics, GITT band, Compare and Impedance encodings.
+No color changes. On PITT dQ/dE the interval a step averages over is now a faint line
+in the series' color with no caps: with caps it read as an x error bar. Its CSV column
+is `x_half_interval` (it was `x_err`, which said the same wrong thing).
+
 ### Changed — the save location is set in a bar above the tabs (2026-12-07)
 
 The save location moved from the Parameters tab to a bar above every tab. The dark and

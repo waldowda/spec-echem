@@ -28,6 +28,7 @@ from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dial
 from gui.widgets.plot_canvas import MplCanvas
 from gui.tabs import staircase_draw as sd
 from spec_echem import staircase_views as sv
+from gui.styles import FALLING, RING, RISING
 
 VIEW_GROUPS = (
     ("Charge", (("dQ/dE vs potential", "dqde"),
@@ -41,12 +42,7 @@ VIEW_GROUPS = (
 )
 VIEWS = tuple(v for _heading, views in VIEW_GROUPS for v in views)
 
-LEG_STYLE = {
-    ROLE_FORWARD: {"color": "#1f77b4", "marker": "o", "linestyle": "-"},
-    ROLE_RETURN: {"color": "#d62728", "marker": "s", "linestyle": "--"},
-}
-RING = {"marker": "o", "ms": 11, "mfc": "none", "mec": "#e07b00", "mew": 1.6,
-        "linestyle": "none"}
+LEG_STYLE = {ROLE_FORWARD: RISING, ROLE_RETURN: FALLING}
 
 
 class TitrationPanel(QWidget):
@@ -354,8 +350,8 @@ class TitrationPanel(QWidget):
             if any(e is not None for e in errs):
                 style["yerr"] = errs
             if self.span_check.isChecked():
-                style["xerr"] = [None if r.de is None else abs(r.de) / 2.0
-                                 for r in rows]
+                style["xspan"] = [None if r.de is None else abs(r.de) / 2.0
+                                  for r in rows]
             curves.append((xs, ys, label, style))
             ring = [(r.e_mid, y) for r, y in zip(rows, ys) if r.reasons]
             flagged += len(ring)
@@ -371,7 +367,7 @@ class TitrationPanel(QWidget):
         parts = ["x: the midpoint of each step, measured E",
                  "vertical bars: background model, integration, noise"]
         if self.span_check.isChecked():
-            parts.append("horizontal bars: the interval each step averages over")
+            parts.append("faint lines: the interval each step averages over")
         if not with_film:
             parts.append("no film size: set it on the Charge tab for g(E)")
         if flagged:

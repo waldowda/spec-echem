@@ -19,6 +19,7 @@ from matplotlib.colors import Normalize
 from matplotlib.ticker import EngFormatter
 
 from spec_echem.gamry_data import POTENTIAL_COL, CURRENT_COL
+from gui.styles import RING
 
 logger = logging.getLogger(__name__)
 
@@ -315,12 +316,15 @@ class MplCanvas(FigureCanvasQTAgg):
                     cx, cy, label = curve[0], curve[1], curve[2]
                     style = curve[3] if len(curve) > 3 else {}
                     errs = {key: _err_array(style.get(key)) for key in ("xerr", "yerr")}
+                    span = _err_array(style.get("xspan"))
                     for k, (xi, yi) in enumerate(zip(np.asarray(cx, dtype=float),
                                                      np.asarray(cy, dtype=float))):
                         row = {"series": str(label), "x": xi, "y": yi}
                         for key, err in errs.items():
                             if err is not None:
                                 row[key[0] + "_err"] = err[k]
+                        if span is not None:
+                            row["x_half_interval"] = span[k]
                         rows.append(row)
                 return pd.DataFrame(rows)
         except Exception:  # noqa: BLE001 — a CSV that cannot be built is not an error
@@ -787,9 +791,8 @@ class MplCanvas(FigureCanvasQTAgg):
             if marked is not None and any(marked):
                 m = _np.asarray(marked, dtype=bool)
                 yy = _np.asarray(y, dtype=float)
-                self.ax.plot(_np.asarray(x, dtype=float)[m], yy[m], "o", ms=11,
-                             mfc="none", mec="#e07b00", mew=1.6, zorder=6,
-                             linestyle="none", label="_nolegend_")
+                self.ax.plot(_np.asarray(x, dtype=float)[m], yy[m], zorder=6,
+                             label="_nolegend_", **RING)
         if logy:
             # symlog, not log: the ratio view can legitimately be near zero, and a
             # hard log axis would drop those points silently.
@@ -933,13 +936,21 @@ class MplCanvas(FigureCanvasQTAgg):
             style = dict(curve[3]) if len(curve) > 3 else {}
             # "xerr"/"yerr" in the style draw error bars (None entries = no bar).
             errs = [_err_array(style.pop(key, None)) for key in ("xerr", "yerr")]
+            # "xspan": the half-width of an x INTERVAL a point stands for (a PITT
+            # step's dQ/dE averages over its step). Not an uncertainty, so it is not
+            # drawn as one: a faint line in the series' color, no caps (2026-12-07:
+            # with caps it was read as an x error).
+            span = _err_array(style.pop("xspan", None))
             x_arr = np.asarray(x, dtype=float)
             y_arr = np.asarray(y, dtype=float)
+            if span is not None:
+                lo, hi = x_arr - span, x_arr + span
             if swap_axes:
                 x_arr, y_arr = y_arr, x_arr
                 errs.reverse()
             if errs[0] is None and errs[1] is None:
-                self.ax.plot(x_arr, y_arr, label=str(label), **{"lw": 1.2, **style})
+                _line = self.ax.plot(x_arr, y_arr, label=str(label),
+                                     **{"lw": 1.2, **style})[0]
             else:
                 # Dark and drawn OVER the markers: most bars are shorter than a
                 # symbol, and in the series' own color they vanished inside it.
@@ -949,6 +960,10 @@ class MplCanvas(FigureCanvasQTAgg):
                     **{"lw": 1.2, **style})
                 for artist in tuple(caps) + tuple(bars):
                     artist.set_zorder(_line.get_zorder() + 0.5)
+            if span is not None:
+                draw = self.ax.vlines if swap_axes else self.ax.hlines
+                draw(x_arr if swap_axes else y_arr, lo, hi, colors=_line.get_color(),
+                     alpha=0.45, lw=1.0, zorder=_line.get_zorder() - 0.5)
         if logy:
             # Non-positive points cannot be drawn on a log axis; matplotlib drops
             # them. The caller states how many, so they are not silently lost.

@@ -253,17 +253,20 @@ def test_the_pitt_and_gitt_tabs_have_a_cursor(win):
 
 def test_dqde_can_show_the_interval_each_step_averages_over(win):
     """Requested 2026-12-04: a dQ/dE point sits at its step's midpoint, half a step
-    from either setpoint. A horizontal bar, on by default, spans the interval."""
+    from either setpoint. A faint line, on by default, spans the interval; not an x
+    error bar, which is how it read with caps (2026-12-07)."""
+    from matplotlib.collections import LineCollection
     panel = _panel(win)
     panel.view_combo.setCurrentIndex(panel.view_combo.findData("dqde"))
     panel.redraw()
 
     def spans():
         out = []
-        for c in panel.canvas.ax.containers:
-            if getattr(c, "has_xerr", False):
-                bars = c.lines[2][0]                    # the x bars come first
-                out += [abs(seg[1][0] - seg[0][0]) for seg in bars.get_segments()]
+        assert not any(getattr(c, "has_xerr", False)
+                       for c in panel.canvas.ax.containers)
+        for c in panel.canvas.ax.collections:
+            if isinstance(c, LineCollection) and c.get_alpha() == 0.45:
+                out += [abs(seg[1][0] - seg[0][0]) for seg in c.get_segments()]
         return out
 
     assert panel.span_check.isChecked()
