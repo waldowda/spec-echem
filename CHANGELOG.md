@@ -11,6 +11,15 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — Kinetics tau shows both biexp time constants (2026-12-08)
+The tau view drew only the slower of a biexp's two time constants, which could be a
+~1% component while the fast one carried the rise. Both are now drawn: *tau1 fast*
+filled, *tau2 slow* hollow on a thinner line. A single-τ fit sits on the fast series.
+Hovering over any Kinetics point reads it off, and for a biexp tau gives that
+component's share of the amplitude (|B| over the sum, the weighting mean tau uses).
+Markers are larger, and a PITT's lines heavier than a ladder's, so series do not
+rest on marker shape alone. The cursor never reads the end of an error bar as a point.
+
 ### Changed — Kinetics colours, one per trace (2026-12-08)
 Absorbance, current and charge were three shades of one blue (and of one green for a
 PITT), too close to tell apart. Each trace now has its own colour: absorbance purple,

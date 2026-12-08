@@ -4008,6 +4008,45 @@ def test_raw_tau_differs_from_mean_tau_for_a_stretched_fit(ladder_window):
     assert np.allclose(np.nanmax(_ladder_y(tab)[0]), 8.0)    # (tau/beta)*gamma(1/beta)
 
 
+def test_the_tau_view_draws_both_biexp_time_constants_with_their_share(ladder_window):
+    # Only the slower tau was plotted, hiding a fast one that carried ~99% of the
+    # rise (2026-12-08). Both are drawn; the slow one hollow and thinner, and the
+    # cursor says each point's share of the amplitude.
+    import numpy as np
+    from types import SimpleNamespace
+    from spec_echem.analysis import FitResult
+    tab = ladder_window.analysis_tab
+    labels = sorted(tab._fits)
+    for label in labels:
+        tab._fits[label] = {"absorbance": FitResult(
+            "biexp", params=np.array([0.27, 0.0035, 23.0, -0.27, 0.6]),
+            sd=np.array([1e-3, 1e-4, 4.0, 1e-3, 3e-3]), ok=True, n=600)}
+    tab._fits[labels[0]] = {"absorbance": FitResult(          # one single-exp rung
+        "exp", params=np.array([0.27, -0.27, 2.0]),
+        sd=np.array([1e-3, 1e-3, 0.01]), ok=True, n=600)}
+    tab.ladder_quantity.setCurrentIndex(tab.ladder_quantity.findData("tau"))
+    ax = tab.ladder_canvas.ax
+    lines = {c.get_label(): c.lines[0] for c in ax.containers}
+    fast = lines["absorbance tau1 fast (doping)"]
+    slow = lines["absorbance tau2 slow (doping)"]
+    assert np.allclose(fast.get_ydata(), [2.0] + [0.6] * (len(labels) - 1))
+    y = np.asarray(slow.get_ydata(), dtype=float)
+    assert np.isnan(y[0]) and np.allclose(y[1:], 23.0)     # an exp has no slow tau
+    assert slow.get_markerfacecolor() == "none" != fast.get_markerfacecolor()
+    assert slow.get_linewidth() < fast.get_linewidth()
+    assert fast.get_markersize() >= 6
+
+    canvas = tab.ladder_canvas
+    canvas.draw()
+    px, py = ax.transData.transform((slow.get_xdata()[1], 23.0))
+    canvas._on_readout_motion(SimpleNamespace(inaxes=ax, x=px, y=py))
+    assert "slow component: 1.3% of the amplitude" in canvas._readout_text.get_text()
+    # On the top of its error bar the cursor still reads the point, not the cap.
+    top = ax.transData.transform((slow.get_xdata()[1], 31.0))
+    canvas._on_readout_motion(SimpleNamespace(inaxes=ax, x=top[0], y=top[1]))
+    assert "tau (s): 23\n" in canvas._readout_text.get_text()
+
+
 def test_the_manual_opens_from_every_tab(window):
     """Requested 2026-11-08: the manual could not be reached from the app."""
     from gui.widgets.manual_dialog import MANUAL_PATH

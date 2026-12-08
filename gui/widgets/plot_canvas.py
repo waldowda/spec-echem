@@ -417,6 +417,8 @@ class MplCanvas(FigureCanvasQTAgg):
                 continue
             if line.get_transform() is not ax.transData:
                 continue
+            if line.get_marker() in ("_", "|"):
+                continue    # an error bar's cap: the end of a CI, not a point
             x = np.asarray(line.get_xdata(), dtype=float)
             y = np.asarray(line.get_ydata(), dtype=float)
             ok = np.isfinite(x) & np.isfinite(y)
@@ -458,7 +460,11 @@ class MplCanvas(FigureCanvasQTAgg):
         # Shared x: the residual panel has no x-label of its own.
         xlabel = ax.get_xlabel() or self.ax.get_xlabel() or "x"
         ylabel = ax.get_ylabel() or "y"
-        text.set_text(f"{xlabel}: {x:.6g}\n{ylabel}: {y:.6g}")
+        label = f"{xlabel}: {x:.6g}\n{ylabel}: {y:.6g}"
+        notes_ax, notes = getattr(self, "_point_notes", (None, {}))
+        if notes_ax is ax and (x, y) in notes:
+            label += "\n" + notes[(x, y)]
+        text.set_text(label)
         text.xy = (x, y)
         # Label on the side away from the nearer edge,
         # and below the point in the upper half, so it stays inside the axes.
@@ -753,7 +759,7 @@ class MplCanvas(FigureCanvasQTAgg):
 
     @_records
     def plot_series(self, x, series, xlabel, ylabel, title=None, styles=None,
-                    yerr=None, flags=None, logy=False, footnote=""):
+                    yerr=None, flags=None, logy=False, footnote="", notes=None):
         """Several named y-series against one x, as markers joined by lines. `x` may
         instead be {name: x}, one x per series, when the series sit at different x.
 
@@ -767,6 +773,9 @@ class MplCanvas(FigureCanvasQTAgg):
         `flags` marks individual points with a hollow ring: the ladder uses it for a
         fit that converged but failed a check, which is PLOTTED rather than dropped so
         the value can be judged, with the ring saying not to trust it blindly.
+        `notes` adds a line per point to the data cursor's label ({name: [str]};
+        "" for none): the Kinetics plot uses it for a component's share of the
+        amplitude.
         """
         import numpy as _np
 
@@ -774,12 +783,18 @@ class MplCanvas(FigureCanvasQTAgg):
         self._new_axes()
         x_of = x if isinstance(x, dict) else None
         shared = None if x_of is not None else _np.asarray(x, dtype=float)
+        point_notes = {}
+        self._point_notes = (self.ax, point_notes)
         for name, y in series.items():
             x = _np.asarray(x_of[name], dtype=float) if x_of is not None else shared
             kw = dict(marker="o", ms=4, lw=1.0)
             kw.update((styles or {}).get(name, {}))
             marked = (flags or {}).get(name)
             err = (yerr or {}).get(name)
+            for xi, yi, note in zip(x, _np.asarray(y, dtype=float),
+                                    (notes or {}).get(name) or ()):
+                if note and _np.isfinite(xi) and _np.isfinite(yi):
+                    point_notes[(float(xi), float(yi))] = note
             if err is None:
                 self.ax.plot(x, _np.asarray(y, dtype=float), label=str(name), **kw)
             else:

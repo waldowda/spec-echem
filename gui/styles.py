@@ -26,6 +26,10 @@ FALLING = {"color": "#d62728", "marker": "s", "linestyle": "--"}
 LADDER_STYLE = {"doping": ("-", "o"), "dedoping": ("--", "s"),
                 "PITT forward": ("-.", "^"), "PITT return": (":", "v")}
 LADDER_COLORS = {"absorbance": "#7b3fb5", "current": "#14956a", "charge": "#a6761d"}
+# Markers big enough to tell apart, and a PITT's line heavier than a ladder's, so a
+# ladder and a PITT on one plot do not rest on marker shape alone (2026-12-08).
+LADDER_MS = 6
+LADDER_LW = {"ladder": 1.2, "PITT": 2.2}
 
 # A GITT's two bands: the wavelength whose absorbance rises most over a pulse, and
 # the one that falls most. Red and blue belong to DIRECTION (above), so bands have

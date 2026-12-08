@@ -1237,3 +1237,23 @@ def test_the_dos_width_is_given_both_as_measured_and_without_thermal_broadening(
     assert fit["sigma_mev"] == pytest.approx(73.7, abs=0.5)
     assert fit["sigma_intrinsic_mev"] == pytest.approx(59.0, abs=0.2)
     assert fit["temperature_k"] == pytest.approx(298.15)
+
+
+def test_tau_component_orders_a_biexp_by_speed_and_gives_each_share():
+    # The Kinetics tau view plots both of a biexp's time constants (2026-12-08);
+    # the fitter may return them in either order.
+    import numpy as np
+    from spec_echem.analysis import FitResult
+    fit = FitResult("biexp", params=np.array([0.27, 0.0035, 23.0, -0.27, 0.6]),
+                    sd=np.array([1e-3, 1e-4, 4.0, 1e-3, 3e-3]), ok=True, n=600)
+    tau, ci, share = fit.tau_component("fast")
+    assert tau == 0.6 and np.isclose(share, 0.27 / 0.2735)
+    assert np.isclose(ci, fit.ci95(3e-3))
+    tau, ci, share = fit.tau_component("slow")
+    assert tau == 23.0 and np.isclose(share, 0.0035 / 0.2735)
+    assert np.isclose(ci, fit.ci95(4.0))
+    single = FitResult("exp", params=np.array([0.0, 1.0, 2.0]),
+                       sd=np.array([0.1, 0.1, 0.1]), ok=True, n=50)
+    assert single.tau_component("fast")[::2] == (2.0, 1.0)
+    assert single.tau_component("slow") == (None, None, None)
+    assert FitResult("biexp").tau_component("fast") == (None, None, None)

@@ -43,7 +43,7 @@ from gui.widgets.figure_dialog import (EXPORT_LABEL, EXPORT_TIP, open_figure_dia
 from gui.segment_labels import (prepare_segment_combo, segment_display,
                                 DROPDOWN_DECIMALS)
 from gui.forms import form_layout
-from gui.styles import LADDER_COLORS, LADDER_STYLE
+from gui.styles import LADDER_COLORS, LADDER_LW, LADDER_MS, LADDER_STYLE
 from gui.tabs import staircase_draw as sd
 
 # How far a measured rung potential may sit outside the potential-range boxes and
@@ -479,6 +479,9 @@ class AnalysisTab(QWidget):
         self.ladder_canvas = MplCanvas(self, xlabel="Potential (V)",
                                        ylabel="mean relaxation time (s)")
         plot_layout.addWidget(self.ladder_canvas)
+        # Hover reads a rung off, and for a biexp tau its component's share of the
+        # amplitude (2026-12-08). Always on: this plot has no curve to cover.
+        self.ladder_canvas.set_readout(True)
         plot_layout.addLayout(
             self._save_row(self.ladder_canvas, "ladder", "Export ladder"))
         # Tabs below the fit plot (requested 2026-11-06): Kinetics is the ladder of
@@ -1460,7 +1463,9 @@ class AnalysisTab(QWidget):
         probe = self._ladder_probe_text([r[2] for r in rows])
         series, styles, errors, flags, series_x = {}, {}, {}, {}, {}
 
-        def add(name, values, trace, direction, errs=None, has=None):
+        notes = {}
+
+        def add(name, values, trace, direction, errs=None, has=None, slow=False):
             # Each series keeps only the potentials it has a segment at. Padded onto
             # the union, a doping rung measured at +0.3996 V and a PITT step at
             # +0.4001 V left each series NaN at the other's x, and the line broke
@@ -1473,9 +1478,18 @@ class AnalysisTab(QWidget):
                 errors[name] = [errs[k] for k in keep]
             if name in flags:
                 flags[name] = [flags[name][k] for k in keep]
+            if name in notes:
+                notes[name] = [notes[name][k] for k in keep]
             linestyle, marker = LADDER_STYLE[direction]
+            # Markers alone were too small to tell series apart (2026-12-08), so
+            # weight carries some of it: a PITT's line is heavier than a ladder's,
+            # and a biexp's slow component is hollow and thinner than its fast one.
+            lw = LADDER_LW["PITT" if direction in PITT_LEGS else "ladder"]
             styles[name] = {"color": LADDER_COLORS.get(trace),
-                            "linestyle": linestyle, "marker": marker}
+                            "linestyle": linestyle, "marker": marker,
+                            "ms": LADDER_MS, "lw": lw * (0.6 if slow else 1.0)}
+            if slow:
+                styles[name]["mfc"] = "none"
 
         if quantity == "ratio":
             hide_flagged = self.hide_flagged_check.isChecked()
@@ -1517,47 +1531,66 @@ class AnalysisTab(QWidget):
         else:
             hide_flagged = self.hide_flagged_check.isChecked()
             hidden = 0
-            for trace in TRACES:
+            # The tau view draws both of a biexp's time constants, fast and slow
+            # (requested 2026-12-08); every other view one number per fit.
+            parts = ((("fast", "tau1 fast"), ("slow", "tau2 slow"))
+                     if quantity == "tau" else ((None, None),))
+            for trace, direction, (part, part_name) in (
+                    (t, d, p) for t in TRACES for d in LADDER_DIRECTIONS
+                    for p in parts):
                 if not self.trace_checks[trace].isChecked():
                     continue
-                for direction in LADDER_DIRECTIONS:
-                    vals, errs = [np.nan] * len(xs), [np.nan] * len(xs)
-                    flagged, has = [False] * len(xs), [False] * len(xs)
-                    present = False
-                    for x, d, _label, fits in rows:
-                        if d != direction or trace not in fits:
-                            continue
-                        present = True
-                        has[at[x]] = True
-                        fit = fits[trace]
-                        # Plotted and ringed, never dropped. A gap would be the
-                        # software deciding the scientist should not see a result.
+                vals, errs = [np.nan] * len(xs), [np.nan] * len(xs)
+                flagged, has = [False] * len(xs), [False] * len(xs)
+                shares = [""] * len(xs)
+                present = False
+                for x, d, _label, fits in rows:
+                    if d != direction or trace not in fits:
+                        continue
+                    present = True
+                    has[at[x]] = True
+                    fit = fits[trace]
+                    # Plotted and ringed, never dropped. A gap would be the
+                    # software deciding the scientist should not see a result.
+                    if part is None:
                         value, ci = _ladder_value(fit, quantity)
-                        vals[at[x]] = np.nan if value is None else value
-                        errs[at[x]] = np.nan if ci is None else ci
-                        if not fit.ok:
-                            flagged[at[x]] = True
-                            if hide_flagged:
-                                # NaN rather than removed from the x array, so the
-                                # remaining points keep their potentials. Both axes
-                                # then rescale to the fits that are left, which is the
-                                # point of the control -- one runaway tau below
-                                # threshold otherwise flattens every rung above it.
-                                vals[at[x]] = np.nan
-                                errs[at[x]] = np.nan
+                    else:
+                        value, ci, share = fit.tau_component(part)
+                        if share is not None:
+                            shares[at[x]] = (f"{part} component: "
+                                             f"{100 * share:.1f}% of the amplitude"
+                                             f" ({fit.model})")
+                    vals[at[x]] = np.nan if value is None else value
+                    errs[at[x]] = np.nan if ci is None else ci
+                    if not fit.ok:
+                        flagged[at[x]] = True
+                        if hide_flagged:
+                            # NaN rather than removed from the x array, so the
+                            # remaining points keep their potentials. Both axes
+                            # then rescale to the fits that are left, which is the
+                            # point of the control -- one runaway tau below
+                            # threshold otherwise flattens every rung above it.
+                            vals[at[x]] = np.nan
+                            errs[at[x]] = np.nan
+                            if part != "slow":      # one fit, counted once
                                 hidden += 1
-                    if present:
-                        name = f"{trace} ({direction})"
-                        # Everything in this series was flagged and is now hidden --
-                        # keeping it would put an entry in the legend that draws
-                        # nothing. The footnote still counts the points.
-                        if ((hide_flagged or quantity == "beta")
-                                and not np.any(np.isfinite(vals))):
-                            # Hidden, or no such number: beta from an exp fit.
-                            continue
-                        if any(flagged) and not hide_flagged:
-                            flags[name] = flagged
-                        add(name, vals, trace, direction, errs, has)
+                if present:
+                    name = (f"{trace} ({direction})" if part is None else
+                            f"{trace} {part_name} ({direction})")
+                    # Everything in this series was flagged and is now hidden --
+                    # keeping it would put an entry in the legend that draws
+                    # nothing. The footnote still counts the points.
+                    if ((hide_flagged or quantity == "beta"
+                         or part == "slow")
+                            and not np.any(np.isfinite(vals))):
+                        # Hidden, or no such number: beta from an exp fit.
+                        continue
+                    if any(flagged) and not hide_flagged:
+                        flags[name] = flagged
+                    if any(shares):
+                        notes[name] = shares
+                    add(name, vals, trace, direction, errs, has,
+                        slow=part == "slow")
             ylabel = {"mean_tau": "mean relaxation time (s)",
                       "tau": "tau (s)",
                       "beta": "beta (stretch)"}[quantity]
@@ -1595,7 +1628,8 @@ class AnalysisTab(QWidget):
         self.ladder_canvas.plot_series(series_x, series, xlabel, ylabel,
                                        title=title, styles=styles, yerr=errors,
                                        flags=flags, footnote=footnote,
-                                       logy=self.log_y_check.isChecked())
+                                       logy=self.log_y_check.isChecked(),
+                                       notes=notes)
 
 
 def _ladder_value(fit, quantity):

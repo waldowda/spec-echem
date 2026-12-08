@@ -608,6 +608,31 @@ class FitResult:
     def tau_ci95(self):
         return self.ci95(self.tau_sd)
 
+    def tau_component(self, which):
+        """(tau, 95% half-width, share of the amplitude) of the "fast" or "slow"
+        component; (None, None, None) where there is none.
+
+        A biexp has two time constants and the Kinetics plot shows both (requested
+        2026-12-08: plotting only the slower one hid the fast one that carried ~99%
+        of a rise). The share is |B| over the sum of |B|, the weighting <tau> uses,
+        so a 1% component reads as the minor one. A single-tau model's tau is its
+        "fast" (only) component, with all of the amplitude.
+        """
+        if self.params is None:
+            return None, None, None
+        sd = self.sd
+        if self.model != "biexp":
+            if which != "fast":
+                return None, None, None
+            return (float(self.params[2]),
+                    None if sd is None else self.ci95(float(sd[2])), 1.0)
+        b1, t1, b2, t2 = (float(v) for v in self.params[1:5])
+        comps = sorted([(t1, 2, abs(b1)), (t2, 4, abs(b2))])
+        tau, idx, amp = comps[0] if which == "fast" else comps[1]
+        total = abs(b1) + abs(b2)
+        share = amp / total if total > 0 else None
+        return tau, None if sd is None else self.ci95(float(sd[idx])), share
+
     @property
     def beta_ci95(self):
         if self.beta is None or self.sd is None:

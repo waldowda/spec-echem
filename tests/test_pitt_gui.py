@@ -581,6 +581,8 @@ def test_a_ladder_and_a_pitt_on_one_plot_stay_joined_and_distinct(window, tmp_pa
     # Color says the trace (2026-12-08), so the same trace shares it; the
     # experiment is told by marker and line, asserted above.
     assert fwd.get_color() == dop.get_color()
+    # Markers are small, so weight tells them apart too (2026-12-08).
+    assert fwd.get_linewidth() > dop.get_linewidth()
     # The CSV export keeps one row per potential, each series where it has one.
     frame = tab.ladder_canvas.last_data()
     assert len(frame) == 5
