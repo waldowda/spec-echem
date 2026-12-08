@@ -17,16 +17,15 @@ RING = {"marker": "o", "ms": 11, "mfc": "none", "mec": "#e07b00", "mew": 1.6,
 RISING = {"color": "#1f77b4", "marker": "o", "linestyle": "-"}
 FALLING = {"color": "#d62728", "marker": "s", "linestyle": "--"}
 
-# The Kinetics plot draws a ladder and a PITT together, so there hue says which
-# EXPERIMENT (blue: the ladder; green: the PITT), lightness which trace (absorbance
-# mid, current dark, charge light), and dash + marker which direction. The two hues
-# and each three-step ramp were checked for color-blind separation.
+# The Kinetics plot draws absorbance, current and charge together, so hue says which
+# TRACE: purple absorbance, green current, ochre charge (2026-12-08; three shades of
+# one blue were too close to tell apart, worst dE 14.7). Not red or blue (direction),
+# not orange (the ring); all pairs pass the color-blind check (worst dE 8.9, deutan).
+# Dash + marker say the direction, and so also which experiment: the ladder is solid
+# or dashed with circles/squares, a PITT dash-dot or dotted with triangles.
 LADDER_STYLE = {"doping": ("-", "o"), "dedoping": ("--", "s"),
                 "PITT forward": ("-.", "^"), "PITT return": (":", "v")}
-LADDER_COLORS = {
-    "ladder": {"absorbance": "#2a78d6", "current": "#184f95", "charge": "#86b6ef"},
-    "PITT": {"absorbance": "#14956a", "current": "#07533a", "charge": "#4dbf93"},
-}
+LADDER_COLORS = {"absorbance": "#7b3fb5", "current": "#14956a", "charge": "#a6761d"}
 
 # A GITT's two bands: the wavelength whose absorbance rises most over a pulse, and
 # the one that falls most. Red and blue belong to DIRECTION (above), so bands have

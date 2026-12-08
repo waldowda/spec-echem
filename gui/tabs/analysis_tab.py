@@ -1474,8 +1474,7 @@ class AnalysisTab(QWidget):
             if name in flags:
                 flags[name] = [flags[name][k] for k in keep]
             linestyle, marker = LADDER_STYLE[direction]
-            experiment = "PITT" if direction in PITT_LEGS else "ladder"
-            styles[name] = {"color": LADDER_COLORS[experiment].get(trace),
+            styles[name] = {"color": LADDER_COLORS.get(trace),
                             "linestyle": linestyle, "marker": marker}
 
         if quantity == "ratio":

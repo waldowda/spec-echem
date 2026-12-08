@@ -4184,6 +4184,11 @@ def test_every_panel_draws_with_the_one_style_table():
     assert not (direction | {styles.RING["mec"], "#ff7f0e"}) & set(
         styles.MODEL_COLORS.values())
     assert impedance_panel.COLORS is styles.MODEL_COLORS
+    # Kinetics: one distinct hue per trace (shades of one blue were confused,
+    # 2026-12-08), none of them direction's red or blue or the ring's orange.
+    traces = list(styles.LADDER_COLORS.values())
+    assert len(set(traces)) == 3
+    assert not (direction | {styles.RING["mec"]}) & set(traces)
     assert compare_panel.MARKERS is styles.METHOD_MARKERS
 
 

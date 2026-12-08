@@ -11,6 +11,12 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — Kinetics colours, one per trace (2026-12-08)
+Absorbance, current and charge were three shades of one blue (and of one green for a
+PITT), too close to tell apart. Each trace now has its own colour: absorbance purple,
+current green, charge ochre. Ladder and PITT are told apart by line and marker, as
+before (solid/dashed with circles and squares; dash-dot/dotted with triangles).
+
 ### Changed — every Analysis selector lists its views under headings (2026-12-07)
 
 Phase 0, last part. Kinetics (Plot), Charge, Impedance and Compare now use the grouped
