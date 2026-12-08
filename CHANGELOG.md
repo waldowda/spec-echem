@@ -11,12 +11,12 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
-### Changed — the run folder is set in a bar above the tabs (2026-12-07)
+### Changed — the save location is set in a bar above the tabs (2026-12-07)
 
-The save location, the data folder name and Today moved from the Parameters tab to a
-bar above every tab. The dark and reference saves on the Instrument tab write under
-the save location, so the folder is needed first, and it was two tabs away. Same
-settings keys, same hierarchy; Load Settings still fills it.
+The save location moved from the Parameters tab to a bar above every tab. The dark and
+reference saves on the Instrument tab write under it, so it is needed first, and it was
+two tabs away. The data folder name stays on Parameters, with the run. Same settings
+keys, same hierarchy; Load Settings still fills it.
 
 ### Fixed — the Analysis tab scrolled sideways on a laptop (2026-12-07)
 

@@ -28,7 +28,7 @@ connected to the Avantes trigger input, so the optical and electrochemical data 
 | Tab | What you do there |
 |---|---|
 | **1. Instrument** | Connect, set integration time / averaging, run the linearity check, collect dark + reference |
-| **2. Parameters** | Sample info, CV and doping/dedoping settings |
+| **2. Parameters** | Sample info, data folder, CV and doping/dedoping settings |
 | **3. Run** | Start the run and watch it |
 | **4. Results** | Review each segment; reload an old run |
 
@@ -340,11 +340,10 @@ falls back to the lab-wide `config/defaults.ini`. See [`config/README.md`](../co
 **Sample Info** — sample name, electrolyte, notes; all of it is written into a metadata JSON in the
 run folder, so the data documents itself.
 
-**Data folder** — in the bar above the tabs, so set it first, before the dark and reference
-(their Save buttons write under the save location). Pre-filled with today's date; add a short
-description (e.g. `20260714_film1`). Click **Today** if the app has been open past midnight.
-**Save location** is the *parent* folder (leave it at `…\Documents\specechem_data`); the run
-folder is created for you.
+**Data folder** — pre-filled with today's date; add a short description (e.g. `20260714_film1`).
+Click **Today** if the app has been open past midnight. The run folder is created for you,
+under the **Save location**: the *parent* folder, set in the bar above the tabs. Set that
+first, before the dark and reference; their Save buttons write under it.
 
 > ⚠️ Don't browse *into* a folder you created yourself for the Save location, or you'll get a
 > doubled path like `…\20260714_test\20260714_test\`.
@@ -604,7 +603,7 @@ change its value:**
 | `Define A Real Number, [DopingDurationsec]` | Duration of each step (s) | 5 |
 
 Double-click **Group Data Files** to set the output directory. Set **Directory/Precursor** to your
-run folder name — **make it match the Data folder name in the bar above the tabs**, so the Gamry `.DTA`
+run folder name — **make it match the Data folder name on the Parameters tab**, so the Gamry `.DTA`
 files land with the spectra.
 
 **Doping/dedoping cycle count:** the loop reads "Loop Until [DopingPotInitial] > 0.25". Starting at

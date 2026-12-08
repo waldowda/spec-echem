@@ -226,10 +226,25 @@ class ParametersTab(QWidget):
         self._widgets["notes"] = self.notes_edit
         sform.addRow(self.notes_edit)
 
-        # The run folder lives in a bar ABOVE the tabs (2026-12-07), built here so
-        # this tab still owns the widgets and the settings keys: the main window
-        # places it. It is needed first -- Save Dark/Reference on the Instrument tab
-        # write under the save location -- and it was two tabs away from that.
+        # Data folder name, then the resolved full path. The SAVE LOCATION (the
+        # parent) lives in a bar above the tabs (2026-12-07), built here so this tab
+        # still owns the widget and its settings key; the main window places it.
+        # It is needed first: Save Dark/Reference on the Instrument tab write under
+        # it. The run folder's name belongs with the run's parameters, so it stays.
+        folder_box = QWidget()
+        folder_row = QHBoxLayout(folder_box)
+        folder_row.setContentsMargins(0, 0, 0, 0)
+        folder_row.addWidget(self._line("data_folder"))
+        today_btn = QPushButton("Today")
+        today_btn.setToolTip("Set the date prefix to today's date, keeping any description "
+                             "(for sessions left running overnight)")
+        today_btn.clicked.connect(self._stamp_today)
+        folder_row.addWidget(today_btn)
+        folder_hint = QLabel("YYYYMMDD_Description")
+        folder_hint.setStyleSheet("color: #888;")
+        folder_row.addWidget(folder_hint)
+        folder_row.addStretch()
+        sform.addRow("Enter data folder name:", folder_box)
         self.folder_bar = QWidget()
         bar = QHBoxLayout(self.folder_bar)
         bar.setContentsMargins(8, 4, 8, 4)
@@ -238,26 +253,17 @@ class ParametersTab(QWidget):
         self.data_root_edit.setReadOnly(True)
         self.data_root_edit.setToolTip(
             "The PARENT folder: each run folder, darks/, refs/ and logs/ go in here.\n"
-            "Leave it at specechem_data; don't browse into a run folder, or the path\n"
-            "doubles.")
+            "Don't browse into a run folder, or the path doubles.")
         self._widgets["data_root"] = self.data_root_edit
         browse_btn = QPushButton("Browse…")
         browse_btn.clicked.connect(self.on_browse_root)
-        bar.addWidget(self.data_root_edit, 2)
+        bar.addWidget(self.data_root_edit, 1)
         bar.addWidget(browse_btn)
-        bar.addSpacing(12)
-        bar.addWidget(QLabel("Data folder:"))
-        folder_edit = self._line("data_folder")
-        folder_edit.setPlaceholderText("YYYYMMDD_Description")
-        folder_edit.setToolTip(
-            "The run folder, YYYYMMDD_Description, created under the save location\n"
-            "when the run starts.")
-        bar.addWidget(folder_edit, 1)
-        today_btn = QPushButton("Today")
-        today_btn.setToolTip("Set the date prefix to today's date, keeping any description "
-                             "(for sessions left running overnight)")
-        today_btn.clicked.connect(self._stamp_today)
-        bar.addWidget(today_btn)
+        self.full_path_label = QLabel()
+        self.full_path_label.setStyleSheet("color: #555;")
+        self.full_path_label.setWordWrap(True)
+        fill_width(self.full_path_label)
+        sform.addRow("Full path:", self.full_path_label)
 
         # Which formats a run writes, and which Load Run prefers to read.
         #
@@ -283,6 +289,8 @@ class ParametersTab(QWidget):
             "run saved before HDF5 existed still opens whatever this says.")
         self._widgets["data_format"] = self.data_format_combo
         sform.addRow("Data files:", self.data_format_combo)
+        self._widgets["data_folder"].textChanged.connect(self._update_full_path)
+        self.data_root_edit.textChanged.connect(self._update_full_path)
 
         # NOT Gamry-specific, despite the old label: this arms the spectrometer to
         # wait for a hardware edge before spectrum 0, whichever potentiostat raises
@@ -1032,6 +1040,11 @@ class ParametersTab(QWidget):
         while (root / f"{base}_{n}").exists():
             n += 1
         return f"{base}_{n}"
+
+    def _update_full_path(self, *_):
+        root = self.data_root_edit.text()
+        name = self._widgets["data_folder"].text()
+        self.full_path_label.setText(str(Path(root) / name) if (root or name) else "")
 
     # --- load / save ---
 

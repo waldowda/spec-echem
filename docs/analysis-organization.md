@@ -154,19 +154,19 @@ views get used.
    Phases 2 and 3 (expected to follow quickly). Band Fits moves into Ladder (Phase 4's
    first part). v0.4.0 can wait for all of it.
 
-## 6. The setup side: the run folder first (BUILT 2026-12-07)
+## 6. The setup side: the save location first (BUILT 2026-12-07)
 
-**The problem.** The save location and the folder name are on the Parameters tab, but
-the Instrument tab needs them first: Save Dark and Save Reference write into `darks/`
+**The problem.** The save location was on the Parameters tab, but
+the Instrument tab needs it first: Save Dark and Save Reference write into `darks/`
 and `refs/` under the save location. The user's order at the bench is connect the
 spectrometer, connect the potentiostat, then go to Parameters to set the day's folder,
 then back to Instrument for the dark and reference.
 
-**The change.** Move the save location, the folder name and its Today button out of
-the Parameters tab into a **folder bar above all the tabs**, set first and visible on
-every tab, including Run, where it matters most to see where data will go. It is the
-setup side's version of the Analysis film bar (rule 2 of §3): one setting several tabs
-depend on, in one visible place.
+**The change.** Move the **save location** out of the Parameters tab into a bar above
+all the tabs, set first and visible on every tab. It is the setup side's version of the
+Analysis film bar (rule 2 of §3): one setting several tabs depend on, in one visible
+place. The run folder's **name** (and Today, and the full path) stays on Parameters:
+it belongs with the run's parameters (the user, 2026-12-07).
 
 **What stays the same:**
 - The folder hierarchy. The folder is usually one per day (sometimes one per film);
