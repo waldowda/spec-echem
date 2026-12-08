@@ -16,7 +16,9 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 Phase 0 of `docs/analysis-organization.md`, first part. Every Analysis panel now
 draws from `gui/styles.py`: one "needs review" ring (it was defined six times), one
 pair of direction styles, the Kinetics, GITT band, Compare and Impedance encodings.
-No color changes. On PITT dQ/dE the interval a step averages over is now a faint line
+Red and blue now mean direction only (doping/forward, dedoping/return, decided 2026-12-07): a GITT's
+bands are purple (rise) and ochre (fall), with up and down triangles, where they were red and
+blue the other way round; the impedance models are purple, ochre, green and gray. On PITT dQ/dE the interval a step averages over is now a faint line
 in the series' color with no caps: with caps it read as an x error bar. Its CSV column
 is `x_half_interval` (it was `x_err`, which said the same wrong thing).
 

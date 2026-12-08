@@ -4178,5 +4178,10 @@ def test_every_panel_draws_with_the_one_style_table():
     assert legs == [styles.RISING, styles.FALLING]
     assert analysis_tab.LADDER_COLORS is styles.LADDER_COLORS
     assert gitt_panel.BAND_STYLE is styles.BAND_STYLE
+    # Red and blue mean direction; nothing else may use them (decided 2026-12-07).
+    direction = {styles.RISING["color"], styles.FALLING["color"]}
+    assert not direction & {s["color"] for s in styles.BAND_STYLE.values()}
+    assert not (direction | {styles.RING["mec"], "#ff7f0e"}) & set(
+        styles.MODEL_COLORS.values())
     assert impedance_panel.COLORS is styles.MODEL_COLORS
     assert compare_panel.MARKERS is styles.METHOD_MARKERS

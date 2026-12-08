@@ -294,6 +294,14 @@ of states view, which is computed from the current alone.
 
 Fitting, after a run.
 
+**Colours mean the same thing on every Analysis tab.** Blue is doping or a PITT's
+forward leg, red is dedoping or the return leg; nothing else is red or blue. An orange
+ring marks a point that needs review (the reason is in the table). The Kinetics plot,
+which can hold a ladder and a PITT together, uses blue for the ladder and green for the
+PITT and shows direction by line and marker (below). A GITT's two bands are purple
+(rises most) and ochre (falls most); the impedance models are purple, ochre, green and
+gray.
+
 | Control | Purpose |
 |---|---|
 | **Segment** | Which step to fit. Shows its potential; a dedoping step also shows the potential it was doped to first, e.g. `Dedoping 4 (−0.500 V after +0.600 V)`, since every dedoping step shares one potential. CVs are not offered — a sweep has no single transient. |

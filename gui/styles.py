@@ -29,13 +29,18 @@ LADDER_COLORS = {
 }
 
 # A GITT's two bands: the wavelength whose absorbance rises most over a pulse, and
-# the one that falls most.
-BAND_STYLE = {"rise": {"color": "#d62728", "marker": "s", "linestyle": "-"},
-              "fall": {"color": "#1f77b4", "marker": "o", "linestyle": "-"}}
+# the one that falls most. Red and blue belong to DIRECTION (above), so bands have
+# their own pair (decided 2026-12-07; they were red and blue, the other way round
+# from doping/dedoping): purple up-triangles rise, ochre down-triangles fall.
+# Checked for color-blind separation (worst dE 28.6, protan).
+BAND_STYLE = {"rise": {"color": "#7b3fb5", "marker": "^", "linestyle": "-"},
+              "fall": {"color": "#a6761d", "marker": "v", "linestyle": "-"}}
 
 # Compare: which technique a point came from.
 METHOD_MARKERS = {"GITT": "o", "PITT": "s", "impedance": "^"}
 
-# Impedance: one color per equivalent-circuit model.
-MODEL_COLORS = {"cpe": "#ff7f0e", "cpe_randles": "#1f77b4", "cpe_tl": "#2ca02c",
-                "randles": "#d62728"}
+# Impedance: one color per equivalent-circuit model. Not red or blue (direction),
+# not orange (the review ring): purple, ochre, green and a neutral gray (2026-12-07;
+# worst all-pairs dE 8.9 deutan, 16.3 normal vision).
+MODEL_COLORS = {"cpe": "#7b3fb5", "cpe_randles": "#a6761d", "cpe_tl": "#14956a",
+                "randles": "#5c5c5c"}
