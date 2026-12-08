@@ -10,7 +10,7 @@ The Qt-free orchestration (Experiment class) is added when the Run tab is wired.
 from pathlib import Path
 
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import (QHBoxLayout, QLabel, QMainWindow, QTabWidget,
+from qtpy.QtWidgets import (QHBoxLayout, QLabel, QMainWindow, QTabWidget, QVBoxLayout,
                             QToolButton, QWidget)
 
 from spec_echem.bench import (
@@ -115,7 +115,15 @@ class MainWindow(QMainWindow):
         self.tabs.setCornerWidget(corner, Qt.TopRightCorner)
         self.set_dataset(None)
 
-        self.setCentralWidget(self.tabs)
+        # The run folder, above every tab (2026-12-07): it is set first, and the
+        # dark and reference saves on the Instrument tab already depend on it.
+        central = QWidget(self)
+        column = QVBoxLayout(central)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self.parameters_tab.folder_bar)
+        column.addWidget(self.tabs)
+        self.setCentralWidget(central)
 
         # Populate parameter widgets from the default settings
         self._populate_tabs(self.settings)

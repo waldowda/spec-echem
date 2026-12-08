@@ -29,6 +29,11 @@ a check objects, the objection appears next to the number, and the decision is y
 Connect to hardware and establish the optical baseline. Nothing else works until dark
 and reference spectra exist.
 
+**The folder bar**, above every tab, holds the **Save location** (the parent folder: run
+folders, `darks/`, `refs/` and `logs/` go in it) and the **Data folder**
+(`YYYYMMDD_Description`, created when the run starts; **Today** re-stamps the date). Set
+it first: Save Dark and Save Reference write under the save location.
+
 | Control | What it does |
 |---|---|
 | **Connect** | Opens the spectrometer and, in Python mode, the potentiostat. Logs serial numbers into the run log so a data folder can name the hardware that produced it. |
@@ -105,7 +110,6 @@ data folder is self-documenting.
   potential at or below the end. Start 0.05, step 0.1, end 0.2 gives 0.05 and 0.15 —
   two steps. Each step's potential is written to the run log as it starts.
 - **Dedoping** and **pre-dedoping** potentials.
-- **Data folder** — `YYYYMMDD_Description`.
 - **PITT** and **GITT** — titrations that run after the doping ladder; see below.
 
 **Save Settings File / Load Settings File.** A loaded file sets the experiment, but

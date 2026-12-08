@@ -145,7 +145,16 @@ Recommendation: Phases 0 and 1 before v0.4.0 (they fix real confusion without
 moving much); Phases 2–3 after the release, once the new film's data has shown which
 views get used.
 
-## 6. The setup side: the run folder first (agreed 2026-12-07)
+**Decided (the user, 2026-12-07):**
+1. **Experiment-first**, for now: it suits analysing each segment or set as soon as it
+   is done, while data is still being taken.
+2. **Results → Data, viewer only.** Agreed.
+3. **Band Fits becomes part of Ladder** (it is a ladder tool and not used much).
+4. **Phases 0 and 1 first**, then a check by the user on the rig and the laptop, then
+   Phases 2 and 3 (expected to follow quickly). Band Fits moves into Ladder (Phase 4's
+   first part). v0.4.0 can wait for all of it.
+
+## 6. The setup side: the run folder first (BUILT 2026-12-07)
 
 **The problem.** The save location and the folder name are on the Parameters tab, but
 the Instrument tab needs them first: Save Dark and Save Reference write into `darks/`

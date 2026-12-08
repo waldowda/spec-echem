@@ -4119,3 +4119,23 @@ def test_no_analysis_sub_tab_widens_the_tab_past_a_laptop_screen(window):
     for i in range(tabs.count()):
         width = tabs.widget(i).minimumSizeHint().width()
         assert width <= 900, (tabs.tabText(i), width)
+
+
+def test_the_run_folder_is_set_from_a_bar_above_every_tab(window):
+    # The dark and reference saves on the Instrument tab write under the save
+    # location, so the folder is set first: in a bar outside the tabs, not on the
+    # Parameters tab two tabs along.
+    bar = window.parameters_tab.folder_bar
+    widgets = window.parameters_tab._widgets
+    for key in ("data_root", "data_folder"):
+        w = widgets[key]
+        assert bar.isAncestorOf(w)
+        assert not window.tabs.isAncestorOf(w), key
+    assert bar.parentWidget() is window.centralWidget()
+    assert bar.minimumSizeHint().width() <= 900
+    # Still the same settings keys, in and out.
+    widgets["data_folder"].setText("20261207_bar")
+    settings = {}
+    window.parameters_tab.collect_into(settings)
+    assert settings["data_folder"] == "20261207_bar"
+    assert settings["data_root"] == widgets["data_root"].text()
