@@ -117,6 +117,32 @@ the rig PC at the Win11 canvas size before the next starts.
   across the top of Analysis. Same files, same behaviour (`{folder}_film.json`, the
   typed R); only the place changes.
 
+  *Detailed plan (2026-12-08):*
+  1. **One owner.** A new `gui/tabs/film_bar.py` holds what the Charge panel holds
+     today: the film-size label (green measured, amber estimate, red unreadable file;
+     history in its tooltip), Edit…, Copy from another run…, the `FilmDialog`, and
+     the lookup (film file, else the run's metadata, else Parameters). It also holds
+     the series R field, moved from the PITT tab with its tooltip and range.
+  2. **Every reader asks the bar.** PITT, GITT, Compare and the Results DOS read
+     `film_bar.film()` instead of `charge_panel._film()`; Compare reads
+     `film_bar.r_typed()` instead of the PITT tab's. Results keeps its Edit film
+     button, now opening the bar's dialog.
+  3. **One refresh.** An edit, a copy or a new R redraws every panel that uses it
+     (today's `_add_film` fan-out; R also redraws PITT, Impedance and Compare).
+  4. **Place.** One row at the very top of Analysis, above the fit controls, so it
+     shows whichever sub-tab is open. A long film description is elided, with the
+     full text in its tooltip, to keep the tab within ~900 px.
+  5. **Leaves.** The film row and its "Sets every per-volume number…" line come off
+     Charge; the R field comes off PITT, which keeps a note naming the R used.
+  6. **Tests.** The existing film and R tests move to the bar. New tests: the bar is
+     above the sub-tabs and visible on each; an edit reaches every reader; R reaches
+     PITT and Compare; the width test still passes. Mutation-checked.
+  7. **Docs.** Manual (Analysis section), CHANGELOG, this section marked BUILT.
+
+  *Open for the user:* the typed R is not saved today (it resets when the app
+  restarts). Same behaviour says keep it so; saving it in `{folder}_film.json` beside
+  the film size would make it per-run like the film. Decide before building.
+
 **Phase 2: experiment tabs (medium).**
 - Analysis sub-tabs become CV, Ladder, PITT, GITT, Film. The transient fit area moves
   into Ladder; Impedance becomes part of PITT (its sweeps are PITT steps).
