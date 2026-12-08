@@ -45,6 +45,7 @@ from gui.segment_labels import (prepare_segment_combo, segment_display,
 from gui.forms import form_layout
 from gui.styles import LADDER_COLORS, LADDER_LW, LADDER_MS, LADDER_STYLE
 from gui.tabs import staircase_draw as sd
+from gui.tabs.film_bar import FilmBar
 
 # How far a measured rung potential may sit outside the potential-range boxes and
 # still count as inside. Measured potentials differ from the nominal step by a
@@ -168,6 +169,10 @@ class AnalysisTab(QWidget):
         # Scrollable body: the canvases have a minimum height, so without somewhere
         # to overflow to the WINDOW could not get shorter -- it would simply refuse.
         outer = QVBoxLayout(self)
+        # The film size and series R every sub-tab uses, above the scroll so it
+        # stays in view whichever is open (Phase 1, 2026-12-08).
+        self.film_bar = FilmBar(self)
+        outer.addWidget(self.film_bar)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         page = QWidget()
@@ -765,6 +770,8 @@ class AnalysisTab(QWidget):
             if i >= 0:
                 self.segment_combo.setCurrentIndex(i)
         self.segment_combo.blockSignals(False)
+        # First: the panels read the film size and the R saved with this run.
+        self.film_bar.refresh()
         self.charge_panel.request_refresh()
         self.titration_panel.request_refresh()
         self.gitt_panel.request_refresh()

@@ -3,7 +3,7 @@ GITT, PITT and impedance on one plot (2026-12-05).
 
 A GITT and a PITT on one film are usually two runs, so this tab takes the loaded
 run and any others added with "Add run…". Each run is analysed with the film size
-of the Charge tab and the typed R of the PITT tab -- the same film, so the same
+and the series R of the Analysis film bar -- the same film, so the same
 numbers -- through spec_echem.cross_check. Where the techniques agree a number is
 believable; where they part, the difference is the finding. A point some check
 objects to is ringed and its reason is in the table.
@@ -127,13 +127,13 @@ class ComparePanel(QWidget):
 
     def _film(self):
         try:
-            thickness, area, _ut, _ua, where = self.tab.charge_panel._film()
+            thickness, area, _ut, _ua, where = self.tab.film_bar.film()
         except Exception:  # noqa: BLE001 -- no film size is a state, not a crash
             return 0.0, 0.0, "not set"
         return thickness, area, where
 
     def _r_typed(self):
-        return self.tab.titration_panel.r_typed()
+        return self.tab.film_bar.r_typed()
 
     def _mtimes(self, folder):
         stamps = []
@@ -181,7 +181,7 @@ class ComparePanel(QWidget):
         groups = cc.series(self.points, quantity)
         if not groups:
             self.canvas.show_message(
-                "No %s from any run here. D needs a film thickness (Charge tab); "
+                "No %s from any run here. D needs a film thickness (film bar, top of Analysis); "
                 "add a PITT or GITT run with Add run…" % quantity)
             return
         many_runs = len({run for run, _m in groups}) > 1

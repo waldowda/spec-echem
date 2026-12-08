@@ -11,6 +11,15 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — the film bar: film size and series R at the top of Analysis (2026-12-08)
+Phase 1 of the reorganization. The film size (with Edit… and Copy from run…) was on
+the Charge tab and the series R on the PITT tab, and every other tab read them from
+there. Both are now on one row across the top of the Analysis tab, in view on every
+sub-tab. The series R is now **saved with the run**, in `{folder}_film.json` beside the
+film size, as its own history (it reset when the app restarted); loading a run brings
+its R back. Copying a film size from another run keeps this run's R. Messages that
+said "Charge tab" for the film size now name the film bar.
+
 ### Changed — Kinetics tau shows both biexp time constants (2026-12-08)
 The tau view drew only the slower of a biexp's two time constants, which could be a
 ~1% component while the fast one carried the rise. Both are now drawn: *tau1 fast*

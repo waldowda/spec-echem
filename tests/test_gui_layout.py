@@ -1759,7 +1759,7 @@ def test_film_geometry_may_come_from_the_form_for_an_older_run(window, tmp_path)
     assert any("Parameters tab" in t.get_text() for t in r.canvas.fig.texts)
 
 
-def test_a_film_size_edited_on_the_charge_tab_reaches_the_results_dos(window, tmp_path):
+def test_a_film_size_edited_on_the_film_bar_reaches_the_results_dos(window, tmp_path):
     """Asked 2026-11-20: editing the film on the Charge tab did not change the DOS
     here, which read only the run's metadata and the Parameters tab. Both now read
     the run folder's film file first, and an edit redraws the DOS."""
@@ -1771,19 +1771,19 @@ def test_a_film_size_edited_on_the_charge_tab_reaches_the_results_dos(window, tm
     before = float(np.nanmax(r.canvas.ax.get_lines()[0].get_ydata()))
 
     entry = film.new_entry(300.0, 1.6, "measured")             # twice as thick
-    assert window.analysis_tab.charge_panel._add_film(entry)
+    assert window.analysis_tab.film_bar._add_film(entry)
     after = float(np.nanmax(r.canvas.ax.get_lines()[0].get_ydata()))
     assert after == pytest.approx(before / 2.0, rel=1e-6)       # half the density
     texts = " ".join(t.get_text() for t in r.canvas.fig.texts)
     assert "300 nm" in texts and "measured" in texts
 
 
-def test_the_results_dos_edits_the_same_film_record_as_the_charge_tab(
+def test_the_results_dos_edits_the_same_film_record_as_the_film_bar(
         window, tmp_path, monkeypatch):
     """Requested 2026-11-21: edit the film where the DOS is read, with a note that it
     changes every per-volume number. One dialog, one file, one history."""
     import numpy as np
-    import gui.tabs.charge_panel as cp
+    import gui.tabs.film_bar as cp
     r = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
     r.view_combo.setCurrentIndex(r.view_combo.findData("dos"))
     r.on_segment_changed()
@@ -1804,7 +1804,7 @@ def test_the_results_dos_edits_the_same_film_record_as_the_charge_tab(
     assert after == pytest.approx(before / 2.0, rel=1e-6)
     panel = window.analysis_tab.charge_panel
     assert panel._film()[0] == 300.0                       # the Charge tab sees it too
-    assert "per-volume" in panel.film_uses.text()
+    assert "per-volume" in window.analysis_tab.film_bar.label.toolTip()
 
 
 # --- The linearity plot must follow the data, not the ADC ceiling ----------------
@@ -4045,6 +4045,53 @@ def test_the_tau_view_draws_both_biexp_time_constants_with_their_share(ladder_wi
     top = ax.transData.transform((slow.get_xdata()[1], 31.0))
     canvas._on_readout_motion(SimpleNamespace(inaxes=ax, x=top[0], y=top[1]))
     assert "tau (s): 23\n" in canvas._readout_text.get_text()
+
+
+def test_the_film_bar_sits_above_every_analysis_sub_tab(window):
+    # Phase 1 (2026-12-08): the film size and series R were edited on the Charge
+    # and PITT tabs and read from there by the rest. One bar, in view on each.
+    from qtpy.QtWidgets import QScrollArea
+    tab = window.analysis_tab
+    bar = tab.film_bar
+    assert tab.layout().itemAt(0).widget() is bar          # above the scroll area
+    assert isinstance(tab.layout().itemAt(1).widget(), QScrollArea)
+    assert bar.minimumSizeHint().width() <= 900
+    window.show()
+    window.tabs.setCurrentWidget(tab)
+    for i in range(tab.lower_tabs.count()):
+        tab.lower_tabs.setCurrentIndex(i)
+        assert bar.isVisible() and bar.r_spin.isVisible()
+    # and nowhere else any more
+    assert not hasattr(tab.charge_panel, "film_edit_btn")
+    assert not hasattr(tab.titration_panel, "r_spin")
+    window.hide()
+
+
+def test_the_series_r_is_saved_with_the_run_and_read_by_every_tab(window, tmp_path):
+    from spec_echem import film
+    tab = window.analysis_tab
+    bar = tab.film_bar
+    first = tmp_path / "20261208_a"
+    first.mkdir()
+    window.run_folder = first
+    bar.refresh()
+    assert bar.r_spin.value() == 0.0                       # none yet
+    bar.r_spin.setValue(850.0)
+    bar.on_r_edited()
+    assert film.series_r(first) == 850.0
+    assert tab.titration_panel.r_typed() == 850.0
+    assert tab.compare_panel._r_typed() == 850.0
+    bar.on_r_edited()                                      # unchanged: no new entry
+    assert len(film.read_series_r(first)) == 1
+
+    second = tmp_path / "20261208_b"
+    second.mkdir()
+    window.run_folder = second
+    bar.refresh()
+    assert bar.r_typed() is None                           # per run, not carried over
+    window.run_folder = first
+    tab.refresh_segments()                                 # as loading a run does
+    assert bar.r_typed() == 850.0                          # back from the file
 
 
 def test_the_manual_opens_from_every_tab(window):

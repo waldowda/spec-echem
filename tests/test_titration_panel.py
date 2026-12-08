@@ -130,7 +130,8 @@ def test_the_plot_list_is_grouped_and_its_headings_draw_nothing(win):
 
 def test_d_uses_the_sweep_where_there_is_one_and_the_typed_r_elsewhere(win):
     panel = _panel(win)
-    panel.r_spin.setValue(750.0)
+    r_spin = win.analysis_tab.film_bar.r_spin
+    r_spin.setValue(750.0)
     panel.refresh()
     with_d = [r for r in panel.results if r.k_long is not None and r.c is not None]
     assert with_d
@@ -141,13 +142,13 @@ def test_d_uses_the_sweep_where_there_is_one_and_the_typed_r_elsewhere(win):
             assert r.r_used == 750.0 and r.r_source == "typed"
     panel.view_combo.setCurrentIndex(panel.view_combo.findData("d"))
     panel.redraw()
-    assert panel.r_spin.isVisibleTo(panel)
+    assert r_spin.isVisibleTo(win.analysis_tab)      # on the film bar, every view
     panel.view_combo.setCurrentIndex(panel.view_combo.findData("step"))
     panel.step_combo.setCurrentIndex(panel.step_combo.findData(with_d[0].index))
     panel.redraw()
     labels = [ln.get_label() for ln in panel.canvas.ax.get_lines()]
     assert any(lab.startswith("long-time fit") for lab in labels)
-    panel.r_spin.setValue(0.0)
+    r_spin.setValue(0.0)
     panel.refresh()
     assert panel.r_typed() is None
 

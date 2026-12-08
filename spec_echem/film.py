@@ -9,6 +9,11 @@ metadata, so both what was assumed and what was measured stay on record.
 The file is an append-only history. The first entry is the run's own values, copied
 from its metadata when the file is created; every edit adds an entry; the latest
 entry is the one used. Nothing is ever overwritten.
+
+The same file keeps the series R typed for the run (2026-12-08): the resistance in
+front of the film that D's correction needs where no impedance sweep gives one. It
+describes the same film and cell, so it is per-run like the film size, and is its
+own append-only list so that changing one never rewrites the other's history.
 """
 import json
 import os
@@ -59,7 +64,7 @@ def entry_from_settings(settings, when=None):
 
 
 def new_entry(thickness_nm, area_cm2, status, thickness_u_nm=0.0, area_u_cm2=0.0,
-              note="", source="Charge tab"):
+              note="", source="film bar"):
     """One edit, validated. Uncertainty 0 means two significant figures, as on the
     Parameters tab."""
     entry = {"thickness_nm": float(thickness_nm), "thickness_u_nm": float(thickness_u_nm),
@@ -82,19 +87,80 @@ def _validate(entry):
         raise ValueError("an uncertainty cannot be negative")
 
 
-def read_history(folder):
-    """The entries in the film file, oldest first; [] when there is no file."""
+def _validate_r(entry):
+    ohm = entry.get("ohm")
+    if ohm is not None and (not isinstance(ohm, (int, float)) or ohm <= 0):
+        raise ValueError(f"series R must be a positive number or null, not {ohm!r}")
+
+
+def _load(folder):
+    """(film entries, series-R entries), each oldest first; ([], []) with no file."""
     path = film_path(folder)
     if not path.exists():
-        return []
+        return [], []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         entries = data["entries"]
         for entry in entries:
             _validate(entry)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+        series_r = data.get("series_r", [])
+        for entry in series_r:
+            _validate_r(entry)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise FilmFileError(f"{path.name} could not be read: {exc}") from exc
-    return entries
+    return entries, series_r
+
+
+def _write(folder, entries, series_r):
+    path = film_path(folder)
+    data = {"format": FILM_FORMAT, "version": FILM_VERSION, "entries": entries}
+    if series_r:
+        data["series_r"] = series_r
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, path)        # never a half-written history
+
+
+def _with_first(entries, recorded_settings, run_started):
+    """The history, starting with the run's own values when the file is new, so the
+    file alone shows what was assumed before anything was measured."""
+    if entries:
+        return entries
+    first = entry_from_settings(recorded_settings, run_started)
+    try:
+        _validate(first)
+        return [first]
+    except ValueError:
+        return []            # an old run that recorded no film size at all
+
+
+def read_history(folder):
+    """The entries in the film file, oldest first; [] when there is no file."""
+    return _load(folder)[0]
+
+
+def read_series_r(folder):
+    """The series-R entries, oldest first; [] when there is no file or none typed."""
+    return _load(folder)[1] if folder is not None else []
+
+
+def series_r(folder):
+    """The series R in use for the run in ohms (the latest entry), or None."""
+    history = read_series_r(folder)
+    return history[-1]["ohm"] if history else None
+
+
+def add_series_r(folder, ohm, recorded_settings=None, run_started=None, note=""):
+    """Append a typed series R (None or 0 = none). The film history is kept as it is,
+    and started from the run's own values if the file is new."""
+    ohm = float(ohm) if ohm else None
+    entry = {"ohm": ohm, "note": str(note or "").strip(), "source": "film bar",
+             "time": _now(), "build": build_id()}
+    _validate_r(entry)
+    entries, history = _load(folder)
+    history = history + [entry]
+    _write(folder, _with_first(entries, recorded_settings, run_started), history)
+    return history
 
 
 def current(folder, recorded_settings, run_started=None):
@@ -110,20 +176,9 @@ def add_entry(folder, entry, recorded_settings, run_started=None):
     """Append `entry`. The first write also records the run's own values as entry 1,
     so the file alone shows what was assumed before anything was measured."""
     _validate(entry)
-    history = read_history(folder)
-    if not history:
-        first = entry_from_settings(recorded_settings, run_started)
-        try:
-            _validate(first)
-            history = [first]
-        except ValueError:
-            history = []        # an old run that recorded no film size at all
-    history.append(entry)
-    path = film_path(folder)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps({"format": FILM_FORMAT, "version": FILM_VERSION,
-                               "entries": history}, indent=2), encoding="utf-8")
-    os.replace(tmp, path)        # never a half-written history
+    entries, series = _load(folder)
+    history = _with_first(entries, recorded_settings, run_started) + [entry]
+    _write(folder, history, series)
     return history
 
 

@@ -325,14 +325,16 @@ def _meta(run, settings):
 
 
 def test_a_measured_film_size_replaces_the_estimate_everywhere(run, monkeypatch):
-    import gui.tabs.charge_panel as cp
+    import gui.tabs.film_bar as cp
     from spec_echem import film
     settings = {"film_thickness_nm": 200.0, "film_area_cm2": 1.0,
                 "film_size_status": "estimate"}
     _meta(run, settings)
     panel = _panel(run)
     est = {r["segment"]: r for r in panel.rows()}["Doping 0"]["carriers_raw_cm3"]
-    assert "ESTIMATE (provisional)" in panel.film_label.text()
+    bar = run.analysis_tab.film_bar
+    bar.refresh()
+    assert "ESTIMATE (provisional)" in bar.full_text
 
     def fake_exec(dialog):
         dialog.thickness.setValue(100.0)
@@ -340,13 +342,15 @@ def test_a_measured_film_size_replaces_the_estimate_everywhere(run, monkeypatch)
         dialog.note.setText("profilometer")
         return True
     monkeypatch.setattr(cp.FilmDialog, "exec_", fake_exec)
-    panel.on_edit_film()
+    bar.on_edit_film()
+    assert panel._stale                 # hidden here: redrawn when next shown
+    panel.refresh()
 
     meas = {r["segment"]: r for r in panel.rows()}["Doping 0"]["carriers_raw_cm3"]
     assert meas == pytest.approx(2 * est)                  # half the thickness
-    assert "measured" in panel.film_label.text()
+    assert "measured" in bar.full_text
     assert panel._notes[0].startswith("film 100 nm x 1 cm2, measured 20")
-    assert panel._notes[0].endswith("(profilometer); source: Charge tab")
+    assert panel._notes[0].endswith("(profilometer); source: film bar")
     assert any("2 entries" in n for n in panel._notes)
     assert "ESTIMATE" not in panel._footnote("density", panel.steps, 0)
     history = film.read_history(run.run_folder)
@@ -367,7 +371,7 @@ def test_an_estimate_is_flagged_on_the_density_footnote(run):
 
 
 def test_a_film_size_is_copied_from_another_run(run, tmp_path, monkeypatch):
-    import gui.tabs.charge_panel as cp
+    import gui.tabs.film_bar as cp
     from spec_echem import film
     _meta(run, {"film_thickness_nm": 200.0, "film_area_cm2": 1.0})
     other = tmp_path / "20261110_cv"
@@ -378,7 +382,8 @@ def test_a_film_size_is_copied_from_another_run(run, tmp_path, monkeypatch):
                         staticmethod(lambda *a, **k: str(other)))
     monkeypatch.setattr(cp.QMessageBox, "information", staticmethod(lambda *a, **k: None))
     panel = _panel(run)
-    panel.on_copy_film()
+    run.analysis_tab.film_bar.on_copy_film()
+    panel.refresh()
     assert panel._film_entry["thickness_nm"] == 150.0
     assert panel._film_entry["source"].startswith("copied from 20261110_cv")
 
@@ -388,5 +393,6 @@ def test_an_unreadable_film_file_is_said_not_swallowed(run):
     _meta(run, {"film_thickness_nm": 200.0, "film_area_cm2": 1.0})
     film.film_path(run.run_folder).write_text("{broken")
     panel = _panel(run)
-    assert "UNREADABLE" in panel.film_label.text()
+    run.analysis_tab.film_bar.refresh()
+    assert "UNREADABLE" in run.analysis_tab.film_bar.full_text
     assert any("UNREADABLE" in n for n in panel._notes)

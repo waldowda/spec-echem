@@ -75,7 +75,7 @@ def test_a_measured_film_is_copied_from_another_run(tmp_path, folder):
     film.add_entry(folder, copy, RUN)
     entry, history = film.current(folder, RUN)
     assert entry["thickness_nm"] == 138.0 and entry["status"] == "measured"
-    assert entry["source"].startswith("copied from 20261110_cv (Charge tab)")
+    assert entry["source"].startswith("copied from 20261110_cv (film bar)")
     assert len(history) == 2
 
 
@@ -91,3 +91,34 @@ def test_a_run_that_recorded_no_film_starts_its_history_at_the_first_edit(folder
     film.add_entry(folder, film.new_entry(120.0, 1.2, "measured"), {})
     entry, history = film.current(folder, {})
     assert len(history) == 1 and entry["thickness_nm"] == 120.0
+
+
+def test_the_series_r_is_kept_beside_the_film_size_without_touching_it(tmp_path):
+    # Typed R was a widget value that reset when the app restarted; it is saved with
+    # the run (decided 2026-12-08), as its own history so neither rewrites the other.
+    import json
+    folder = tmp_path / "20261208_run"
+    folder.mkdir()
+    recorded = {"film_thickness_nm": 125.0, "film_area_cm2": 2.25,
+                "film_size_status": "estimate"}
+    assert film.series_r(folder) is None
+    film.add_series_r(folder, 850.0, recorded)
+    assert film.series_r(folder) == 850.0
+    assert [h["thickness_nm"] for h in film.read_history(folder)] == [125.0]
+    film.add_entry(folder, film.new_entry(120.0, 2.25, "measured"), recorded)
+    assert film.series_r(folder) == 850.0                  # a film edit keeps R
+    film.add_series_r(folder, 0.0)                         # back to none, on record
+    assert film.series_r(folder) is None
+    assert [h["ohm"] for h in film.read_series_r(folder)] == [850.0, None]
+    assert [h["thickness_nm"] for h in film.read_history(folder)] == [125.0, 120.0]
+    data = json.loads(film.film_path(folder).read_text())
+    assert data["version"] == film.FILM_VERSION and len(data["series_r"]) == 2
+    with pytest.raises(ValueError):
+        film.add_series_r(folder, -5.0)
+
+
+def test_a_film_file_from_before_the_series_r_still_reads(tmp_path):
+    folder = tmp_path / "20261120_run"
+    folder.mkdir()
+    film.add_entry(folder, film.new_entry(150.0, 1.6, "measured"), {})
+    assert film.series_r(folder) is None and len(film.read_history(folder)) == 1

@@ -453,8 +453,9 @@ relative to full scale. See `docs/bench-2026-10-26.md`.
 
 ## 7. Film size history — `{folder}_film.json` (2026-11-11)
 
-Written only when a film size is entered after the run (Charge tab). It never replaces
-anything: the run's `{folder}_metadata.json` keeps the values set at Start.
+Written only when a film size or a series R is entered after the run (the film bar at
+the top of Analysis; the Charge tab before 2026-12-08). It never replaces anything: the
+run's `{folder}_metadata.json` keeps the values set at Start.
 
 ```json
 {"format": "spec-echem film size", "version": 1,
@@ -463,17 +464,26 @@ anything: the run's `{folder}_metadata.json` keeps the values set at Start.
     "status": "estimate", "note": "", "source": "run metadata",
     "time": "2026-11-11T09:00:00", "build": ""},
    {"thickness_nm": 142.0, "thickness_u_nm": 5.0, "area_cm2": 1.55, "area_u_cm2": 0.02,
-    "status": "measured", "note": "profilometer", "source": "Charge tab",
-    "time": "2026-11-14T10:12:03", "build": "<build id>"}]}
+    "status": "measured", "note": "profilometer", "source": "film bar",
+    "time": "2026-11-14T10:12:03", "build": "<build id>"}],
+ "series_r": [
+   {"ohm": 850.0, "note": "", "source": "film bar",
+    "time": "2026-12-08T14:02:11", "build": "<build id>"}]}
 ```
 
 - **Entries are oldest first and never edited; the LAST one is in use.**
 - Entry 1 is the run's own values from its metadata (its `time` is the run start). A run
   from before `film_size_status` existed says `run metadata (status not recorded)`.
 - `status` is `estimate` or `measured`. An uncertainty of 0 means two significant figures.
-- `source` is `run metadata`, `Charge tab`, or `copied from <run> (...)`.
+- `source` is `run metadata`, `film bar` (`Charge tab` in files written before
+  2026-12-08), or `copied from <run> (...)`.
+- `series_r` (optional, since 2026-12-08): the series R typed for the run, its own
+  append-only list so that neither history rewrites the other; the LAST entry is in
+  use. `ohm` is a positive number, or `null` for "none" (no correction). A file
+  without the key has no R typed. Copying a film size from another run does not copy
+  its R: R belongs to the cell.
 - Thickness and area must be greater than zero. A file that cannot be read is reported
-  on the Charge tab, not ignored.
+  on the film bar and in every note that uses it, not ignored.
 
 
 ## 8. Impedance sweeps in a PITT (ER-EIS) — in the PITT's file

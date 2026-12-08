@@ -11,13 +11,13 @@ reasons beside any it objects to; nothing is hidden.
 D's series R: the step's own sweep when it determines one, else the value typed
 here, else none -- and then D is the uncorrected one, said to be a lower bound.
 
-The film size is the Charge tab's (its Edit... box), so both tabs use one value.
+The film size and series R are the Analysis film bar's, so every tab uses one value.
 """
 import pathlib
 
 import numpy as np
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
+from qtpy.QtWidgets import (QCheckBox, QComboBox, QFileDialog,
                             QHBoxLayout, QLabel, QMessageBox, QPushButton, QSplitter,
                             QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -103,23 +103,6 @@ class TitrationPanel(QWidget):
             "then sit at the same potential.")
         self.span_check.toggled.connect(self.redraw)
         row.addWidget(self.span_check)
-        # D's series-R correction for steps without a sweep (2026-12-05).
-        self.r_label = QLabel("R for steps without a sweep:", self)
-        row.addWidget(self.r_label)
-        self.r_spin = QDoubleSpinBox(self)
-        self.r_spin.setRange(0.0, 1e7)
-        self.r_spin.setDecimals(0)
-        self.r_spin.setSingleStep(100.0)
-        self.r_spin.setSuffix(" Ω")
-        self.r_spin.setSpecialValueText("none")
-        self.r_spin.setToolTip(
-            "The resistance in front of the film -- solution plus the interfacial\n"
-            "arc -- for D's correction on steps with no impedance sweep that gives\n"
-            "one. A GITT's R_off or an impedance Rs + Rct on the same film will do.\n"
-            "none: D is the uncorrected one, a LOWER bound (up to 2.3x low on the\n"
-            "first real film). A swept step always uses its own sweep.")
-        self.r_spin.editingFinished.connect(self.refresh)
-        row.addWidget(self.r_spin)
         row.addStretch()
         layout.addLayout(row)
         self._sync_options()
@@ -173,7 +156,7 @@ class TitrationPanel(QWidget):
             self._stale = True
 
     def showEvent(self, event):
-        # Always: the film size may have been edited on the Charge tab, and an
+        # Always: the film size may have been edited on the film bar, and an
         # unchanged file and film only refills the table (compute() caches).
         super().showEvent(event)
         self.refresh()
@@ -188,17 +171,17 @@ class TitrationPanel(QWidget):
         return path if path.exists() else None
 
     def _film(self):
-        """(thickness_nm, area_cm2, where), from the Charge tab's film box."""
+        """(thickness_nm, area_cm2, where), from the Analysis tab's film bar."""
         try:
-            thickness, area, _ut, _ua, where = self.tab.charge_panel._film()
+            thickness, area, _ut, _ua, where = self.tab.film_bar.film()
         except Exception:  # noqa: BLE001 -- no film size is a state, not a crash
             return 0.0, 0.0, "not set"
         return thickness, area, where
 
     def r_typed(self):
-        """The typed series R in ohms, or None."""
-        value = float(self.r_spin.value())
-        return value if value > 0 else None
+        """The series R typed on the film bar, in ohms, or None (Phase 1,
+        2026-12-08: the field moved there from this tab and is saved with the run)."""
+        return self.tab.film_bar.r_typed()
 
     def compute(self):
         """Analyse the run's PITT, unless the file, film and R are as last time."""
@@ -293,9 +276,6 @@ class TitrationPanel(QWidget):
         dqde = self.view_combo.currentData() == "dqde"
         self.head_check.setVisible(dqde)
         self.span_check.setVisible(dqde)
-        transport = self.view_combo.currentData() in ("d", "step")
-        self.r_label.setVisible(transport)
-        self.r_spin.setVisible(transport)
 
     def redraw(self, *_):
         self._sync_options()
@@ -369,7 +349,7 @@ class TitrationPanel(QWidget):
         if self.span_check.isChecked():
             parts.append("faint lines: the interval each step averages over")
         if not with_film:
-            parts.append("no film size: set it on the Charge tab for g(E)")
+            parts.append("no film size: set it on the film bar, top of Analysis, for g(E)")
         if flagged:
             parts.append(f"{flagged} step(s) ringed (reason in the table)")
         self.canvas.plot_multi_xy(curves, "Potential (V)", ylabel,
@@ -418,7 +398,7 @@ class TitrationPanel(QWidget):
             thickness = self._film_where[0] if getattr(self, "_film_where", None) else 0
             self.canvas.show_message(
                 "No step has a D." + ("" if thickness else
-                                      " D needs the film thickness (Charge tab)."))
+                                      " D needs the film thickness (film bar, top of Analysis)."))
             return
         if ring:
             curves.append(([p[0] for p in ring], [p[1] for p in ring],

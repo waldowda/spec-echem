@@ -7,7 +7,7 @@ end, and what each pulse's charge did to the absorbance (spec_echem.gitt_absorba
 The table under the plot has every number for every step, with the reasons
 beside any it objects to; nothing is hidden.
 
-The film thickness for D is the Charge tab's (its Edit... box), as the PITT tab's is.
+The film thickness for D is the Analysis film bar's, as the PITT tab's is.
 """
 import pathlib
 
@@ -143,14 +143,14 @@ class GittPanel(QWidget):
         return path if path.exists() else None
 
     def _thickness(self):
-        """(thickness_nm, where), from the Charge tab's film box."""
+        """(thickness_nm, where), from the Analysis film bar."""
         thickness, _area, where = self._film()
         return thickness, where
 
     def _film(self):
-        """(thickness_nm, area_cm2, where), from the Charge tab's film box."""
+        """(thickness_nm, area_cm2, where), from the Analysis film bar."""
         try:
-            thickness, area, _ut, _ua, where = self.tab.charge_panel._film()
+            thickness, area, _ut, _ua, where = self.tab.film_bar.film()
         except Exception:  # noqa: BLE001 -- no film size is a state, not a crash
             return 0.0, 0.0, "not set"
         return thickness, area, where
@@ -308,7 +308,7 @@ class GittPanel(QWidget):
                 and r.e_relaxed is not None]
         if not rows:
             self.canvas.show_message("No pulse has a D. D needs the film thickness "
-                                     "(Charge tab).")
+                                     "(film bar, top of Analysis).")
             return
         mid = [0.5 * (r.e_start + r.e_relaxed) for r in rows]
         curves = [(mid, [r.d for r in rows], "D, Weppner-Huggins",
@@ -370,7 +370,7 @@ class GittPanel(QWidget):
             title = "GITT: absorbance change per charge"
             foot = ("constant if every charge makes the same species; ΔA over the "
                     "whole step (pulse + relaxation)"
-                    + ("" if area else "; set the film area (Charge tab) for η"))
+                    + ("" if area else "; set the film area (film bar, top of Analysis) for η"))
         else:
             ylabel = "ΔA after the pulse (% of the step's ΔA)"
             title = "GITT: how much of the change comes after the current stops"

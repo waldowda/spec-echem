@@ -115,10 +115,10 @@ def test_compare_draws_every_technique_and_takes_added_runs(win, tmp_path):
 
 def test_compare_follows_the_typed_r(win):
     panel = win.analysis_tab.compare_panel
-    win.analysis_tab.titration_panel.r_spin.setValue(0.0)
+    win.analysis_tab.film_bar.r_spin.setValue(0.0)
     panel.refresh()
     before = {p["method"] for p in panel.points if p["quantity"] == "D"}
-    win.analysis_tab.titration_panel.r_spin.setValue(900.0)
+    win.analysis_tab.film_bar.r_spin.setValue(900.0)
     panel.refresh()
     after = {p["method"] for p in panel.points if p["quantity"] == "D"}
     assert any("lower bound" in m for m in before)

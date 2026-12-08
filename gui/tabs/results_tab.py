@@ -188,11 +188,11 @@ class ResultsTab(QWidget):
             "reading the DOS against a band or energy-level diagram.\n"
             "Unchecked gives energy horizontal, as the electrochemical DOS papers\n"
             "plot it. Same data either way; it is a transpose.")
-        # The same per-run film record the Charge tab edits -- one value, one history.
-        from gui.tabs.charge_panel import FILM_USES
+        # The same per-run film record the film bar edits -- one value, one history.
+        from gui.tabs.film_bar import FILM_USES
         self.dos_film_btn = QPushButton("Edit film…")
         self.dos_film_btn.setToolTip(
-            "Thickness and area of the loaded run's film (the Charge tab's Edit…).\n"
+            "Thickness and area of the loaded run's film (the Analysis film bar's Edit…).\n"
             + FILM_USES)
         self.dos_film_btn.clicked.connect(self.on_edit_film)
         for widget, label in ((QLabel("  DOS range:"), None), (self.dos_vmin, None),
@@ -576,14 +576,14 @@ class ResultsTab(QWidget):
 
     def _film_geometry(self):
         """(thickness_nm, area_cm2, where), the same per-run film size the Analysis
-        tabs use: the Charge tab's Edit... (the run folder's film file) first, then
+        tabs use: the film bar's Edit... (the run folder's film file) first, then
         what the run recorded, then the Parameters tab. Until 2026-11-20 this read
         only the last two, so a measured size entered on the Charge tab never
         reached the DOS here."""
-        panel = getattr(getattr(self.win, "analysis_tab", None), "charge_panel", None)
+        panel = getattr(getattr(self.win, "analysis_tab", None), "film_bar", None)
         if panel is not None:
             try:
-                thickness, area, _ut, _ua, where = panel._film()
+                thickness, area, _ut, _ua, where = panel.film()
                 return float(thickness or 0.0), float(area or 0.0), where
             except Exception:  # noqa: BLE001 -- fall back to the settings below
                 pass
@@ -596,9 +596,9 @@ class ResultsTab(QWidget):
         return float(thickness), float(area), where
 
     def on_edit_film(self):
-        """The Charge tab's film dialog, so an edit here and there is one record;
-        saving redraws this DOS (ChargePanel._add_film)."""
-        panel = getattr(getattr(self.win, "analysis_tab", None), "charge_panel", None)
+        """The film bar's dialog, so an edit here and there is one record; saving
+        redraws this DOS (FilmBar._add_film)."""
+        panel = getattr(getattr(self.win, "analysis_tab", None), "film_bar", None)
         if panel is None or getattr(self.win, "run_folder", None) is None:
             QMessageBox.information(
                 self, "No run loaded",

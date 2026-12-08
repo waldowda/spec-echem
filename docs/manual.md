@@ -100,8 +100,8 @@ data folder is self-documenting.
   saved into its metadata. They set every per-volume number: carrier and charge
   density (Charge tab), the DOS (Results, PITT tab), the GITT's D (thickness) and its
   charge-per-volume estimate. A size measured *after* a run is entered for that run,
-  not here: **Edit…** on the Charge tab or **Edit film…** beside the Results DOS.
-  Both write the same per-run record (see the Charge tab, §5).
+  not here: **Edit…** on the film bar at the top of Analysis, or **Edit film…** beside
+  the Results DOS. Both write the same per-run record (see The film bar, §5).
 - **CV** — vertices, scan rate, cycles.
 - **Doping ladder** — start, step, end. In Python mode these *drive* the run; in External
   mode the sequence file holds the real values and these are documentation. The end is a
@@ -281,7 +281,7 @@ shows for the selected segment:
 | **Spectra (all times)** | Every spectrum in the segment, colored by elapsed time. Click the plot to set the analysis wavelength — a red line marks it. |
 | **Kinetics (one wavelength)** | Absorbance against time at one wavelength. |
 | **Modulation (across the ladder)** | Absorbance at the **end** of each doping step, against potential. One point per rung, building during a run. This is the view to watch live: a film that stops modulating has stopped being worth the rest of the ladder. |
-| **Density of states (CV) — in dev.** | See Part 2. Requires a CV segment. The film size is the run's own (the Charge tab's, below), and the line under the plot says which size was used and where it came from (`measured <date>`, `ESTIMATE, provisional`, or the Parameters tab for a run that recorded none). **Edit film…** beside the DOS range opens the Charge tab's film dialog; saving redraws the DOS. |
+| **Density of states (CV) — in dev.** | See Part 2. Requires a CV segment. The film size is the run's own (the film bar's, §5), and the line under the plot says which size was used and where it came from (`measured <date>`, `ESTIMATE, provisional`, or the Parameters tab for a run that recorded none). **Edit film…** beside the DOS range opens the Charge tab's film dialog; saving redraws the DOS. |
 
 The **wavelength** box always shows the wavelength in use, as a number. With **auto**
 ticked (the default) it follows the polaron band for each segment, so the number changes
@@ -293,6 +293,41 @@ of states view, which is computed from the current alone.
 ## 5. Analysis
 
 Fitting, after a run.
+
+### The film bar
+
+One row across the top of the Analysis tab, in view whichever sub-tab is open (since
+2026-12-08; the film size was edited on the Charge tab and the R on the PITT tab).
+Everything on it is saved with the run, in `{folder}_film.json`.
+
+| Control | What it does |
+|---|---|
+| **Film** | The film size in use, in **orange** while it is an estimate and **green** once measured (red if the film file cannot be read). Hover for the full text and its history. |
+| **Edit…** | Enter a measured thickness and area, with ± and a note (e.g. "profilometer"). |
+| **Copy from run…** | Take the size already entered for another run of the same film. This run's series R is kept: it belongs to the cell. |
+| **Series R** | The resistance in front of the film, for D's correction on PITT steps with no impedance sweep that gives one (PITT tab, below). Saved with the run when you leave the box; **none** means no correction, and D is then a lower bound. |
+
+**Film size measured after the run.** Thickness and area are usually estimates at
+Start: set **Film size is: an estimate** on the Parameters tab. Every density plot and
+CSV then says *ESTIMATE (provisional)* until a measured size is entered here. Edits are
+saved beside the run in `{folder}_film.json` as a history: the first entry is the run's
+own values, each edit adds one, and the latest is used. The run's metadata is never
+changed, so what was assumed and what was measured both stay on record. **This one
+record is the run's film size everywhere**: the Charge, PITT and GITT tabs and the
+Results DOS all read it, and **Edit film…** on Results writes to it too, so an edit in
+either place redraws every view. Only per-volume numbers change: carrier and charge
+density, C per volume and g(E), the DOS, and the GITT's D. The charge, the bleach,
+C and R do not depend on film size.
+
+**Where a series R comes from.** Everything in series in front of the film: the
+solution, the ITO/FTO contact and any interfacial resistance. It need not be precise.
+In order of ease: a GITT on the same film (its **R_off**, the jump in E when the
+current switches off, over the current; "off" is switch-off, not offset); an impedance
+sweep's high-frequency intercept (Rs, or Rs + Rct with an arc); the instrument's own
+current-interrupt or a quick high-frequency EIS outside spec-echem; or, for an order of
+magnitude only, a PITT step's size over its first current peak (this reads R high,
+since 10 samples/s misses the true peak). Like the film size, R has a history in the
+file: the latest is used.
 
 **Colours mean the same thing on every Analysis tab.** Blue is doping or a PITT's
 forward leg, red is dedoping or the return leg; nothing else is red or blue. An orange
@@ -335,20 +370,8 @@ says how *fast* a film switched at each potential, this says how *much*.
 | **Equilibrium: last … s** | The end of each step. Absorbance and current are averaged over it, drift is measured over it, and its mean current is the leak (below). |
 | **move < … %** | A step is ringed if its absorbance or current still moved by more than this share of the step's whole change over that last span. |
 | **step ≥ … × tau** | ...or if the step was shorter than this many relaxation times (5 τ = 99.3% complete for a single exponential; about 96% for a stretched one with β = 0.5). Uses the Kinetics fits of absorbance and current that passed review; a step not yet fitted gets only the drift check, and the table says which checks were made. |
-| **Film size / Edit… / Copy from another run…** | The film size in use, in **orange** while it is an estimate and **green** once measured. **Edit…** enters a measured thickness and area (± and a note, e.g. "profilometer"); **Copy from another run…** takes the size already entered for another run of the same film. Hover the size for its history. The grey line under it is a reminder: the size sets every per-volume number for the run, here and on the PITT, GITT and Results tabs. |
 | **Save table (CSV)…** | Every number for every step, with the film size, A₀ and every note behind them. The plot footnote is a short version. |
 
-**Film size measured after the run.** Thickness and area are usually estimates at
-Start: set **Film size is: an estimate** on the Parameters tab. Every density plot and
-CSV then says *ESTIMATE (provisional)* until a measured size is entered here. Edits are
-saved beside the run in `{folder}_film.json` as a history: the first entry is the run's
-own values, each edit adds one, and the latest is used. The run's metadata is never
-changed, so what was assumed and what was measured both stay on record. **This one
-record is the run's film size everywhere**: the Charge, PITT and GITT tabs and the
-Results DOS all read it, and **Edit film…** on Results writes to it too, so an edit in
-either place redraws every view. Only per-volume numbers change: carrier and charge
-density, C per volume and g(E), the DOS, and the GITT's D. The charge, the bleach,
-C and R do not depend on film size.
 
 What each number is:
 
@@ -450,7 +473,7 @@ What each step's numbers mean:
   first samples back to the start of the step. It is a correction of one sign,
   so it is its own column, not part of dQ_u. **include the charge before the first
   sample** draws dQ/dE with it added; the sampled-only values stay faint behind.
-- **C = dQ/dE**, and with the film size (the Charge tab's **Film size**), C per
+- **C = dQ/dE**, and with the film size (the film bar's **Film**), C per
   volume and **g(E) = C / (e × volume)** at the energy −E, as in the CV's density of
   states. The first step has no dQ/dE (the potential before it is not known), and
   neither has the end dedope.
@@ -465,12 +488,11 @@ What each step's numbers mean:
   slows the decay, so D is corrected for it (**R_used**, **R_source**, and
   **b_ratio**: 1 means R made no difference, 0.5 means it doubled D's correction).
   R is the step's own impedance sweep, Rs + Rct of its CPE Randles fit, when the
-  sweep pins Rct down; otherwise the **R for steps without a sweep** box (shown with
-  the D and step views); otherwise none. With no R, **D** is the uncorrected value
+  sweep pins Rct down; otherwise the **Series R** on the film bar; otherwise none. With no R, **D** is the uncorrected value
   and is said to be a **lower bound**: on the 2026-12-04 film the correction raised D
   by up to 2.3×. **D_uncorr** is always there for comparison. A GITT's R_off or an
   impedance Rs + Rct on the same film is a fair value to type. D goes as L², so it
-  rests on the film thickness (Charge tab) as much as on the fit.
+  rests on the film thickness (film bar) as much as on the fit.
 
 A step a check objects to keeps its numbers, with `?` beside them in the table, a
 ring on the plot, and the reason in **reasons**: the hold reached its maximum, the
@@ -512,8 +534,8 @@ For a run with a GITT. It reads `{folder}_gitt.h5` and never changes it. Each st
 one pulse at the set current followed by its relaxation at 0 A; a rest before the
 first pulse, if the run had one, comes first and sets the starting potential. Each
 step gives one row of the table; **Save table (CSV)** writes them all, with `#` lines
-naming the run and the film thickness used. The thickness is the Charge tab's film
-size, as for every other tab.
+naming the run and the film thickness used. The thickness is the film bar's, as for
+every other tab.
 
 What each step's numbers mean (the formulas are in Part 2, *GITT — per pulse*):
 
@@ -554,7 +576,7 @@ pulse is not linear in √t (R² < 0.99), or τ is not ≪ L²/D.
 | **All steps: potential vs run time** | Every step on the run's own clock: the whole titration as one trace. |
 | **All steps: overlaid from each start** | Every step's E − E at its start, in mV, against time from the pulse: pulses that respond alike lie on top of each other. |
 | **Absorbance: bands vs charge** | As on the PITT tab, against the running charge instead of potential. |
-| **Absorbance: ΔA per charge vs potential** | Each band's ΔA over the whole step divided by the charge q. With the film area set (Charge tab) it is the coloration efficiency η = ΔA / (q/area), cm² C⁻¹; without it, ΔA per mC. |
+| **Absorbance: ΔA per charge vs potential** | Each band's ΔA over the whole step divided by the charge q. With the film area set (film bar) it is the coloration efficiency η = ΔA / (q/area), cm² C⁻¹; without it, ΔA per mC. |
 | **Absorbance: ΔA after the pulse vs potential** | The share of each step's ΔA that arrived after the current stopped, in %. |
 | **Absorbance: one step, ΔA vs time** | The chosen step's two bands from its first spectrum, with the moment the current stopped marked. |
 | **Absorbance: spectra at each step's end** | As on the PITT tab. |
@@ -625,7 +647,7 @@ D, C and R against potential from every technique on one plot (**Plot** picks wh
 
 It takes the loaded run and any others added with **Add run…** (a GITT and a PITT on
 one film are usually two runs); **Clear added** drops them. Every run is analysed with
-the Charge tab's film size and the PITT tab's typed R. Circles are GITT, squares PITT,
+the film bar's film size and series R. Circles are GITT, squares PITT,
 triangles impedance; the return leg is hollow and dashed. A point a check objects to
 is ringed, and the table under the plot has every point with its reasons. Where the
 techniques agree a number is believable; where they part, the difference is the

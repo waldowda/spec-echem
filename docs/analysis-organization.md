@@ -112,7 +112,7 @@ the rig PC at the Win11 canvas size before the next starts.
 - Lower tabs with nothing for this run: disabled, with the reason as a tooltip.
 - Also: a PITT step's interval is drawn as a faint line, not an x error bar.
 
-**Phase 1: the film bar (small–medium).**
+**Phase 1: the film bar (small–medium). BUILT 2026-12-08, awaiting the user's check.**
 - Move the film-size editor and the series R out of Charge and PITT into a bar
   across the top of Analysis. Same files, same behaviour (`{folder}_film.json`, the
   typed R); only the place changes.
