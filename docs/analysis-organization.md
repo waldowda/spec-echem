@@ -116,6 +116,9 @@ the rig PC at the Win11 canvas size before the next starts.
 **Phase 2: experiment tabs (medium).**
 - Analysis sub-tabs become CV, Ladder, PITT, GITT, Film. The transient fit area moves
   into Ladder; Impedance becomes part of PITT (its sweeps are PITT steps).
+- Keep every tab within a laptop's width (~900 px of controls). Today the Fit area's
+  five buttons beside its table set the Analysis tab at ~1000 px, just past a laptop
+  window on the Mac; rework that row when the fit area moves, not by stacking it.
 - Compare becomes Film.
 - Results is renamed Data and keeps spectra and echem only.
 
