@@ -139,9 +139,10 @@ the rig PC at the Win11 canvas size before the next starts.
      PITT and Compare; the width test still passes. Mutation-checked.
   7. **Docs.** Manual (Analysis section), CHANGELOG, this section marked BUILT.
 
-  *Open for the user:* the typed R is not saved today (it resets when the app
-  restarts). Same behaviour says keep it so; saving it in `{folder}_film.json` beside
-  the film size would make it per-run like the film. Decide before building.
+  *Decided (the user, 2026-12-08):* the typed R is SAVED in `{folder}_film.json`
+  beside the film size, as part of the same history (it was a widget value that reset
+  when the app restarted). It describes the same film and cell, so it is per-run like
+  the film.
 
 **Phase 2: experiment tabs (medium).**
 - Analysis sub-tabs become CV, Ladder, PITT, GITT, Film. The transient fit area moves
