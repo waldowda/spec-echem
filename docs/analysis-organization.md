@@ -4,6 +4,7 @@ Written 2026-12-07, after the PITT, GITT, Impedance, Compare and GITT Absorbance
 views were added in quick succession. Each was built where it was easiest to put it
 at the time; together they no longer have one organizing idea. This note reviews the
 layout as it stands and proposes a reorganization in phases. Nothing here is built.
+§6 adds one change on the setup side (the run folder), agreed with the user.
 
 ## 1. What is where today
 
@@ -143,3 +144,32 @@ the run contains, its film, its concerns) as the first thing the Analysis tab sh
 Recommendation: Phases 0 and 1 before v0.4.0 (they fix real confusion without
 moving much); Phases 2–3 after the release, once the new film's data has shown which
 views get used.
+
+## 6. The setup side: the run folder first (agreed 2026-12-07)
+
+**The problem.** The save location and the folder name are on the Parameters tab, but
+the Instrument tab needs them first: Save Dark and Save Reference write into `darks/`
+and `refs/` under the save location. The user's order at the bench is connect the
+spectrometer, connect the potentiostat, then go to Parameters to set the day's folder,
+then back to Instrument for the dark and reference.
+
+**The change.** Move the save location, the folder name and its Today button out of
+the Parameters tab into a **folder bar above all the tabs**, set first and visible on
+every tab, including Run, where it matters most to see where data will go. It is the
+setup side's version of the Analysis film bar (rule 2 of §3): one setting several tabs
+depend on, in one visible place.
+
+**What stays the same:**
+- The folder hierarchy. The folder is usually one per day (sometimes one per film);
+  `darks/` and `refs/` stay under the save location, beside the run folders, and Save
+  Dark/Reference keep their per-day serial names.
+- Opening a saved reference, which saves taking the sample out for the blank and
+  putting it back.
+- The settings keys (`data_root`, `data_folder`) and the run metadata. Load Settings
+  still fills the bar from a file.
+- Every run still records its own dark and reference (spectra columns 3 and 4, and the
+  `.h5`), so the saved copies are for reuse, not the record.
+
+**When.** Small and independent of the Analysis phases; it can go before v0.4.0. Check
+it at the Win11 canvas size and a laptop width, like the rest.
+
