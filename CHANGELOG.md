@@ -11,6 +11,13 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — Analysis sub-tabs with nothing for the run are greyed out (2026-12-07)
+
+Phase 0, third part. Kinetics, Charge, PITT, GITT and Impedance are disabled, never
+removed, when the run has nothing for them, with a tooltip saying what would fill each.
+They follow the run's segments, registered at Start, so a running PITT's tab is open
+before its first step is saved. Compare, which works across runs, is always open.
+
 ### Changed — one style table, and a PITT step's interval no longer looks like an x error (2026-12-07)
 
 Phase 0 of `docs/analysis-organization.md`, first part. Every Analysis panel now

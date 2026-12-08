@@ -4185,3 +4185,42 @@ def test_every_panel_draws_with_the_one_style_table():
         styles.MODEL_COLORS.values())
     assert impedance_panel.COLORS is styles.MODEL_COLORS
     assert compare_panel.MARKERS is styles.METHOD_MARKERS
+
+
+def test_analysis_sub_tabs_with_nothing_for_this_run_are_greyed_with_a_reason(window):
+    # Every tab showed for every run, and a reader clicked through empty ones to
+    # find the run's analysis (Phase 0, 2026-12-07). Disabled, never removed.
+    from spec_echem.experiment import Segment
+    from spec_echem.data import DATA_TYPE_DOPING, DATA_TYPE_GITT, DATA_TYPE_PITT
+    tab = window.analysis_tab
+    tabs = tab.lower_tabs
+    names = [tabs.tabText(i) for i in range(tabs.count())]
+
+    def seg(label, data_type):
+        return Segment(label=label, data_type=data_type, run_number=0,
+                       num_points=0, delta_time=0.0, trigger=False)
+
+    def state():
+        return {n: tabs.isTabEnabled(i) for i, n in enumerate(names)}
+
+    tab.refresh_segments()                                  # nothing loaded
+    assert all(state().values())
+
+    tabs.setCurrentIndex(names.index("Charge"))
+    window.segments_by_label = {"GITT": seg("GITT", DATA_TYPE_GITT)}
+    tab.refresh_segments()
+    assert state() == {"Kinetics": False, "Charge": False, "PITT": False,
+                       "GITT": True, "Impedance": False, "Compare": True}
+    assert tabs.tabToolTip(names.index("PITT")) == "This run has no PITT staircase."
+    assert tabs.tabToolTip(names.index("GITT")) == ""
+    assert tabs.isTabEnabled(tabs.currentIndex())          # moved off Charge
+
+    window.segments_by_label = {"Doping 0": seg("Doping 0", DATA_TYPE_DOPING),
+                                "PITT": seg("PITT", DATA_TYPE_PITT)}
+    window.settings["pitt_eis_enabled"] = False
+    tab.refresh_segments()
+    assert state() == {"Kinetics": True, "Charge": True, "PITT": True,
+                       "GITT": False, "Impedance": False, "Compare": True}
+    window.settings["pitt_eis_enabled"] = True
+    tab.refresh_segments()
+    assert state()["Impedance"]

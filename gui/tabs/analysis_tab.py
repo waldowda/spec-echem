@@ -756,6 +756,7 @@ class AnalysisTab(QWidget):
         # neither sits among the steps or is fitted by Fit all.
         for text, label in aside:
             self.segment_combo.addItem(text, label)
+        self._sync_lower_tabs()
         if previous:
             i = self.segment_combo.findData(previous)
             if i >= 0:
@@ -897,6 +898,44 @@ class AnalysisTab(QWidget):
             return {}
 
     # --- actions ---------------------------------------------------------
+
+    # Why a lower tab is greyed for this run: what would fill it.
+    LOWER_TAB_NEEDS = {
+        "Kinetics": "This run has no doping/dedoping ladder or PITT to fit.",
+        "Charge": "This run has no doping/dedoping ladder.",
+        "PITT": "This run has no PITT staircase.",
+        "GITT": "This run has no GITT.",
+        "Impedance": "This run has no impedance sweeps: they come from a PITT "
+                     "with its impedance box ticked.",
+    }
+
+    def _sync_lower_tabs(self):
+        """Grey out the lower tabs this run has nothing for (Phase 0, 2026-12-07).
+
+        Disabled, not removed, so the layout never jumps; the tooltip says what
+        would fill each. Follows the run's segments, which a run registers at
+        Start, so a PITT tab is live while its first step is still running. With
+        no data set every tab stays open. Compare works across runs: always open.
+        """
+        types = {seg.data_type for seg in self.win.segments_by_label.values()}
+        ladder = bool(types & {DATA_TYPE_DOPING, DATA_TYPE_DEDOPING})
+        pitt = DATA_TYPE_PITT in types
+        # A run recorded before the impedance box existed may still have sweeps;
+        # the tab itself says when it finds none.
+        eis = pitt and bool(self.win.label_settings().get("pitt_eis_enabled", True))
+        has = {"Kinetics": ladder or pitt, "Charge": ladder, "PITT": pitt,
+               "GITT": DATA_TYPE_GITT in types, "Impedance": eis}
+        tabs = self.lower_tabs
+        for i in range(tabs.count()):
+            name = tabs.tabText(i)
+            on = not types or has.get(name, True)
+            tabs.setTabEnabled(i, on)
+            tabs.setTabToolTip(i, "" if on else self.LOWER_TAB_NEEDS[name])
+        if not tabs.isTabEnabled(tabs.currentIndex()):
+            for i in range(tabs.count()):
+                if tabs.isTabEnabled(i):
+                    tabs.setCurrentIndex(i)
+                    break
 
     def reset_for_new_run(self):
         """Forget everything the PREVIOUS run put here.

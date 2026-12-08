@@ -302,6 +302,11 @@ PITT and shows direction by line and marker (below). A GITT's two bands are purp
 (rises most) and ochre (falls most); the impedance models are purple, ochre, green and
 gray.
 
+**Tabs with nothing for this run are greyed out.** Hover one for what would fill it (a
+GITT run greys Kinetics, Charge, PITT and Impedance, for example). They follow the run's
+plan, so a PITT tab is open from Start, before its first step is saved. Compare is
+always open: it works across runs.
+
 | Control | Purpose |
 |---|---|
 | **Segment** | Which step to fit. Shows its potential; a dedoping step also shows the potential it was doped to first, e.g. `Dedoping 4 (−0.500 V after +0.600 V)`, since every dedoping step shares one potential. CVs are not offered — a sweep has no single transient. |
