@@ -112,7 +112,12 @@ The CHANGELOG says what shipped; git log says when.
       v0.4.0 can wait (§5). Order: Phases 0 and 1, the user checks them, then 2 and 3,
       then Band Fits into Ladder. **Phases 0 and 1 BUILT and checked (2026-12-08);
       Phase 2 BUILT 2026-12-09 (decisions: Fits shared, band under the fit,
-      "Rs (switch-off)"), NOT YET COMMITTED; the user checks it, then Phase 3.**
+      "Rs (switch-off)"), committed locally `03fbb2d`, not pushed; checked and liked by
+      the user 2026-12-09; next Phase 3 (with a log/linear DOS toggle).**
+- [ ] **Log/linear toggles on the other log-axis plots** (bonus, the user 2026-12-09):
+      the plots with a log axis are in band_tab, gitt_panel, impedance_panel,
+      staircase_draw and titration_panel. Look at each one and add a toggle only
+      where a linear axis shows something the log one hides.
 - [ ] **The `fast-tau-check` branch** (`9daaee6`, built 2026-10-03, not merged). On real
       data it flags 2.5% of biexp fits, nearly all in the first steps of one run, and it
       flags the whole fit though the slow tau may be fine. Merge as is; flag only the

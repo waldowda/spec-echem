@@ -218,6 +218,10 @@ the selected fit is.
 
 **Phase 3: the CV analysis and the cross-check (medium).**
 - The DOS moves from Results into CV, with its scan-rate series.
+- A log/linear toggle on the DOS's y axis (the user, 2026-12-09). Log stays the
+  default (a DOS spans orders of magnitude and a Gaussian is a parabola there);
+  linear shows the shape near the peak and keeps the non-positive points that the
+  log axis drops (today it only counts them).
 - The Film tab adds the CV DOS beside PITT dQ/dE and GITT C (the cross-check).
 
 **Phase 4 (later, optional):** Band Fits as a Ladder sub-tab; a run overview (what
