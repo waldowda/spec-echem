@@ -110,8 +110,8 @@ The CHANGELOG says what shipped; git log says when.
       Fits' place; which phases before v0.4.0 (recommended: 0 and 1). Decided
       2026-12-07: experiment-first, Results viewer only, Band Fits into Ladder,
       v0.4.0 can wait (§5). Order: Phases 0 and 1, the user checks them, then 2 and 3,
-      then Band Fits into Ladder. **Phases 0 and 1 BUILT (2026-12-08); next: the
-      user's check on the rig and the laptop, then Phase 2.**
+      then Band Fits into Ladder. **Phases 0 and 1 BUILT and checked (2026-12-08);
+      next: Phase 2.**
 - [ ] **The `fast-tau-check` branch** (`9daaee6`, built 2026-10-03, not merged). On real
       data it flags 2.5% of biexp fits, nearly all in the first steps of one run, and it
       flags the whole fit though the slow tau may be fine. Merge as is; flag only the
