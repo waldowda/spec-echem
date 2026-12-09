@@ -144,14 +144,62 @@ the rig PC at the Win11 canvas size before the next starts.
   when the app restarted). It describes the same film and cell, so it is per-run like
   the film.
 
-**Phase 2: experiment tabs (medium).**
-- Analysis sub-tabs become CV, Ladder, PITT, GITT, Film. The transient fit area moves
-  into Ladder; Impedance becomes part of PITT (its sweeps are PITT steps).
-- Keep every tab within a laptop's width (~900 px of controls). Today the Fit area's
-  five buttons beside its table set the Analysis tab at ~1000 px, just past a laptop
-  window on the Mac; rework that row when the fit area moves, not by stacking it.
-- Compare becomes Film.
-- Results is renamed Data and keeps spectra and echem only.
+**Phase 2: one figure per sub-tab (medium–large). PROPOSED 2026-12-08.**
+
+The user's observation (2026-12-08): the Analysis tab always has two figures, the
+transient fit on top and a sub-tab below, though most sub-tabs (GITT, Impedance,
+Compare) never use the top one. Their suggestion: the absorbance-fitting work in the
+first sub-tab, perhaps with Band Fits, and the lower area's views in the others.
+
+*The rule this gives:* **fitting one step's response in time lives in one place,
+Fits; everything drawn across steps lives in its experiment's tab.** Fits is shared,
+like the film bar, because ladder steps and PITT steps are both fitted there (and GITT
+relaxations could be later); putting it inside Ladder would mean a second copy for the
+PITT. Each sub-tab then has one figure (Fits two, both about the same step), which
+gives every plot the full height on a laptop.
+
+```
+Analysis   [film bar: film size, Edit…, Copy from run…, Series R]
+  Fits    | Ladder | PITT | GITT | CV | Film
+  Fits:   segment, model, window, wavelength; one row of buttons above the fit table
+          top:    the step's trace and its fit (absorbance, current, charge) - today's
+                  upper area
+          bottom: tau vs wavelength for the SAME step (today's Band Fits, one segment)
+  Ladder: Kinetics (tau, mean tau, beta, ratio) | Charge | Optical (bleach,
+          modulation from Results) | Band (tau vs wavelength, every step)
+  PITT:   today's PITT views + Impedance (one sweep / all sweeps)
+  GITT:   unchanged
+  CV:     placeholder until Phase 3 moves the DOS here
+  Film:   today's Compare
+Data (was Results): spectra, one-wavelength kinetics, echem; nothing derived
+Band Fits top-level tab: gone (its two halves are in Fits and Ladder)
+```
+
+Navigation between the two halves of what used to be on one screen: clicking a point
+on Ladder's Kinetics opens Fits on that step and trace; Fits says which Ladder point
+the selected fit is.
+
+*Steps, each shipped and checked on its own:*
+- **2a. Fits.** The upper area becomes the first sub-tab; the others become siblings
+  of it. Its five buttons move from beside the table to one row above it, which is
+  what holds the tab at ~1000 px today. Kinetics-point click → Fits.
+- **2b. Band fits in.** One segment's tau vs wavelength under the fit in Fits; the
+  whole-ladder strip as Ladder's Band view; the top-level Band Fits tab removed. This
+  pulls Phase 4's "Band Fits into Ladder" forward.
+- **2c. Ladder.** Kinetics and Charge become one Ladder tab with a grouped selector;
+  Modulation moves in from Results.
+- **2d. PITT absorbs Impedance; Compare becomes Film; R_off is renamed** (it reads as
+  "offset"; it is the jump at switch-off, the series R).
+- **2e. Results becomes Data**, a viewer: spectra, one-wavelength kinetics, echem.
+  The DOS stays there, marked, until Phase 3 moves it to CV.
+
+*Decisions for the user before 2a:*
+1. Fits as a shared first sub-tab (recommended), or inside Ladder.
+2. In Fits, one step's band fit as a second plot under the trace fit (recommended:
+   the band fit was moved to a tab so both could be seen at once), or a switch
+   between the two.
+3. R_off's new name: **Rs (switch-off)** (recommended: it is the series R, and the
+   impedance tab already calls the same thing Rs), or another.
 
 **Phase 3: the CV analysis and the cross-check (medium).**
 - The DOS moves from Results into CV, with its scan-rate series.
