@@ -94,9 +94,9 @@ def test_no_button_under_a_plot_still_says_save_figure(win):
     from gui.widgets.figure_dialog import EXPORT_LABEL
     texts = [b.text() for b in win.findChildren(QPushButton)]
     assert not any(t.startswith("Save figure") for t in texts)
-    # Results x2, Analysis x7 (fit, Kinetics, Charge, PITT, GITT, Impedance,
-    # Compare), Band fits x1.
-    assert texts.count(EXPORT_LABEL) == 10
+    # Data x2, Analysis x10 (fit, step band, Kinetics, Charge, Modulation, Band,
+    # PITT, GITT, Impedance, Film).
+    assert texts.count(EXPORT_LABEL) == 12
     tips = {b.toolTip() for b in win.findChildren(QPushButton) if b.text() == EXPORT_LABEL}
     assert len(tips) == 1 and "CSV" in tips.pop()
 

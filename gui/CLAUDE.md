@@ -15,7 +15,7 @@ bullets predate Python Gamry mode and the live plot, so check them against the c
   ever wanted, throttled redraw (2–5 Hz) of in-memory data stays well within matplotlib's range —
   PyQtGraph would only be needed for 30–60 Hz rendering, which human monitoring never requires.
 - **PySide6 version pin:** when migrating, pin below 6.9.1 (active regressions in 6.9.x)
-- **UI pattern:** tabbed layout (6 tabs: Instrument, Parameters, Run, Results, Analysis, Band Fits), not QWizard.
+- **UI pattern:** tabbed layout (5 tabs: Instrument, Parameters, Run, Data, Analysis; Analysis has sub-tabs Fits | Ladder | PITT | GITT | CV | Film, see docs/analysis-organization.md), not QWizard.
 - **Architecture:** thin GUI over current workflow first; swap in EchemToolkitPy backend later.
   Threading: worker-object + `moveToThread()` (not QThread subclass).
 - **Potentiostat status (phase-aware):** keep a potentiostat status indicator in the layout, but in

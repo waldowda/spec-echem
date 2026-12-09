@@ -1,5 +1,7 @@
 """
-Tab 6 — Band Fits.
+Band fits: Analysis > Ladder > Band (a top-level tab, "6. Band Fits", until
+2026-12-09). One step's band is also drawn under its fit on Analysis > Fits
+(gui/tabs/step_band.py), with the same drawing (draw_band).
 
 Fit the transient at EVERY wavelength in a range, for one segment or for the whole
 ladder. A relaxation time that VARIES across an absorption band says the band is not
@@ -75,6 +77,108 @@ def _tilt_if_crowded(ax, n_rungs, limit=7):
         for label in ax.get_xticklabels():
             label.set_rotation(45)
             label.set_ha("right")
+
+SIGN_NOTE = ("shaded: the two prefactors differ in SIGN there — competing "
+             "processes (e.g. a bipolaron taking absorbance from the polaron), "
+             "or a poor fit")
+
+
+def sign_runs(wl, flagged):
+    """Contiguous [lo, hi] wavelength runs where the prefactors differ in sign.
+
+    Runs rather than per-point marks: a competing process occupies a BAND, and
+    100 individual glyphs would say the same thing less clearly.
+    """
+    runs, start = [], None
+    for i, bad in enumerate(list(flagged) + [False]):
+        if bad and start is None:
+            start = i
+        elif not bad and start is not None:
+            lo, hi = wl[start], wl[i - 1]
+            half = (wl[1] - wl[0]) / 2.0 if len(wl) > 1 else 0.5
+            runs.append((lo - half, hi + half))
+            start = None
+    return runs
+
+
+def window_text(window):
+    """'whole segment' or '1.0–20.0 s' for a (start, stop) fit window."""
+    start, stop = window if window is not None else (None, None)
+    if start is None and stop is None:
+        return "whole segment"
+    return f"{start if start is not None else 'start'}–" \
+           f"{stop if stop is not None else 'end'} s"
+
+
+def beta_twin(canvas, x, beta, ok):
+    """beta on its own right axis: dimensionless and 0-1, so sharing the tau
+    axis would flatten it or push tau off the top. fig.clear() drops the twin on
+    each redraw, so they cannot accumulate."""
+    good = ok & np.isfinite(beta)
+    if not np.any(good):
+        return
+    ax2 = canvas.ax.twinx()
+    ax2.plot(np.asarray(x)[good], beta[good], color="#2ca02c", lw=1.0,
+             marker="s", markersize=3)
+    ax2.set_ylabel("beta (stretch exponent)", color="#2ca02c")
+    ax2.tick_params(axis="y", labelcolor="#2ca02c")
+    ax2.set_ylim(0, 1.05)
+    canvas.draw_idle()
+
+
+def draw_band(canvas, band, label, window_label):
+    """tau against wavelength for ONE segment's BandFit, onto `canvas`.
+
+    Shared by the Fits tab (the step on screen) and the Ladder's Band view (one
+    rung of Fit all segments), so the two cannot draw the same band differently.
+    Returns the sign-flip note ("" when there is none), or None when nothing in
+    the band produced a fit (a message is shown instead).
+    """
+    frame = band.table()
+    wl = frame["wavelength_nm"].to_numpy()
+    ok = frame["ok"].to_numpy(dtype=bool)
+    model = band.model
+
+    series = []
+    for column, name in BAND_CURVES.get(model, BAND_CURVES["exp"]):
+        if column not in frame:
+            continue
+        y = frame[column].to_numpy(dtype=float)
+        good = ok & np.isfinite(y)
+        if np.any(good):
+            series.append((wl[good], y[good], name,
+                           {"marker": "o", "markersize": 3.5}))
+    primary = BAND_PRIMARY.get(model, "tau")
+    if primary in frame:
+        y = frame[primary].to_numpy(dtype=float)
+        bad = (~ok) & np.isfinite(y)
+        if np.any(bad):
+            series.append((wl[bad], y[bad], "needs review",
+                           {"marker": "o", "markersize": 4, "linestyle": "none",
+                            "markerfacecolor": "none"}))
+    if not series:
+        canvas.show_message("No wavelength in this band produced a fit.")
+        return None
+    flagged = (frame["mixed_signs"].to_numpy(dtype=bool)
+               if "mixed_signs" in frame else np.zeros(len(frame), dtype=bool))
+    runs = sign_runs(wl, ok & flagged)
+    note = ""
+    if runs:
+        spans = ", ".join(f"{lo:.0f}-{hi:.0f} nm" for lo, hi in runs)
+        note = (f"{SIGN_NOTE}: {int((ok & flagged).sum())} of "
+                f"{int(ok.sum())} fitted wavelengths, {spans}")
+    canvas.plot_multi_xy(
+        series, "Wavelength (nm)", "tau (s)",
+        title=f"{label} — tau vs wavelength  ({model}, {window_label})")
+    # NOT shaded here (2026-10-02). On a single segment the wavelengths that
+    # flip are usually most of the band, so the tint covers the whole plot and
+    # says nothing; the count below the graph says it in words instead. The
+    # LADDER is where it earns its place -- there it marks which rungs, out of
+    # several, have crossed over.
+    if model == "stretched" and "beta" in frame:
+        beta_twin(canvas, wl, frame["beta"].to_numpy(dtype=float), ok)
+    return note
+
 
 class BandTab(QWidget):
     def __init__(self, main_window):
@@ -598,94 +702,24 @@ class BandTab(QWidget):
     SIGN_SHADE = "#e07b00"
     SIGN_ALPHA = 0.12
 
-    @staticmethod
-    def _sign_runs(wl, flagged):
-        """Contiguous [lo, hi] wavelength runs where the prefactors differ in sign.
-
-        Runs rather than per-point marks: a competing process occupies a BAND, and
-        100 individual glyphs would say the same thing less clearly.
-        """
-        runs, start = [], None
-        for i, bad in enumerate(list(flagged) + [False]):
-            if bad and start is None:
-                start = i
-            elif not bad and start is not None:
-                lo, hi = wl[start], wl[i - 1]
-                half = (wl[1] - wl[0]) / 2.0 if len(wl) > 1 else 0.5
-                runs.append((lo - half, hi + half))
-                start = None
-        return runs
-
-    SIGN_NOTE = ("shaded: the two prefactors differ in SIGN there — competing "
-                 "processes (e.g. a bipolaron taking absorbance from the polaron), "
-                 "or a poor fit")
+    _sign_runs = staticmethod(sign_runs)
+    SIGN_NOTE = SIGN_NOTE
 
     def _draw_one(self, label):
         """tau against wavelength for a single segment."""
-        frame = self._band.table()
-        wl = frame["wavelength_nm"].to_numpy()
-        ok = frame["ok"].to_numpy(dtype=bool)
-        model = self._band.model
         self._shown_label = label
-
-        series = []
-        for column, name in self._curves_for(model):
-            if column not in frame:
-                continue
-            y = frame[column].to_numpy(dtype=float)
-            good = ok & np.isfinite(y)
-            if np.any(good):
-                series.append((wl[good], y[good], name,
-                               {"marker": "o", "markersize": 3.5}))
-        primary = BAND_PRIMARY.get(model, "tau")
-        if primary in frame:
-            y = frame[primary].to_numpy(dtype=float)
-            bad = (~ok) & np.isfinite(y)
-            if np.any(bad):
-                series.append((wl[bad], y[bad], "needs review",
-                               {"marker": "o", "markersize": 4, "linestyle": "none",
-                                "markerfacecolor": "none"}))
-        if not series:
-            self.canvas.show_message("No wavelength in this band produced a fit.")
+        note = draw_band(self.canvas, self._band, label,
+                         self._window_text(self._band_window))
+        if note is None:
             return
-        flagged = (frame["mixed_signs"].to_numpy(dtype=bool)
-                   if "mixed_signs" in frame else np.zeros(len(frame), dtype=bool))
-        runs = self._sign_runs(wl, ok & flagged)
-        self._sign_note = ""
-        if runs:
-            spans = ", ".join(f"{lo:.0f}-{hi:.0f} nm" for lo, hi in runs)
-            self._sign_note = (f"{self.SIGN_NOTE}: {int((ok & flagged).sum())} of "
-                               f"{int(ok.sum())} fitted wavelengths, {spans}")
-        self.canvas.plot_multi_xy(
-            series, "Wavelength (nm)", "tau (s)",
-            title=f"{label} — tau vs wavelength  "
-                  f"({model}, {self._window_text(self._band_window)})")
-        # NOT shaded here (2026-10-02). On a single segment the wavelengths that
-        # flip are usually most of the band, so the tint covers the whole plot and
-        # says nothing; the count below the graph says it in words instead. The
-        # LADDER is where it earns its place -- there it marks which rungs, out of
-        # several, have crossed over.
-        if model == "stretched" and "beta" in frame:
-            self._beta_twin(wl, frame["beta"].to_numpy(dtype=float), ok)
+        self._sign_note = note
         # Registered as ONE composition: the beta axis is added after the recorded
         # call, so exporting the recorded call alone would drop it.
         self.canvas.record_draw(lambda: self._draw_one(label),
                                 lambda: self._band.table() if self._band else None)
 
     def _beta_twin(self, x, beta, ok):
-        """beta on its own right axis: dimensionless and 0-1, so sharing the tau
-        axis would flatten it or push tau off the top. fig.clear() drops the twin on
-        each redraw, so they cannot accumulate."""
-        good = ok & np.isfinite(beta)
-        if not np.any(good):
-            return
-        ax2 = self.canvas.ax.twinx()
-        ax2.plot(np.asarray(x)[good], beta[good], color="#2ca02c", lw=1.0,
-                 marker="s", markersize=3)
-        ax2.set_ylabel("beta (stretch exponent)", color="#2ca02c")
-        ax2.tick_params(axis="y", labelcolor="#2ca02c")
-        ax2.set_ylim(0, 1.05)
-        self.canvas.draw_idle()
+        beta_twin(self.canvas, x, beta, ok)
 
     def _fit_conditions(self, band):
         """'740-860 nm, 0.0-20.0 s' -- read from the FIT, not from the controls.
@@ -974,11 +1008,7 @@ class BandTab(QWidget):
         return offscreen
 
     def _window_text(self, window=None):
-        start, stop = window if window is not None else self._window()
-        if start is None and stop is None:
-            return "whole segment"
-        return f"{start if start is not None else 'start'}–" \
-               f"{stop if stop is not None else 'end'} s"
+        return window_text(window if window is not None else self._window())
 
     # --- table and export -----------------------------------------------
 

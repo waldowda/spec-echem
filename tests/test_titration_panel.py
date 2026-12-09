@@ -61,10 +61,21 @@ def _panel(w):
     return panel
 
 
-def test_it_sits_beside_kinetics_and_charge(win):
-    tabs = win.analysis_tab.lower_tabs
-    assert [tabs.tabText(i) for i in range(tabs.count())] == [
-        "Kinetics", "Charge", "PITT", "GITT", "Impedance", "Compare"]
+def test_the_analysis_sub_tabs_are_one_per_experiment_with_fits_first(win):
+    """Phase 2 (2026-12-09): one step's fit is shared; every plot across steps is
+    in its experiment's tab, the PITT's impedance inside the PITT."""
+    tab = win.analysis_tab
+
+    def names(tabs):
+        return [tabs.tabText(i) for i in range(tabs.count())]
+
+    assert names(tab.sub_tabs) == ["Fits", "Ladder", "PITT", "GITT", "CV", "Film"]
+    assert names(tab.ladder_tabs) == ["Kinetics", "Charge", "Modulation", "Band"]
+    assert names(tab.pitt_tabs) == ["Steps", "Impedance"]
+    assert tab.pitt_tabs.widget(0) is tab.titration_panel
+    assert tab.ladder_tabs.widget(3) is win.band_tab
+    assert [win.tabs.tabText(i) for i in range(win.tabs.count())] == [
+        "1. Instrument", "2. Parameters", "3. Run", "4. Data", "5. Analysis"]
 
 
 def test_the_table_has_a_row_per_step_and_the_rc_capacitance(win):

@@ -27,7 +27,6 @@ from gui.tabs.parameters_tab import ParametersTab
 from gui.tabs.run_tab import RunTab
 from gui.tabs.results_tab import ResultsTab
 from gui.tabs.analysis_tab import AnalysisTab
-from gui.tabs.band_tab import BandTab
 from gui.widgets.manual_dialog import open_manual
 
 
@@ -88,14 +87,17 @@ class MainWindow(QMainWindow):
         self.run_tab = RunTab(self)
         self.results_tab = ResultsTab(self)
         self.analysis_tab = AnalysisTab(self)
-        self.band_tab = BandTab(self)
+        # Band fits live in Analysis now: one step's under its fit (Fits), every
+        # step's in Ladder > Band (2026-12-09). The name is kept for the callers.
+        self.band_tab = self.analysis_tab.band_panel
 
         self.tabs.addTab(self.instrument_tab, "1. Instrument")
         self.tabs.addTab(self.parameters_tab, "2. Parameters")
         self.tabs.addTab(self.run_tab, "3. Run")
-        self.tabs.addTab(self.results_tab, "4. Results")
+        # A viewer (2026-12-09, was Results): spectra, kinetics at one wavelength
+        # and the echem. What is derived across steps is in Analysis.
+        self.tabs.addTab(self.results_tab, "4. Data")
         self.tabs.addTab(self.analysis_tab, "5. Analysis")
-        self.tabs.addTab(self.band_tab, "6. Band Fits")
         # The manual, one click from every tab (2026-11-08: unreachable from the app).
         # Beside it, the data set on screen (2026-11-08: tabs 4-6 never said which run).
         # Both kept compact (no vertical padding, a tool button): the macOS style sizes
@@ -151,7 +153,7 @@ class MainWindow(QMainWindow):
             # Middle-elided past 32 characters so the tabs keep their room.
             short = name if len(name) <= 32 else name[:15] + "…" + name[-16:]
             text = "{}: {}".format(state, short)
-            tip = "Data set shown on the Results, Analysis and Band Fits tabs:\n{}".format(
+            tip = "Data set shown on the Data and Analysis tabs:\n{}".format(
                 folder)
             self.setWindowTitle("{} — {}".format(self._base_title, name))
         fg, bg = self.DATASET_STYLES.get(state, self.DATASET_STYLES[None])

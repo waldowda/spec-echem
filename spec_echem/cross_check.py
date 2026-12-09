@@ -13,7 +13,7 @@ believable, and where they part the difference says something:
      PITT          dQ/dE per step (with the extrapolated head when there is one)
      impedance     C' at the lowest frequency (a LOWER bound unless its plateau is
                    reached) and the transmission line's C_chem
-  R  GITT          the switch-off step at each pulse's end (R_off)
+  R  GITT          the switch-off step at each pulse's end, Rs (switch-off)
      impedance     Rs + Rct of the CPE Randles fit
 
 Every point is returned, with `flagged` and the reasons, as everywhere else: the
@@ -49,7 +49,8 @@ def gitt_points(results, run=""):
         if r.c is not None:
             out.append(_point("C", "GITT", run, e, r.c, reasons=reasons))
         if r.r_off is not None:
-            out.append(_point("R", "GITT R_off", run, e, r.r_off, reasons=reasons))
+            out.append(_point("R", "GITT Rs (switch-off)", run, e, r.r_off,
+                              reasons=reasons))
     return out
 
 

@@ -27,7 +27,7 @@ FILM_USES = ("Sets every per-volume number for this run: carrier and charge "
 
 R_TIP = ("The resistance in front of the film -- solution plus the interfacial\n"
          "arc -- for D's correction on PITT steps with no impedance sweep that\n"
-         "gives one. A GITT's R_off (the jump in E when the current switches off,\n"
+         "gives one. A GITT's Rs (switch-off) (the jump in E when the current stops,\n"
          "over the current) or an impedance Rs + Rct on the same film will do.\n"
          "none: D is the uncorrected one, a LOWER bound (up to 2.3x low on the\n"
          "first real film). A swept step always uses its own sweep.\n"

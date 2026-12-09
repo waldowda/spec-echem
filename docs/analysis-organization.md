@@ -144,7 +144,7 @@ the rig PC at the Win11 canvas size before the next starts.
   when the app restarted). It describes the same film and cell, so it is per-run like
   the film.
 
-**Phase 2: one figure per sub-tab (medium–large). PROPOSED 2026-12-08.**
+**Phase 2: one figure per sub-tab (medium–large). PROPOSED 2026-12-08; BUILT 2026-12-09, all five steps at once, awaiting the user's check.**
 
 The user's observation (2026-12-08): the Analysis tab always has two figures, the
 transient fit on top and a sub-tab below, though most sub-tabs (GITT, Impedance,
@@ -200,6 +200,21 @@ the selected fit is.
    between the two.
 3. R_off's new name: **Rs (switch-off)** (recommended: it is the series R, and the
    impedance tab already calls the same thing Rs), or another.
+
+*Decided (the user, 2026-12-09):* all three as recommended.
+
+*As built (2026-12-09):*
+- The Ladder's band view is the former Band Fits tab, moved whole (`win.band_tab`
+  still names it). Its own segment selector and Fit this segment stay, for looking at
+  one rung after Fit all segments; the Fits band shows that rung's band too, saying so.
+  One drawing function (`band_tab.draw_band`) serves both.
+- Ladder's views are Kinetics | Charge | **Modulation** | Band. The bleach views stay
+  in Charge, beside the densities they are plotted against, so there is no separate
+  Optical view.
+- Kinetics stays in Ladder although it also draws a PITT's steps, so Ladder is open
+  for a PITT-only run (with Charge and Modulation greyed).
+- R_off's CSV column is renamed too (`Rs_switch_off_ohm`); the code's `r_off`
+  attribute is unchanged.
 
 **Phase 3: the CV analysis and the cross-check (medium).**
 - The DOS moves from Results into CV, with its scan-rate series.

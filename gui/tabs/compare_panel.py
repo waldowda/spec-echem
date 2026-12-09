@@ -1,4 +1,4 @@
-"""The Compare tab under the Analysis fit plot: D, C and R against potential from
+"""The Analysis Film tab (Compare until 2026-12-09): D, C and R against potential from
 GITT, PITT and impedance on one plot (2026-12-05).
 
 A GITT and a PITT on one film are usually two runs, so this tab takes the loaded

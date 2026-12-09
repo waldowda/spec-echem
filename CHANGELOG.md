@@ -11,6 +11,24 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — Analysis: one figure per sub-tab; Results is now Data (2026-12-09)
+Phase 2 of the reorganization. The Analysis tab always showed two figures, the step
+fit on top and a sub-tab below, though most sub-tabs never used the top one. Its
+sub-tabs are now **Fits | Ladder | PITT | GITT | CV | Film**, one figure each:
+- **Fits**: one step's trace and fit, and under it τ against wavelength for the same
+  step, with the same model and window (**Fit band**). Its buttons are on one row
+  under the controls and table, so the tab is ~730 px wide, not ~1000.
+- **Ladder**: Kinetics, Charge, **Modulation** (moved from Results) and **Band**
+  (every step's band fits). Clicking a Kinetics point opens that step's fit on Fits.
+- **PITT**: Steps and Impedance (a tab of its own before).
+- **CV**: a placeholder; the DOS stays on Data until Phase 3 moves it.
+- **Film**: what was Compare.
+
+The top-level **Band Fits** tab is gone (its two halves are in Fits and Ladder ›
+Band), and **Results** is renamed **Data**: a viewer of spectra, one-wavelength
+kinetics and the echem. The GITT's **R_off** is renamed **Rs (switch-off)**, which it
+is (it read as an offset); its CSV column is now `Rs_switch_off_ohm`.
+
 ### Changed — the film bar: film size and series R at the top of Analysis (2026-12-08)
 Phase 1 of the reorganization. The film size (with Edit… and Copy from run…) was on
 the Charge tab and the series R on the PITT tab, and every other tab read them from

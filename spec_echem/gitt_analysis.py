@@ -254,7 +254,7 @@ TABLE_COLUMNS = [
     ("step", ""), ("role", ""), ("I_set_A", "A"), ("end", ""), ("hold_s", "s"),
     ("pulse_s", "s"), ("q_C", "C"), ("q_set_C", "C"), ("Q_total_C", "C"),
     ("E_start_V", "V"), ("E_relaxed_V", "V"), ("drift_V_s", "V/s"),
-    ("R_off_ohm", "ohm"), ("dE_s_V", "V"), ("dE_t_V", "V"), ("C_F", "F"),
+    ("Rs_switch_off_ohm", "ohm"), ("dE_s_V", "V"), ("dE_t_V", "V"), ("C_F", "F"),
     ("dE_dsqrt_t", "V s^-0.5"), ("sqrt_t_R2", ""), ("D_cm2_s", "cm^2/s"),
     ("L2_over_D_s", "s"), ("status", ""), ("reasons", ""), ("notes", ""),
 ]
@@ -266,7 +266,7 @@ def gitt_table_rows(results):
         "step": r.index, "role": r.role, "I_set_A": r.current_set, "end": r.end_reason,
         "hold_s": r.hold_s, "pulse_s": r.pulse_s, "q_C": r.q, "q_set_C": r.q_set,
         "Q_total_C": r.q_total, "E_start_V": r.e_start, "E_relaxed_V": r.e_relaxed,
-        "drift_V_s": r.drift, "R_off_ohm": r.r_off, "dE_s_V": r.de_s,
+        "drift_V_s": r.drift, "Rs_switch_off_ohm": r.r_off, "dE_s_V": r.de_s,
         "dE_t_V": r.de_t, "C_F": r.c, "dE_dsqrt_t": r.sqrt_slope, "sqrt_t_R2": r.sqrt_r2,
         "D_cm2_s": r.d, "L2_over_D_s": r.tau_limit_s, "status": r.status,
         "reasons": "; ".join(r.reasons), "notes": "; ".join(r.notes),

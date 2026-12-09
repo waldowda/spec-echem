@@ -3,7 +3,7 @@
 How to drive the GUI, and what the numbers it reports actually mean. The **Manual**
 button at the top right of every tab opens this file in a window. Beside it, a
 coloured label names the data set on screen: **Running** (green) from Start,
-**Last run** (blue) when it ends, **Loaded** (blue) after Results → Load. The window
+**Last run** (blue) when it ends, **Loaded** (blue) after Data → Load. The window
 title carries the same folder name, so a screenshot says which run it shows.
 
 Two halves. **Part 1** is the tabs: what each control does and what it is for. **Part 2**
@@ -98,10 +98,10 @@ data folder is self-documenting.
 - **Sample info** — name, electrolyte, notes.
 - **Film thickness** and **immersed film area** — the size planned for *this* run,
   saved into its metadata. They set every per-volume number: carrier and charge
-  density (Charge tab), the DOS (Results, PITT tab), the GITT's D (thickness) and its
+  density (Charge tab), the DOS (Data, PITT tab), the GITT's D (thickness) and its
   charge-per-volume estimate. A size measured *after* a run is entered for that run,
   not here: **Edit…** on the film bar at the top of Analysis, or **Edit film…** beside
-  the Results DOS. Both write the same per-run record (see The film bar, §5).
+  the Data tab's DOS. Both write the same per-run record (see The film bar, §5).
 - **CV** — vertices, scan rate, cycles.
 - **Doping ladder** — start, step, end. In Python mode these *drive* the run; in External
   mode the sequence file holds the real values and these are documentation. The end is a
@@ -132,7 +132,7 @@ They run after the CV and the doping ladder: the PITT first, then the GITT. Each
 saved **as HDF5 only**, whatever the file format above says, with one group per step:
 `{folder}_pitt.h5` and `{folder}_gitt.h5` (layout in
 [`data-format.md`](data-format.md) §5, §6 and §8). A staircase holds tens of thousands
-of spectra, too many for text files. The Results tab lists every step as a segment.
+of spectra, too many for text files. The Data tab lists every step as a segment.
 
 Each group shows an **estimate** under its settings: how many steps, and how long the
 run can take. Read it before Start. Anything that would stop the run is shown in red
@@ -209,7 +209,7 @@ A swept step's current has a gap the length of its sweep; its charge is taken fr
 the hold before it. **Stop** and **Abort** wait for the frequency being measured to
 finish, up to about 30 s at 0.1 Hz, and then switch the cell off.
 
-On the Results tab, a swept step shows its Nyquist plot.
+On the Data tab, a swept step shows its Nyquist plot.
 
 #### GITT — current pulses
 
@@ -244,7 +244,7 @@ thickness** above.
   and a film that runs out of capacity can be pushed into electrolyte breakdown.
   Set the window to the potentials the film can tolerate. It applies DURING the
   pulses, and a pulse drives the potential above where it relaxes to: by the
-  instant drop (current × the R_off on the GITT tab) plus the film's own response.
+  instant drop (current × the Rs (switch-off) on the GITT tab) plus the film's own response.
   On a film on the Reference 600 (2026-12-04), 50 µA pulses rose 0.2–0.25 V above
   the relaxed potential, so a +0.8 V limit ended the run once the film had relaxed
   to +0.6 V. To reach further, use a smaller current (more pulses), or a wider
@@ -271,17 +271,19 @@ to run but discard its data — a reset step whose numbers you do not want.
 
 **Stop** finishes the current acquisition cleanly. **Abort** is immediate.
 
-## 4. Results
+## 4. Data
 
-Review what was recorded. The **Optical view** selector switches what the upper canvas
-shows for the selected segment:
+Review what was recorded: a viewer (called **Results** until 2026-12-09). Anything
+derived across steps is on the Analysis tab; the **Modulation** view, absorbance at the
+end of each doping step against potential, moved to Analysis › Ladder › Modulation. The
+**Optical view** selector switches what the upper canvas shows for the selected
+segment:
 
 | View | Shows |
 |---|---|
 | **Spectra (all times)** | Every spectrum in the segment, colored by elapsed time. Click the plot to set the analysis wavelength — a red line marks it. |
 | **Kinetics (one wavelength)** | Absorbance against time at one wavelength. |
-| **Modulation (across the ladder)** | Absorbance at the **end** of each doping step, against potential. One point per rung, building during a run. This is the view to watch live: a film that stops modulating has stopped being worth the rest of the ladder. |
-| **Density of states (CV) — in dev.** | See Part 2. Requires a CV segment. The film size is the run's own (the film bar's, §5), and the line under the plot says which size was used and where it came from (`measured <date>`, `ESTIMATE, provisional`, or the Parameters tab for a run that recorded none). **Edit film…** beside the DOS range opens the Charge tab's film dialog; saving redraws the DOS. |
+| **Density of states (CV) — in dev.** | See Part 2. Requires a CV segment. It moves to Analysis › CV next (Phase 3 of `docs/analysis-organization.md`). The film size is the run's own (the film bar's, §5), and the line under the plot says which size was used and where it came from (`measured <date>`, `ESTIMATE, provisional`, or the Parameters tab for a run that recorded none). **Edit film…** beside the DOS range opens the film bar's dialog; saving redraws the DOS. |
 
 The **wavelength** box always shows the wavelength in use, as a number. With **auto**
 ticked (the default) it follows the polaron band for each segment, so the number changes
@@ -292,7 +294,21 @@ of states view, which is computed from the current alone.
 
 ## 5. Analysis
 
-Fitting, after a run.
+Fitting, after a run. Since 2026-12-09 each sub-tab holds one figure (two on Fits,
+both about the same step). Fitting one step's response in time is done in one place,
+**Fits**; everything drawn across steps is in its experiment's tab:
+
+| Sub-tab | What it holds |
+|---|---|
+| **Fits** | One step: its trace and fit (absorbance, current or charge), and under it τ against wavelength for the same step. Ladder and PITT steps are both fitted here. |
+| **Ladder** | Across a run's steps: **Kinetics** (the fit results against potential; a PITT's steps too), **Charge**, **Modulation** (absorbance at the end of each doping step) and **Band** (band fits at every step, §6). |
+| **PITT** | **Steps** (charge, dQ/dE and D per step) and **Impedance** (the sweeps the PITT took). |
+| **GITT** | A GITT pulse by pulse. |
+| **CV** | Empty for now: the CV's density of states is on the Data tab until it moves here. |
+| **Film** | D, C and R from every technique on one plot (called **Compare** until 2026-12-09). |
+
+**Click a point on Ladder › Kinetics** to open that step's fit on **Fits**, with the
+trace the point belongs to selected.
 
 ### The film bar
 
@@ -314,15 +330,15 @@ saved beside the run in `{folder}_film.json` as a history: the first entry is th
 own values, each edit adds one, and the latest is used. The run's metadata is never
 changed, so what was assumed and what was measured both stay on record. **This one
 record is the run's film size everywhere**: the Charge, PITT and GITT tabs and the
-Results DOS all read it, and **Edit film…** on Results writes to it too, so an edit in
+Data tab's DOS all read it, and **Edit film…** on Data writes to it too, so an edit in
 either place redraws every view. Only per-volume numbers change: carrier and charge
 density, C per volume and g(E), the DOS, and the GITT's D. The charge, the bleach,
 C and R do not depend on film size.
 
 **Where a series R comes from.** Everything in series in front of the film: the
 solution, the ITO/FTO contact and any interfacial resistance. It need not be precise.
-In order of ease: a GITT on the same film (its **R_off**, the jump in E when the
-current switches off, over the current; "off" is switch-off, not offset); an impedance
+In order of ease: a GITT on the same film (its **Rs (switch-off)**, the jump in E when
+the current stops, over the current; called R_off until 2026-12-09); an impedance
 sweep's high-frequency intercept (Rs, or Rs + Rct with an arc); the instrument's own
 current-interrupt or a quick high-frequency EIS outside spec-echem; or, for an order of
 magnitude only, a PITT step's size over its first current peak (this reads R high,
@@ -338,9 +354,12 @@ shows direction, and so ladder or PITT, by line and marker (below). A GITT's two
 gray.
 
 **Tabs with nothing for this run are greyed out.** Hover one for what would fill it (a
-GITT run greys Kinetics, Charge, PITT and Impedance, for example). They follow the run's
-plan, so a PITT tab is open from Start, before its first step is saved. Compare is
-always open: it works across runs.
+GITT run greys Fits, Ladder, PITT and CV, for example). They follow the run's plan, so
+a PITT tab is open from Start, before its first step is saved. Film is always open: it
+works across runs; so is Ladder › Band.
+
+**On Fits**, the controls and the fit table sit side by side, with the buttons in a
+row under them, then the fit, then the band:
 
 | Control | Purpose |
 |---|---|
@@ -349,15 +368,24 @@ always open: it works across runs.
 | **Fit window** | First and last point used, in seconds. The end shows each segment's own end time until you change it, and an untouched end always fits to the end of whichever segment is being fitted, so **Fit all segments** never cuts a longer one short. A value you type applies to every segment. |
 | **Wavelength** | The wavelength fitted, always as a number. **auto** follows the polaron band per segment; typing a value turns it off. |
 | **Fit segment / Fit all segments** | Fits absorbance, current and charge. |
+| **Export all figures…** | This step's three fits and the Kinetics ladder, each with its data as CSV, to the run's `figures` folder. |
 | **Fit table** | One row per trace; **click a row to plot it**. Columns follow the model the fits were made with: `exp` τ; `biexp` τ1, τ2; `stretched` τ, β; and always ⟨τ⟩ with its 95% CI, which is what the ladder plots. Each value's SD is on its tooltip. Amplitudes and the offset are in the plot legend and in **All fits…**. |
 | **All fits…** | Every fit in the run, one row per segment per trace. Carries **every fitted parameter with its SD** — the columns follow whichever model was used — plus y(0), ⟨τ⟩, its 95% CI, the point count and the residual split. **Copy as CSV** / **Save CSV…**. |
-| **Kinetics / Charge / PITT / GITT / Impedance / Compare tabs** | Six views under the fit plot. **Kinetics** is the ladder of fit results against potential. **Charge** is the charge each doping-ladder step moved, **PITT** a PITT staircase's charge and D per step, **GITT** a GITT's pulses, **Impedance** every impedance sweep fitted with every model, and **Compare** D, C and R from all of them on one plot; see below. (**PITT** was called **Titration** until 2026-11-21.) In the PITT, GITT and Impedance tabs the **Plot** list is grouped by what a view tells you: *Charge*, *Transport*, *One step*, *All steps*. |
-| **Plot** (Kinetics) | What the ladder draws: **mean tau** (⟨τ⟩, the physical timescale for every model), **tau** (the raw fitted τ; a `biexp` has two, and both are drawn: *tau1 fast* filled, *tau2 slow* hollow on a thinner line, with each point's share of the amplitude under the cursor; a single-τ fit's τ is on the fast series), **beta** (from a `stretched` fit only; otherwise the plot says so), or **tau(abs) / tau(current)**. Every value carries its 95% CI. A PITT's steps are drawn at their setpoints, the forward and return legs as separate series; its end dedope has no place and is named as left out. Color says the trace: purple for absorbance, green for current, ochre for charge. The line and marker say the direction: doping solid with circles, dedoping dashed with squares, PITT forward dash-dot with up triangles, PITT return dotted with down triangles. A PITT's lines are also heavier than a ladder's. Hover over a point to read it off. Each series joins only its own points. **Fit all segments** fits every PITT step. |
+| **Band** (under the fit) | τ against wavelength for this step, with the **Model** and **Fit window** above, over the range in the boxes (it opens 100 nm wide, centred on the fitted wavelength, and keeps a range you type). **Fit band** fits it. A step that Ladder › Band's **Fit all segments** has fitted is shown here from that, and the line under the plot says so. What the plot means: §6. |
+
+The rest of this section takes the other sub-tabs in turn. In the PITT, GITT and
+Impedance views the **Plot** list is grouped by what a view tells you: *Charge*,
+*Transport*, *One step*, *All steps*. (**PITT** was called **Titration** until
+2026-11-21.) **Ladder › Kinetics** has these controls:
+
+| Control | Purpose |
+|---|---|
+| **Plot** (Kinetics) | What the ladder draws: **mean tau** (⟨τ⟩, the physical timescale for every model), **tau** (the raw fitted τ; a `biexp` has two, and both are drawn: *tau1 fast* filled, *tau2 slow* hollow on a thinner line, with each point's share of the amplitude under the cursor; a single-τ fit's τ is on the fast series), **beta** (from a `stretched` fit only; otherwise the plot says so), or **tau(abs) / tau(current)**. Every value carries its 95% CI. A PITT's steps are drawn at their setpoints, the forward and return legs as separate series; its end dedope has no place and is named as left out. Color says the trace: purple for absorbance, green for current, ochre for charge. The line and marker say the direction: doping solid with circles, dedoping dashed with squares, PITT forward dash-dot with up triangles, PITT return dotted with down triangles. A PITT's lines are also heavier than a ladder's. Hover over a point to read it off; click it to open its fit. Each series joins only its own points. **Fit all segments** fits every PITT step. |
 | **Show / log y** | Which traces appear on the ladder, and whether its y-axis is logarithmic. **charge** starts unticked: its ⟨τ⟩ typically runs ~100× the others and flattens them. It is still fitted and in the table. |
 | **hide flagged points** | Leave the ringed needs-review points off the ladder, so both axes scale to the fits you trust. Off by default. Does nothing in the ratio view, which rings nothing, so it is disabled there. |
 | **potential range** | Restrict the ladder to a span of potentials. Off by default; while off, the boxes show the span plotted, so ticking it removes nothing until you move an end. A rung counts as inside if its measured potential is within 10 mV of the range. |
 
-### The Charge tab
+### Ladder › Charge
 
 For each doping and dedoping step: the charge that flowed, the carrier density that
 makes, and how much of the neutral absorption it bleached. Where the Kinetics ladder
@@ -441,7 +469,7 @@ convention in XPS/NMR/IR fitting). The residuals are the point: an exponential a
 stretched exponential look nearly identical drawn over the same decay, and structure in
 the residuals is how you tell them apart.
 
-### The PITT tab
+### PITT › Steps
 
 For a run with a PITT. It reads `{folder}_pitt.h5` and never changes it. Each step
 of the staircase gives one row of the table; **Save table (CSV)** writes them all,
@@ -490,7 +518,7 @@ What each step's numbers mean:
   R is the step's own impedance sweep, Rs + Rct of its CPE Randles fit, when the
   sweep pins Rct down; otherwise the **Series R** on the film bar; otherwise none. With no R, **D** is the uncorrected value
   and is said to be a **lower bound**: on the 2026-12-04 film the correction raised D
-  by up to 2.3×. **D_uncorr** is always there for comparison. A GITT's R_off or an
+  by up to 2.3×. **D_uncorr** is always there for comparison. A GITT's Rs (switch-off) or an
   impedance Rs + Rct on the same film is a fair value to type. D goes as L², so it
   rests on the film thickness (film bar) as much as on the fit.
 
@@ -528,7 +556,7 @@ The formulas, the windows and every threshold behind a concern are in Part 2,
 *PITT — charge per step* and *Impedance — C′, the models and the self-consistency
 check*.
 
-### The GITT tab
+### GITT
 
 For a run with a GITT. It reads `{folder}_gitt.h5` and never changes it. Each step is
 one pulse at the set current followed by its relaxation at 0 A; a rest before the
@@ -545,7 +573,8 @@ What each step's numbers mean (the formulas are in Part 2, *GITT — per pulse*)
   received too, which is why q, not q_set, is used.
 - **E_relaxed** is the mean potential at the end of the relaxation, and **drift** its
   slope there. A relaxation still drifting gives a bound, not an equilibrium value.
-- **R_off** is the step in E when the current switches off, divided by I. It is
+- **Rs (switch-off)** is the step in E when the current switches off, divided by I
+  (column `Rs_switch_off_ohm`; called R_off until 2026-12-09, which read as an offset). It is
   the solution resistance PLUS the film's fast interfacial arc, which settles well
   inside the first 0.1 s sample: on the 2026-12-04 film it was 2–3 kΩ and matched
   the impedance sweep's Rs + Rct (2.1 kΩ at 0.6 V), not Rs (~200 Ω).
@@ -602,7 +631,7 @@ still moving more than 10% of dA over the last 10 s (as for E_relaxed: dA and th
 part after the pulse are bounds); a step that ended before relaxing (an E limit),
 whose dA is the pulse's alone.
 
-### The Impedance tab
+### PITT › Impedance
 
 For a run whose PITT had the impedance box ticked. It reads the PITT tab's analysis
 (one film size, one typed R) and lists only the swept steps; a step whose sweep fails
@@ -635,15 +664,15 @@ rms misfit, AICc and **dAICc** (its difference from the lowest; under about 2 do
 not tell two models apart), every parameter with its SD, the transmission line's D,
 the self-consistency result and the model's concerns. **Save table (CSV)** writes it.
 
-### The Compare tab
+### Film
 
-D, C and R against potential from every technique on one plot (**Plot** picks which):
+Called **Compare** until 2026-12-09. D, C and R against potential from every technique on one plot (**Plot** picks which):
 
 | | GITT | PITT | Impedance |
 |---|---|---|---|
 | **D** | Weppner–Huggins per pulse | long-time decay, R-corrected (dotted when there is no R: a lower bound) | transmission line, when the sweep determines it |
 | **C** | q / dE_s per pulse | dQ/dE per step (with the head) | C′ at the lowest frequency; the transmission line's C |
-| **R** | R_off at each switch-off | | Rs + Rct of the CPE Randles fit |
+| **R** | Rs (switch-off) at each pulse's end | | Rs + Rct of the CPE Randles fit |
 
 It takes the loaded run and any others added with **Add run…** (a GITT and a PITT on
 one film are usually two runs); **Clear added** drops them. Every run is analysed with
@@ -653,10 +682,12 @@ is ringed, and the table under the plot has every point with its reasons. Where 
 techniques agree a number is believable; where they part, the difference is the
 finding.
 
-## 6. Band Fits
+## 6. Band fits
 
 Fits the transient at **every wavelength** in a range, for one segment or for the
-whole ladder, and plots τ against wavelength. A τ that varies across an absorption
+whole ladder, and plots τ against wavelength. One step's band is under its fit on
+Analysis › **Fits** (§5); every step's is Analysis › Ladder › **Band**, described here.
+Band Fits was a top-level tab of its own until 2026-12-09. A τ that varies across an absorption
 band says the band is not one species relaxing, which a single probe wavelength
 cannot show.
 
@@ -664,7 +695,7 @@ cannot show.
 |---|---|
 | **Segment** | The step to fit. CVs are not offered: a sweep has no single transient. |
 | **Wavelengths** | The range fitted, one fit per detector pixel. |
-| **Model / Time window** | As on the Analysis tab (0 = the whole segment). Pre-filled from it the first time the tab is shown, and its own after that. |
+| **Model / Time window** | As on Fits (0 = the whole segment). Pre-filled from it the first time the view is shown, and its own after that. |
 | **Fit this segment / Fit all segments** | One segment, or every segment offered. |
 | **Show all segments / Plot potentials / log tau axis** | The ladder of band results against potential, a range of potentials to show, and a logarithmic τ axis. |
 | **Save CSV…** | Every wavelength's fit, in long format across segments. |
@@ -693,17 +724,17 @@ made it (see *Where things are recorded*).
 | τ, τ₁, τ₂, β | bounded least squares (exp, biexp, stretched); t = 0 at the trigger | `analysis.fit_transient` | *The models* |
 | ⟨τ⟩ and its 95% CI | integral mean of the fitted decay; delta method, full covariance, Student t | `analysis.fit_transient` | *Mean relaxation time*, *Uncertainty* |
 | Residual split | successive-difference noise against model miss | `analysis.fit_transient` | *The interval is a within-model number* |
-| τ across a band | the same fit at every pixel | `analysis.fit_band` | §6 Band Fits |
-| Step charge Q | trapezoid ∫I dt; leak = tail mean; corrected = Q − ¾·leak·T | `charge.analyse_step` | §5 The Charge tab |
+| τ across a band | the same fit at every pixel | `analysis.fit_band` | §6 Band fits |
+| Step charge Q | trapezoid ∫I dt; leak = tail mean; corrected = Q − ¾·leak·T | `charge.analyse_step` | §5 Ladder › Charge |
 | Integration check | the same integral from every other sample | `charge.integrate_every_other` | §5 Uncertainties |
 | Q_head | an exponential through the first 3 samples, run back to switch-on | `charge.head_charge_max` | §5 Uncertainties |
-| Carrier / charge density | \|Q\| / (e·A·d), \|Q\| / (A·d) | `charge.carrier_density`, `charge.charge_density` | §5 The Charge tab |
-| Bleach | (A₀ − A)/A₀; its ± from block averages | `charge.bleach_fraction`, `charge.block_sem` | §5 The Charge tab |
-| Q out / Q in | \|Q_dedope\| / \|Q_dope\| | `charge.reversibility` | §5 The Charge tab |
+| Carrier / charge density | \|Q\| / (e·A·d), \|Q\| / (A·d) | `charge.carrier_density`, `charge.charge_density` | §5 Ladder › Charge |
+| Bleach | (A₀ − A)/A₀; its ± from block averages | `charge.bleach_fraction`, `charge.block_sem` | §5 Ladder › Charge |
+| Q out / Q in | \|Q_dedope\| / \|Q_dope\| | `charge.reversibility` | §5 Ladder › Charge |
 | PITT dQ, dQ_ramp, dQ_u | ∫I dt − I_ss·T; the ramp bound; three parts in quadrature | `pitt_analysis.analyse_pitt_step` | *PITT — charge per step* |
 | PITT C, C/V, g(E), R_dc | dQ/dE at E_mid; C/(e·V) at −E_mid; dE/ΔI_ss | `pitt_analysis.analyse_pitt_step` | *PITT — charge per step* |
 | PITT Q(E), hysteresis | running sum of dQ per leg; gap, closure, centre shift | `pitt_analysis.running_charge`, `pitt_analysis.staircase_hysteresis` | *PITT — charge per step* |
-| GITT q, E_relaxed, R_off, C | per pulse, on the step's own clock | `gitt_analysis.analyse_gitt_step` | *GITT — per pulse* |
+| GITT q, E_relaxed, Rs (switch-off), C | per pulse, on the step's own clock | `gitt_analysis.analyse_gitt_step` | *GITT — per pulse* |
 | GITT D | Weppner–Huggins, 4L²/(πτ)·(dE_s/dE_t)², valid for τ ≪ L²/D | `gitt_analysis.analyse_gitt_step` | *GITT — per pulse* |
 | Bands per step | largest fall and rise of the most-changed step's ΔA | `staircase_views.band_wavelengths` | *Every-step views* |
 | C′(ω), C at low f, Cdl | Im[1/(Z − R_s)]/ω; a plateau test; the flattest high-f stretch | `impedance.capacitance_spectrum`, `impedance.low_frequency_capacitance`, `impedance.high_frequency_capacitance` | *Impedance — C′, the models and the self-consistency check* |
@@ -712,7 +743,7 @@ made it (see *Where things are recorded*).
 | Self-consistency (KK) | linear Kramers–Kronig: fixed R ∥ C ladder, worst point > 5% fails | `impedance.kk_check` | *Impedance — C′, the models and the self-consistency check* |
 | Impedance D | L²/(R_ion·C) of the CPE + line fit | `impedance.tl_diffusion` | *Impedance — C′, the models and the self-consistency check* |
 | PITT D | late current = A e^(−kt) + I_bg; Wen–Huggins, R-corrected by Montella | `pitt_analysis.long_time_fit`, `pitt_analysis.montella_d`, `pitt_analysis.step_diffusion` | *PITT — charge per step* |
-| D, C, R by technique | the above, side by side by potential | `cross_check.run_points` | §5 The Compare tab |
+| D, C, R by technique | the above, side by side by potential | `cross_check.run_points` | §5 Film |
 | CV DOS g(E) | i/(v·e·V), v measured from the data | `analysis.density_of_states` | *Density of states* |
 | DOS σ and centre | Gaussian + constant; also with the kT smearing fitted out | `analysis.fit_gaussian_dos` | *How it is plotted, and why* |
 | Tail energy E₀ | a straight line in log g against E, with its R² | `analysis.fit_exponential_tail` | *The equilibrium check* |
@@ -1044,7 +1075,7 @@ the last 1 s of the pulse) to the applied pulse length:
 
 ```
 E_end  = E_last pulse sample + slope_pulse × (τ_applied − t_last pulse sample)
-R_off  = (E_end − E_first relaxation sample) / I_set
+Rs (switch-off) = (E_end − E_first relaxation sample) / I_set
 ```
 
 Without that carry R reads low: by a third on a 3 mF film sampled every 100 ms.

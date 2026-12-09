@@ -46,6 +46,9 @@ from gui.forms import form_layout
 from gui.styles import LADDER_COLORS, LADDER_LW, LADDER_MS, LADDER_STYLE
 from gui.tabs import staircase_draw as sd
 from gui.tabs.film_bar import FilmBar
+from gui.tabs.band_tab import BandTab
+from gui.tabs.step_band import StepBandPanel
+from gui.tabs.modulation_panel import ModulationPanel
 
 # How far a measured rung potential may sit outside the potential-range boxes and
 # still count as inside. Measured potentials differ from the nominal step by a
@@ -173,12 +176,17 @@ class AnalysisTab(QWidget):
         # stays in view whichever is open (Phase 1, 2026-12-08).
         self.film_bar = FilmBar(self)
         outer.addWidget(self.film_bar)
+        # One figure per sub-tab (Phase 2, 2026-12-09): Fits holds one step's fit and
+        # its band; every plot ACROSS steps sits in its experiment's tab. The scroll
+        # is round all of them: the canvases have a minimum height, so without it the
+        # WINDOW could not get shorter -- it would simply refuse.
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        self.sub_tabs = QTabWidget()
+        scroll.setWidget(self.sub_tabs)
+        outer.addWidget(scroll)
         page = QWidget()
         layout = QVBoxLayout(page)
-        scroll.setWidget(page)
-        outer.addWidget(scroll)
 
         controls = QGroupBox("Fit")
         form = form_layout(controls)
@@ -292,17 +300,6 @@ class AnalysisTab(QWidget):
             "the interval and anything needing review.")
         self.all_fits_btn.clicked.connect(self.on_show_all_fits)
         buttons.addWidget(self.all_fits_btn)
-        # BESIDE the single-wavelength fit, not replacing it. The normal path is to
-        # fit one wavelength, look at it, and only then ask whether tau holds across
-        # the band -- so this is a second question, asked after the first.
-        self.band_btn = QPushButton("Band fits →")
-        self.band_btn.setToolTip(
-            "Open the Band Fits tab with this wavelength, model and window already\n"
-            "filled in, and the range centred where you are looking.\n\n"
-            "A tau that varies across an absorption band says the band is not one\n"
-            "species relaxing — which a single probe wavelength cannot show.")
-        self.band_btn.clicked.connect(self.on_fit_band)
-        buttons.addWidget(self.band_btn)
         # The ONE save-all in the application, and it is bounded: the three traces of
         # the segment on screen plus the ladder. Tab 4 deliberately has none, because
         # 4 views x N segments has no obviously right definition of "all".
@@ -313,7 +310,6 @@ class AnalysisTab(QWidget):
         self.save_all_btn.clicked.connect(self.on_save_all_figures)
         buttons.addWidget(self.save_all_btn)
         buttons.addStretch()
-        form.addRow("", buttons)
 
         # Controls beside the table rather than across the top: the form is narrow
         # and left most of the window empty, which squeezed the fit plot into a
@@ -369,6 +365,9 @@ class AnalysisTab(QWidget):
         top.setStretchFactor(0, 1)
         top.setStretchFactor(1, 1)
         layout.addWidget(top)
+        # One row under the controls and the table, not a row inside the form:
+        # beside the table it held the whole tab at ~1000 px (2026-12-09).
+        layout.addLayout(buttons)
 
         split = QSplitter(Qt.Vertical)
         self.fit_canvas = MplCanvas(self, xlabel="Time (s)", ylabel="Absorbance")
@@ -393,6 +392,11 @@ class AnalysisTab(QWidget):
         fit_row.insertWidget(0, self.cursor_check)
         fit_layout.addLayout(fit_row)
         split.addWidget(fit_box)
+        # The same step's band, under its fit (Phase 2, 2026-12-09).
+        self.step_band = StepBandPanel(self)
+        split.addWidget(self.step_band)
+        layout.addWidget(split, stretch=1)
+        self.sub_tabs.addTab(page, "Fits")
 
         plot_box = QWidget()
         plot_layout = QVBoxLayout(plot_box)
@@ -401,7 +405,7 @@ class AnalysisTab(QWidget):
         self.ladder_quantity.setToolTip(
             "What to plot against potential.\n"
             "mean tau: <tau>, the physical timescale for every model.\n"
-            "tau: the raw fitted tau (for biexp, the slower one).\n"
+            "tau: the fitted time constants (a biexp's fast and slow both).\n"
             "beta: the stretch, from a stretched fit only.\n"
             "Ratio uses MEAN relaxation times; a potential with a failed fit leaves\n"
             "a gap rather than being skipped.")
@@ -489,27 +493,45 @@ class AnalysisTab(QWidget):
         self.ladder_canvas.set_readout(True)
         plot_layout.addLayout(
             self._save_row(self.ladder_canvas, "ladder", "Export ladder"))
-        # Tabs below the fit plot (requested 2026-11-06): Kinetics is the ladder of
-        # fit results as it always was; Charge sits beside it.
-        self.lower_tabs = QTabWidget()
-        self.lower_tabs.addTab(plot_box, "Kinetics")
+        # Click a point to open its fit (2026-12-09): the fit and its place on the
+        # ladder are on two tabs now, one click apart.
+        self._ladder_hits = []
+        self.ladder_canvas.mpl_connect("button_press_event", self._on_ladder_click)
+        self.ladder_canvas.setToolTip("Click a point to open its fit on the Fits tab.")
+
+        # Everything across a ladder's steps. The Kinetics plot also carries a
+        # PITT's steps, at their setpoints, so it is open for a PITT run too.
+        self.ladder_tabs = QTabWidget()
+        self.ladder_tabs.addTab(plot_box, "Kinetics")
         self.charge_panel = ChargePanel(self)
-        self.lower_tabs.addTab(self.charge_panel, "Charge")
-        # A PITT staircase's charge per step, dQ/dE and impedance (2026-11-17).
+        self.ladder_tabs.addTab(self.charge_panel, "Charge")
+        self.modulation_panel = ModulationPanel(self)
+        self.ladder_tabs.addTab(self.modulation_panel, "Modulation")
+        # Band fits at every step; one step's band is on Fits (2026-12-09).
+        self.band_panel = BandTab(self.win)
+        self.ladder_tabs.addTab(self.band_panel, "Band")
+        self.sub_tabs.addTab(self.ladder_tabs, "Ladder")
+        # A PITT staircase's charge per step, dQ/dE and D (2026-11-17), and the
+        # impedance sweeps it took (2026-12-05).
+        self.pitt_tabs = QTabWidget()
         self.titration_panel = TitrationPanel(self)
-        self.lower_tabs.addTab(self.titration_panel, "PITT")
+        self.pitt_tabs.addTab(self.titration_panel, "Steps")
+        self.impedance_panel = ImpedancePanel(self)
+        self.pitt_tabs.addTab(self.impedance_panel, "Impedance")
+        self.sub_tabs.addTab(self.pitt_tabs, "PITT")
         # A GITT run pulse by pulse (2026-11-20).
         self.gitt_panel = GittPanel(self)
-        self.lower_tabs.addTab(self.gitt_panel, "GITT")
-        # The PITT's impedance sweeps, every model, for review; then all three
-        # techniques on one plot (2026-12-05).
-        self.impedance_panel = ImpedancePanel(self)
-        self.lower_tabs.addTab(self.impedance_panel, "Impedance")
+        self.sub_tabs.addTab(self.gitt_panel, "GITT")
+        self.cv_placeholder = QLabel(
+            "The CV's density of states moves here next (Phase 3).\n"
+            "Until then it is on the Data tab: Optical view, Density of states.")
+        self.cv_placeholder.setAlignment(Qt.AlignCenter)
+        self.cv_placeholder.setStyleSheet("color: #555;")
+        self.sub_tabs.addTab(self.cv_placeholder, "CV")
+        # D, C and R from every technique on one film (2026-12-05; was Compare).
         self.compare_panel = ComparePanel(self)
-        self.lower_tabs.addTab(self.compare_panel, "Compare")
-        split.addWidget(self.lower_tabs)
+        self.sub_tabs.addTab(self.compare_panel, "Film")
 
-        layout.addWidget(split, stretch=1)
         self._sync_model_formula()
         self.fit_canvas.show_message("Fit a segment to see the data and its fit.")
         self.ladder_canvas.show_message(
@@ -777,6 +799,7 @@ class AnalysisTab(QWidget):
         self.gitt_panel.request_refresh()
         self.impedance_panel.request_refresh()
         self.compare_panel.request_refresh()
+        self.modulation_panel.request_refresh()
         self.on_segment_changed()
 
     def _aside_note(self, seg):
@@ -909,23 +932,29 @@ class AnalysisTab(QWidget):
 
     # --- actions ---------------------------------------------------------
 
-    # Why a lower tab is greyed for this run: what would fill it.
+    # Why a sub-tab is greyed for this run: what would fill it.
     LOWER_TAB_NEEDS = {
+        "Fits": "This run has no doping/dedoping ladder or PITT to fit.",
+        "Ladder": "This run has no doping/dedoping ladder or PITT.",
         "Kinetics": "This run has no doping/dedoping ladder or PITT to fit.",
         "Charge": "This run has no doping/dedoping ladder.",
+        "Modulation": "This run has no doping steps.",
         "PITT": "This run has no PITT staircase.",
+        "Steps": "This run has no PITT staircase.",
         "GITT": "This run has no GITT.",
+        "CV": "This run has no CV.",
         "Impedance": "This run has no impedance sweeps: they come from a PITT "
                      "with its impedance box ticked.",
     }
 
     def _sync_lower_tabs(self):
-        """Grey out the lower tabs this run has nothing for (Phase 0, 2026-12-07).
+        """Grey out the sub-tabs this run has nothing for (Phase 0, 2026-12-07).
 
         Disabled, not removed, so the layout never jumps; the tooltip says what
         would fill each. Follows the run's segments, which a run registers at
         Start, so a PITT tab is live while its first step is still running. With
-        no data set every tab stays open. Compare works across runs: always open.
+        no data set every tab stays open. Film works across runs and Band fits
+        any step with spectra: always open.
         """
         types = {seg.data_type for seg in self.win.segments_by_label.values()}
         ladder = bool(types & {DATA_TYPE_DOPING, DATA_TYPE_DEDOPING})
@@ -933,19 +962,31 @@ class AnalysisTab(QWidget):
         # A run recorded before the impedance box existed may still have sweeps;
         # the tab itself says when it finds none.
         eis = pitt and bool(self.win.label_settings().get("pitt_eis_enabled", True))
-        has = {"Kinetics": ladder or pitt, "Charge": ladder, "PITT": pitt,
-               "GITT": DATA_TYPE_GITT in types, "Impedance": eis}
-        tabs = self.lower_tabs
-        for i in range(tabs.count()):
-            name = tabs.tabText(i)
-            on = not types or has.get(name, True)
-            tabs.setTabEnabled(i, on)
-            tabs.setTabToolTip(i, "" if on else self.LOWER_TAB_NEEDS[name])
-        if not tabs.isTabEnabled(tabs.currentIndex()):
+        has = {"Fits": ladder or pitt, "Ladder": ladder or pitt,
+               "Kinetics": ladder or pitt, "Charge": ladder,
+               "Modulation": DATA_TYPE_DOPING in types,
+               "PITT": pitt, "Steps": pitt, "Impedance": eis,
+               "GITT": DATA_TYPE_GITT in types, "CV": DATA_TYPE_CV in types}
+        for tabs in (self.sub_tabs, self.ladder_tabs, self.pitt_tabs):
             for i in range(tabs.count()):
-                if tabs.isTabEnabled(i):
-                    tabs.setCurrentIndex(i)
-                    break
+                name = tabs.tabText(i)
+                on = not types or has.get(name, True)
+                tabs.setTabEnabled(i, on)
+                tabs.setTabToolTip(i, "" if on else self.LOWER_TAB_NEEDS[name])
+            if not tabs.isTabEnabled(tabs.currentIndex()):
+                for i in range(tabs.count()):
+                    if tabs.isTabEnabled(i):
+                        tabs.setCurrentIndex(i)
+                        break
+
+    def show_tab(self, *names):
+        """Bring a sub-tab forward by name: show_tab("PITT", "Impedance")."""
+        tabs = self.sub_tabs
+        for name in names:
+            texts = [tabs.tabText(i) for i in range(tabs.count())]
+            page = tabs.widget(texts.index(name))
+            tabs.setCurrentWidget(page)
+            tabs = page if isinstance(page, QTabWidget) else None
 
     def reset_for_new_run(self):
         """Forget everything the PREVIOUS run put here.
@@ -962,6 +1003,8 @@ class AnalysisTab(QWidget):
         self._wavelength = None
         self.fit_canvas.show_message("Fit a segment to see the data and its fit.")
         self.ladder_canvas.show_message("Fit a segment to build this plot.")
+        self._ladder_hits = []
+        self.step_band.reset()
         self.charge_panel.request_refresh()
 
     def on_segment_changed(self, *_):
@@ -972,6 +1015,14 @@ class AnalysisTab(QWidget):
         self._seed_stop(label)
         self._show_fits(self._fits.get(label))
         self._draw_fit()
+        self._show_band(label)
+
+    def _show_band(self, label):
+        """The step's band under its fit, with the range on the fit's wavelength."""
+        df = self.win.results.get(label)
+        if df is not None and not df.empty:
+            self.step_band.seed_range(df.index.values, self._wavelength)
+        self.step_band.show_step(label)
 
     def on_fit_segment(self):
         label = self._current_label()
@@ -1059,28 +1110,29 @@ class AnalysisTab(QWidget):
         self.stop_spin.blockSignals(False)
         self._stop_seeded = round(self.stop_spin.value(), 3)
 
-    def on_fit_band(self):
-        """Hand off to the Band Fits tab, pre-filled.
-
-        A launcher rather than a dialog: an all-segment band fit is tens of seconds
-        of compute and must survive being looked away from, and you want its strip
-        plot visible WHILE reading a single fit here. Pre-filling keeps the natural
-        order — fit one wavelength, look at it, then ask whether tau holds across the
-        band — without the other tab being a dead end you configure from scratch.
-        """
-        tab = getattr(self.win, "band_tab", None)
-        if tab is None:
+    def open_fit(self, label, trace=None):
+        """Show one step's fit on the Fits tab: from a click on a Kinetics point,
+        whose fit is no longer on the same screen (2026-12-09)."""
+        i = self.segment_combo.findData(label)
+        if i < 0:
             return
-        label = self._current_label()
-        if label:
-            i = tab.segment_combo.findData(label)
-            tab.refresh_segments()
-            i = tab.segment_combo.findData(label)
-            if i >= 0:
-                tab.segment_combo.setCurrentIndex(i)
-        tab.seed_from_analysis(centre=self._wavelength)
-        tab._seeded = True
-        self.win.tabs.setCurrentWidget(tab)
+        self.segment_combo.setCurrentIndex(i)
+        if trace in TRACES:
+            self.table.selectRow(TRACES.index(trace))
+        self.show_tab("Fits")
+
+    def _on_ladder_click(self, event):
+        """A click on a Kinetics point opens that step's fit."""
+        if event.inaxes is not self.ladder_canvas.ax or not self._ladder_hits:
+            return
+        hit = self.ladder_canvas.nearest_point(event.inaxes, event.x, event.y)
+        if hit is None:
+            return
+        x, y = hit
+        for hx, hy, label, trace in self._ladder_hits:
+            if np.isclose(hx, x) and np.isclose(hy, y):
+                self.open_fit(label, trace)
+                return
 
     def on_show_all_fits(self):
         """Every fit made so far, in one reviewable table."""
@@ -1471,6 +1523,7 @@ class AnalysisTab(QWidget):
         series, styles, errors, flags, series_x = {}, {}, {}, {}, {}
 
         notes = {}
+        self._ladder_hits = []      # (x, y, label, trace) of every point drawn
 
         def add(name, values, trace, direction, errs=None, has=None, slow=False):
             # Each series keeps only the potentials it has a segment at. Padded onto
@@ -1521,6 +1574,9 @@ class AnalysisTab(QWidget):
                         if hide_flagged:
                             vals[at[x]] = errs[at[x]] = np.nan
                             hidden += 1
+                    if np.isfinite(vals[at[x]]):
+                        self._ladder_hits.append((x, vals[at[x]], _label,
+                                                  "absorbance"))
                 if present:
                     name = f"ratio ({direction})"
                     if hide_flagged and not np.any(np.isfinite(vals)):
@@ -1581,6 +1637,8 @@ class AnalysisTab(QWidget):
                             errs[at[x]] = np.nan
                             if part != "slow":      # one fit, counted once
                                 hidden += 1
+                    if np.isfinite(vals[at[x]]):
+                        self._ladder_hits.append((x, vals[at[x]], _label, trace))
                 if present:
                     name = (f"{trace} ({direction})" if part is None else
                             f"{trace} {part_name} ({direction})")

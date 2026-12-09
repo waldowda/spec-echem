@@ -1,5 +1,5 @@
-"""The Impedance tab under the Analysis fit plot: every impedance sweep in the run,
-each fitted with every model, for review (2026-12-05).
+"""Analysis > PITT > Impedance (a tab of its own until 2026-12-09): every
+impedance sweep in the run, each fitted with every model, for review (2026-12-05).
 
 The sweeps are a PITT's (the impedance box on the PITT), so this panel reads the
 PITT tab's analysis rather than repeating it: one computation, one film size, one

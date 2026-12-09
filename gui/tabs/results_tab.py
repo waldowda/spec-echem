@@ -1,5 +1,5 @@
 """
-Tab 4 — Results.
+Tab 4 — Data (was Results until 2026-12-09): a viewer of what was recorded.
 
 Segment selector, wavelength range, absorbance plot (updates after each segment
 completes — no live updating), and data-folder actions. The matplotlib canvas
@@ -106,7 +106,6 @@ class ResultsTab(QWidget):
         self.view_combo = QComboBox()
         self.view_combo.addItem("Spectra (all times)", "spectra")
         self.view_combo.addItem("Kinetics (one wavelength)", "kinetics")
-        self.view_combo.addItem("Modulation (across the ladder)", "modulation")
         # Requested: another option here rather than a new tab -- a DOS is another view of
         # the CV that is already selected, so it needs no new navigation.
         # Under development: the method is sound but not yet validated on a
@@ -116,9 +115,10 @@ class ResultsTab(QWidget):
         # minimum window width on the Win11 rig.
         self.view_combo.addItem("Density of states (CV) — in dev.", "dos")
         self.view_combo.setToolTip(
-            "Modulation is the one to watch while a run is going: absorbance at the\n"
-            "end of each step, against potential. A film that stops modulating has\n"
-            "stopped being worth the rest of the ladder.")
+            "Modulation, absorbance at the end of each step against potential, is\n"
+            "on Analysis > Ladder > Modulation: the one to watch while a run is\n"
+            "going. A film that stops modulating has stopped being worth the rest\n"
+            "of the ladder.")
         self.view_combo.currentIndexChanged.connect(self.on_segment_changed)
         # The box always shows the wavelength in use, as a number. "auto" is a
         # separate checkbox because it is a STATE, not a value: it resolves per
@@ -220,8 +220,8 @@ class ResultsTab(QWidget):
         self.canvas.mpl_connect("button_press_event", self._on_spectra_click)
         self.canvas.setToolTip(
             "Click the spectrum to set the analysis wavelength.\n"
-            "The red line marks the wavelength the Kinetics and\n"
-            "Modulation views are sampling.")
+            "The red line marks the wavelength the Kinetics view\n"
+            "is sampling.")
         abs_layout.addWidget(self.canvas)
         abs_layout.addLayout(self._save_row(
             self.canvas, "absorbance", "Export absorbance"))
@@ -400,8 +400,6 @@ class ResultsTab(QWidget):
         self._plotted_wl = None
         if view == "kinetics":
             self._plot_kinetics(label, absorb_df)
-        elif view == "modulation":
-            self._plot_modulation()
         elif view == "dos":
             self._plot_dos(label, absorb_df)
         else:
@@ -419,8 +417,8 @@ class ResultsTab(QWidget):
     def _on_spectra_click(self, event):
         """Click the spectrum to set the analysis wavelength.
 
-        Only in the spectra view: on the kinetics and modulation views the x-axis is
-        time and potential, so a click there means nothing about wavelength.
+        Only in the spectra view: on the kinetics view the x-axis is
+        time, so a click there means nothing about wavelength.
         """
         if self.view_combo.currentData() != "spectra":
             return
@@ -527,51 +525,6 @@ class ResultsTab(QWidget):
             t, {f"{chosen:.0f} nm": absorb_df.values[row, :]},
             "Time (s)", "Absorbance",
             title=f"{self._segment_title(label)} — kinetics"
-                  f"{self._probe_text(chosen)}")
-
-    def _plot_modulation(self):
-        """Absorbance at the END of each DOPING step, against potential — one point
-        per rung, so it BUILDS during a run.
-
-        This is the plot that earns the tab: on 2026-09-11 a film collapsed after a
-        +0.8 V excursion and nothing said so until the files were analyzed later, by
-        which time the next run had been spent on a dead sample.
-
-        Doping only. Requested: "they are not part of the main ladder... I am not sure even
-        including them is useful." Every dedoping segment is held at the same potential,
-        so they piled onto one x inside the doping curve and dragged the line back
-        across it. The full both-directions comparison lives on tab 5, which plots
-        dedoping against the potential it was doped TO; this one stays the glance.
-        """
-        xs, ys, chosen = [], [], None
-        for lbl, df in self.win.results.items():
-            seg = self.win.segments_by_label.get(lbl)
-            if seg is None or seg.data_type != DATA_TYPE_DOPING or df is None or df.empty:
-                continue
-            potential = self.win.segment_potential(seg)
-            if potential is None:
-                continue
-            if chosen is None:
-                # One wavelength for the WHOLE ladder, from the first usable segment:
-                # comparing modulation across potentials means a fixed probe.
-                chosen = self._chosen_wavelength(df, lbl)
-            if chosen is None:
-                continue
-            wl = np.asarray(df.index.values, dtype=float)
-            row = int(np.abs(wl - chosen).argmin())
-            xs.append(potential)
-            ys.append(float(df.values[row, -1]))          # end of the step
-        if not xs:
-            self.canvas.show_message(
-                "No completed doping segments yet.\n"
-                "The modulation curve builds one point per doping step.")
-            return
-        order = np.argsort(xs)
-        self._plotted_wl = chosen
-        self.canvas.plot_series(
-            np.asarray(xs)[order], {f"{chosen:.0f} nm": np.asarray(ys)[order]},
-            "Potential (V)", "Absorbance at end of step",
-            title="Modulation across the doping ladder"
                   f"{self._probe_text(chosen)}")
 
     def _film_geometry(self):

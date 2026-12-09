@@ -439,7 +439,7 @@ class GittPanel(QWidget):
                            {"color": "0.5", "linestyle": ":"}))
         parts = [f"end: {r.end_reason}"]
         if r.r_off is not None:
-            parts.append(f"R_off {r.r_off:.0f} ohm")
+            parts.append(f"Rs (switch-off) {r.r_off:.1f} ohm")
         if r.drift is not None:
             parts.append(f"drift {1e6 * r.drift:+.0f} µV/s")
         self.canvas.plot_multi_xy(

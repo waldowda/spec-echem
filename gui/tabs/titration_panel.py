@@ -72,7 +72,7 @@ class TitrationPanel(QWidget):
         row.addWidget(QLabel("Step:"))
         self.step_combo = QComboBox(self)
         self.step_combo.setToolTip("The step drawn by the Step current view. "
-                                   "[Z]: swept for impedance (Impedance tab).")
+                                   "[Z]: swept for impedance (PITT > Impedance).")
         self.step_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.step_combo)
         row.addStretch()

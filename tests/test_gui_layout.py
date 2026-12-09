@@ -822,21 +822,19 @@ def test_the_modulation_view_builds_one_point_per_step(window, tmp_path):
     """The plot that earns the tab: it must work from partial runs, because catching a
     dying film mid-ladder is the entire point."""
     w = _ladder_window(window, tmp_path, n_steps=3)
-    tab = w.results_tab
-    tab.view_combo.setCurrentIndex(2)          # modulation
-    tab.on_segment_changed()
+    panel = w.analysis_tab.modulation_panel     # moved from Results (2026-12-09)
+    panel.refresh()
 
-    line = tab.canvas.ax.get_lines()[0]
+    line = panel.canvas.ax.get_lines()[0]
     assert len(line.get_xdata()) == 3          # one point per completed step
     assert list(line.get_xdata()) == sorted(line.get_xdata())   # ordered by potential
 
 
 def test_the_modulation_view_says_so_when_there_is_nothing_yet(window, tmp_path):
     w = _ladder_window(window, tmp_path, n_steps=0)
-    tab = w.results_tab
-    tab.view_combo.setCurrentIndex(2)
-    tab._plot_modulation()                      # must explain, not raise or go blank
-    assert tab.canvas.ax.texts
+    panel = w.analysis_tab.modulation_panel
+    panel.refresh()                             # must explain, not raise or go blank
+    assert panel.canvas.ax.texts
 
 
 def test_the_kinetics_view_follows_the_growing_band(window, tmp_path):
@@ -1301,10 +1299,8 @@ def test_the_modulation_view_is_doping_only(window, tmp_path):
     segment sits at the same potential, so they piled onto one x inside the doping
     curve and dragged the line back across it. Tab 5 carries both directions."""
     tab = _doping_dedoping_pair(window, tmp_path)   # one doping + one dedoping
-    r = window.results_tab
-    r.refresh_segments()
-    r.view_combo.setCurrentIndex(2)                 # modulation
-    r.on_segment_changed()
+    r = window.analysis_tab.modulation_panel
+    r.refresh()
 
     lines = r.canvas.ax.get_lines()
     assert lines, "expected a modulation curve"
@@ -3137,12 +3133,48 @@ def _band_window(window, tmp_path):
     return df, wl, t
 
 
-def test_the_band_button_hands_off_to_the_band_tab(window, tmp_path):
-    """Beside, not replacing — and a LAUNCHER, not a dialog: an all-segment band fit
-    is tens of seconds of compute and must survive being looked away from."""
+def test_one_steps_band_is_fitted_under_its_fit_with_the_same_model(window):
+    """Phase 2 (2026-12-09): the band fit sits under the trace fit on Fits, for the
+    step selected there, with its model and window -- one set of controls, so the
+    two plots cannot be about different fits."""
+    _biexp_band(window)
     tab = window.analysis_tab
-    assert tab.band_btn is not None and tab.fit_btn is not None
-    assert "Band Fits tab" in tab.band_btn.toolTip()
+    tab.segment_combo.setCurrentIndex(tab.segment_combo.findData("Doping 7"))
+    tab.model_combo.setCurrentIndex(tab.model_combo.findData("biexp"))
+    band = tab.step_band
+    assert band.lo_spin.value() < band.hi_spin.value()      # seeded, not 0 to 0
+    band.lo_spin.setValue(480.0)
+    band.hi_spin.setValue(540.0)
+    band.on_fit()
+    fitted, _window = band._bands["Doping 7"]
+    assert fitted.model == "biexp" and len(fitted.wavelengths) == 5
+    assert "Doping 7" in band.canvas.ax.get_title()
+    names = [l.get_label() for l in band.canvas.ax.get_lines()]
+    assert any("tau1" in n for n in names) and any("tau2" in n for n in names)
+    # A typed range is kept: moving to another step does not re-centre it.
+    tab.on_segment_changed()
+    assert (band.lo_spin.value(), band.hi_spin.value()) == (480.0, 540.0)
+    # A new run forgets the band: labels repeat between runs.
+    tab.reset_for_new_run()
+    band.show_step("Doping 7")
+    assert band.canvas.ax.texts and not band._bands
+
+
+def test_a_band_from_fit_all_segments_shows_under_that_steps_fit(window):
+    """The Ladder's Band view fits every step; its band for the step on Fits is
+    shown there, saying where it came from, without a refit."""
+    _biexp_band(window)
+    band_tab = window.band_tab
+    band_tab.refresh_segments()
+    band_tab.start_spin.setValue(480.0)
+    band_tab.stop_spin.setValue(540.0)
+    band_tab.on_fit_all()
+    assert band_tab._ladder
+    tab = window.analysis_tab
+    tab.segment_combo.setCurrentIndex(tab.segment_combo.findData("Doping 7"))
+    tab.on_segment_changed()
+    assert "Doping 7" in tab.step_band.canvas.ax.get_title()
+    assert "Fit all segments" in tab.step_band.status.text()
 
 
 def _biexp_band(window):
@@ -4008,6 +4040,30 @@ def test_raw_tau_differs_from_mean_tau_for_a_stretched_fit(ladder_window):
     assert np.allclose(np.nanmax(_ladder_y(tab)[0]), 8.0)    # (tau/beta)*gamma(1/beta)
 
 
+def test_clicking_a_kinetics_point_opens_that_steps_fit(ladder_window):
+    # The fit and its point on the ladder are on two tabs since Phase 2
+    # (2026-12-09), one click apart: the step and the trace the point belongs to.
+    from types import SimpleNamespace
+    tab = ladder_window.analysis_tab
+    tab.trace_checks["charge"].setChecked(False)
+    tab.hide_flagged_check.setChecked(True)
+    tab.show_tab("Ladder", "Kinetics")
+    tab.segment_combo.setCurrentIndex(0)
+    tab.table.selectRow(2)
+    canvas = tab.ladder_canvas
+    canvas.draw()
+    ax = canvas.ax
+    px, py = ax.transData.transform((0.70, 4.0))
+    tab._on_ladder_click(SimpleNamespace(inaxes=ax, x=px, y=py))
+    assert tab.sub_tabs.tabText(tab.sub_tabs.currentIndex()) == "Fits"
+    assert tab._current_label() == "Doping 3"
+    assert tab.table.currentRow() == 0                     # absorbance
+    # A click outside the plot does nothing.
+    tab.show_tab("Ladder")
+    tab._on_ladder_click(SimpleNamespace(inaxes=None, x=px, y=py))
+    assert tab.sub_tabs.tabText(tab.sub_tabs.currentIndex()) == "Ladder"
+
+
 def test_the_tau_view_draws_both_biexp_time_constants_with_their_share(ladder_window):
     # Only the slower tau was plotted, hiding a fast one that carried ~99% of the
     # rise (2026-12-08). Both are drawn; the slow one hollow and thinner, and the
@@ -4058,9 +4114,10 @@ def test_the_film_bar_sits_above_every_analysis_sub_tab(window):
     assert bar.minimumSizeHint().width() <= 900
     window.show()
     window.tabs.setCurrentWidget(tab)
-    for i in range(tab.lower_tabs.count()):
-        tab.lower_tabs.setCurrentIndex(i)
-        assert bar.isVisible() and bar.r_spin.isVisible()
+    for tabs in (tab.sub_tabs, tab.ladder_tabs, tab.pitt_tabs):
+        for i in range(tabs.count()):
+            tabs.setCurrentIndex(i)
+            assert bar.isVisible() and bar.r_spin.isVisible()
     # and nowhere else any more
     assert not hasattr(tab.charge_panel, "film_edit_btn")
     assert not hasattr(tab.titration_panel, "r_spin")
@@ -4206,10 +4263,14 @@ def test_no_analysis_sub_tab_widens_the_tab_past_a_laptop_screen(window):
     # A tab widget is as wide as its widest page, hidden or not. The PITT page once
     # put every control on one row (~1500 px), and the whole Analysis tab then
     # scrolled sideways on a laptop with the plots cut off at the right.
-    tabs = window.analysis_tab.lower_tabs
-    for i in range(tabs.count()):
-        width = tabs.widget(i).minimumSizeHint().width()
-        assert width <= 900, (tabs.tabText(i), width)
+    # The Fits tab's five buttons sat beside its table and held it at ~1000 px
+    # until they moved to a row of their own (Phase 2, 2026-12-09).
+    tab = window.analysis_tab
+    for tabs in (tab.sub_tabs, tab.ladder_tabs, tab.pitt_tabs):
+        for i in range(tabs.count()):
+            width = tabs.widget(i).minimumSizeHint().width()
+            assert width <= 900, (tabs.tabText(i), width)
+    assert tab.minimumSizeHint().width() <= 900
 
 
 def test_the_save_location_is_set_from_a_bar_above_every_tab(window):
@@ -4289,34 +4350,44 @@ def test_analysis_sub_tabs_with_nothing_for_this_run_are_greyed_with_a_reason(wi
     from spec_echem.experiment import Segment
     from spec_echem.data import DATA_TYPE_DOPING, DATA_TYPE_GITT, DATA_TYPE_PITT
     tab = window.analysis_tab
-    tabs = tab.lower_tabs
-    names = [tabs.tabText(i) for i in range(tabs.count())]
+    groups = (tab.sub_tabs, tab.ladder_tabs, tab.pitt_tabs)
 
     def seg(label, data_type):
         return Segment(label=label, data_type=data_type, run_number=0,
                        num_points=0, delta_time=0.0, trigger=False)
 
     def state():
-        return {n: tabs.isTabEnabled(i) for i, n in enumerate(names)}
+        return {tabs.tabText(i): tabs.isTabEnabled(i)
+                for tabs in groups for i in range(tabs.count())}
+
+    def tip(name):
+        for tabs in groups:
+            for i in range(tabs.count()):
+                if tabs.tabText(i) == name:
+                    return tabs.tabToolTip(i)
 
     tab.refresh_segments()                                  # nothing loaded
     assert all(state().values())
 
-    tabs.setCurrentIndex(names.index("Charge"))
+    tab.show_tab("Ladder", "Charge")
     window.segments_by_label = {"GITT": seg("GITT", DATA_TYPE_GITT)}
     tab.refresh_segments()
-    assert state() == {"Kinetics": False, "Charge": False, "PITT": False,
-                       "GITT": True, "Impedance": False, "Compare": True}
-    assert tabs.tabToolTip(names.index("PITT")) == "This run has no PITT staircase."
-    assert tabs.tabToolTip(names.index("GITT")) == ""
-    assert tabs.isTabEnabled(tabs.currentIndex())          # moved off Charge
+    assert state() == {"Fits": False, "Ladder": False, "PITT": False, "GITT": True,
+                       "CV": False, "Film": True, "Kinetics": False,
+                       "Charge": False, "Modulation": False, "Band": True,
+                       "Steps": False, "Impedance": False}
+    assert tip("PITT") == "This run has no PITT staircase."
+    assert tip("GITT") == ""
+    assert tab.sub_tabs.isTabEnabled(tab.sub_tabs.currentIndex())   # moved off
 
     window.segments_by_label = {"Doping 0": seg("Doping 0", DATA_TYPE_DOPING),
                                 "PITT": seg("PITT", DATA_TYPE_PITT)}
     window.settings["pitt_eis_enabled"] = False
     tab.refresh_segments()
-    assert state() == {"Kinetics": True, "Charge": True, "PITT": True,
-                       "GITT": False, "Impedance": False, "Compare": True}
+    assert state() == {"Fits": True, "Ladder": True, "PITT": True, "GITT": False,
+                       "CV": False, "Film": True, "Kinetics": True, "Charge": True,
+                       "Modulation": True, "Band": True, "Steps": True,
+                       "Impedance": False}
     window.settings["pitt_eis_enabled"] = True
     tab.refresh_segments()
     assert state()["Impedance"]

@@ -1,4 +1,5 @@
-"""The Charge tab under the Analysis fit plot (requested 2026-11-06).
+"""Analysis > Ladder > Charge (requested 2026-11-06; under the fit plot until
+2026-12-09).
 
 Beside the Kinetics ladder, which says how FAST each step switched, this says how
 MUCH: the charge, the carrier density it makes, the neutral absorption it bleached,
