@@ -4079,10 +4079,15 @@ def test_the_series_r_is_saved_with_the_run_and_read_by_every_tab(window, tmp_pa
     bar.r_spin.setValue(850.0)
     bar.on_r_edited()
     assert film.series_r(first) == 850.0
+    bar.r_spin.setValue(10.4)                              # tenths kept
+    bar.on_r_edited()
+    assert film.series_r(first) == 10.4
+    bar.r_spin.setValue(850.0)
+    bar.on_r_edited()
     assert tab.titration_panel.r_typed() == 850.0
     assert tab.compare_panel._r_typed() == 850.0
     bar.on_r_edited()                                      # unchanged: no new entry
-    assert len(film.read_series_r(first)) == 1
+    assert len(film.read_series_r(first)) == 3
 
     second = tmp_path / "20261208_b"
     second.mkdir()

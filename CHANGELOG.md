@@ -17,7 +17,7 @@ the Charge tab and the series R on the PITT tab, and every other tab read them f
 there. Both are now on one row across the top of the Analysis tab, in view on every
 sub-tab. The series R is now **saved with the run**, in `{folder}_film.json` beside the
 film size, as its own history (it reset when the app restarted); loading a run brings
-its R back. Copying a film size from another run keeps this run's R. Messages that
+its R back, in tenths of an ohm. Copying a film size from another run keeps this run's R. Messages that
 said "Charge tab" for the film size now name the film bar.
 
 ### Changed — Kinetics tau shows both biexp time constants (2026-12-08)

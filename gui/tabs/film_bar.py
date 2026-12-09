@@ -90,8 +90,10 @@ class FilmBar(QWidget):
         row.addWidget(self.r_label)
         self.r_spin = QDoubleSpinBox(self)
         self.r_spin.setRange(0.0, 1e7)
-        self.r_spin.setDecimals(0)
-        self.r_spin.setSingleStep(100.0)
+        # Tenths of an ohm (requested 2026-12-08): a low-resistance cell sits near
+        # 10 ohm, where a whole ohm is a 10% step.
+        self.r_spin.setDecimals(1)
+        self.r_spin.setSingleStep(10.0)
         self.r_spin.setSuffix(" Ω")
         self.r_spin.setSpecialValueText("none")
         self.r_spin.setToolTip(R_TIP)
