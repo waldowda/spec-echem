@@ -117,7 +117,8 @@ class FigureDialog(QDialog):
 
     def __init__(self, parent, canvas, draw, title="Export",
                  csv=None, basename="figure", out_dir=None, run_id=None,
-                 note=None, matrix=None, draw_unmarked=None, context=None):
+                 note=None, matrix=None, draw_unmarked=None, context=None,
+                 draw_legend=None, legend=None):
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setModal(True)
@@ -135,6 +136,10 @@ class FigureDialog(QDialog):
         # it lives HERE as well as on the Results tab: on 2026-11-06 the line was
         # still in an export because the Results-tab box was not where anyone looked.
         self._draw_unmarked = draw_unmarked
+        # A fit plot's legend, short, full or none (2026-12-09): a callable taking
+        # the choice and returning the re-draw, and the one on screen to start from.
+        self._draw_legend = draw_legend
+        self._legend = legend
         self._context = context
         self._fig = None
         self._preview = None
@@ -182,6 +187,20 @@ class FigureDialog(QDialog):
         self.line_check.toggled.connect(self._render)
         self.line_check.setVisible(self._draw_unmarked is not None)
         opts.addWidget(self.line_check)
+        self.legend_label = QLabel("Legend:", self)
+        self.legend_combo = QComboBox(self)
+        for text, key in (("short", "short"), ("full", "full"), ("none", "none")):
+            self.legend_combo.addItem(text, key)
+        self.legend_combo.setToolTip(
+            "short: the time constants and mean tau. full: every number, as the\n"
+            "Fits tab can show. none: for a caption that carries the numbers.\n"
+            "Every number is in the saved data and its context either way.")
+        found = self.legend_combo.findData(self._legend)
+        self.legend_combo.setCurrentIndex(max(found, 0))
+        self.legend_combo.currentIndexChanged.connect(self._render)
+        for widget in (self.legend_label, self.legend_combo):
+            widget.setVisible(self._draw_legend is not None)
+            opts.addWidget(widget)
         opts.addStretch()
         layout.addLayout(opts)
 
@@ -235,9 +254,14 @@ class FigureDialog(QDialog):
         # rc_context, not a global rcParams write: the main window's live canvases
         # are drawn from the same defaults and must not inherit this.
         with matplotlib.rc_context(preset_rc(pt)):
+            if self._draw_legend is not None:
+                draw = self._draw_legend(self.legend_combo.currentData())
+            elif self._draw_unmarked is None or self.line_check.isChecked():
+                draw = self._draw
+            else:
+                draw = self._draw_unmarked
             self._fig = self._canvas.render_to_figure(
-                (self._draw if self._draw_unmarked is None
-                 or self.line_check.isChecked() else self._draw_unmarked),
+                draw,
                 figsize=size, dpi=DISPLAY_DPI,
                 footnote=self.provenance_text())
 
@@ -447,6 +471,7 @@ def open_figure_dialog(parent, canvas, win, basename, title="Export",
         matrix=canvas.last_matrix(),
         basename=basename,
         draw_unmarked=canvas.last_draw_unmarked(),
+        draw_legend=canvas.last_draw_legends(), legend=canvas.last_legend(),
         out_dir=(run_folder / "figures") if run_folder is not None else None,
         run_id=run_folder.name if run_folder is not None else None,
         note=note, context=context)

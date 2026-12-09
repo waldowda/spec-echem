@@ -1257,3 +1257,50 @@ def test_tau_component_orders_a_biexp_by_speed_and_gives_each_share():
     assert single.tau_component("fast")[::2] == (2.0, 1.0)
     assert single.tau_component("slow") == (None, None, None)
     assert FitResult("biexp").tau_component("fast") == (None, None, None)
+
+
+# --- the short legend (docs/fit-legend-plan.md, 2026-12-09) ---------------------
+
+def test_every_review_reason_has_a_short_form():
+    """The short legend names a concern in a few words. A rejection added without
+    one would fall back to the whole sentence and bring the long legend back."""
+    import ast
+    import inspect
+    from spec_echem import analysis
+
+    calls = [node for node in ast.walk(ast.parse(inspect.getsource(analysis)))
+             if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "_rejected"]
+    assert len(calls) >= 9
+    for call in calls:
+        assert len(call.args) == 3, ast.get_source_segment(
+            inspect.getsource(analysis), call)
+
+
+def test_the_short_description_keeps_the_time_constants_and_their_prefactors():
+    from spec_echem.analysis import fit_transient
+
+    t = np.linspace(0.0, 30.0, 301)
+    y = (0.27 - 0.28 * np.exp(-t / 1.04) - 0.012 * np.exp(-t / 14.0)
+         + np.random.default_rng(1).normal(0.0, 0.002, t.size))
+    fit = fit_transient(t, y, model="biexp")
+    short = "\n".join(fit.describe(short=True))
+    assert "tau1 = " in short and "(B1 " in short
+    assert "tau2 = " in short and "(B2 " in short
+    assert "mean tau" in short
+    assert "A =" not in short and "pts" not in short and "y(0)" not in short
+    fit.ok, fit.reason, fit.short_reason = False, "a long sentence " * 8, "brief"
+    assert "NEEDS REVIEW: brief" in fit.describe(short=True)
+    fit.short_reason = ""                       # an old fit without one: the sentence
+    assert any("a long sentence" in line for line in fit.describe(short=True))
+    # exp: mean tau IS tau, so it is not repeated.
+    exp = fit_transient(t, y, model="exp")
+    assert not any(line.startswith("mean tau") for line in exp.describe(short=True))
+
+
+def test_a_real_rejection_carries_its_short_reason():
+    from spec_echem.analysis import fit_transient
+
+    t = np.linspace(0.0, 10.0, 101)
+    fit = fit_transient(t, 0.001 * t, model="exp")       # a ramp: tau runs away
+    assert not fit.ok and fit.short_reason
+    assert len(fit.short_reason) < len(fit.reason)

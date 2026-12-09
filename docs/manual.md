@@ -369,7 +369,8 @@ row under them, then the fit, then the band:
 | **Wavelength** | The wavelength fitted, always as a number. **auto** follows the polaron band per segment; typing a value turns it off. |
 | **Fit segment / Fit all segments** | Fits absorbance, current and charge. |
 | **Export all figures…** | This step's three fits and the Kinetics ladder, each with its data as CSV, to the run's `figures` folder. |
-| **Fit table** | One row per trace; **click a row to plot it**. Columns follow the model the fits were made with: `exp` τ; `biexp` τ1, τ2; `stretched` τ, β; and always ⟨τ⟩ with its 95% CI, which is what the ladder plots. Each value's SD is on its tooltip. Amplitudes and the offset are in the plot legend and in **All fits…**. |
+| **Fit table** | One row per trace; **click a row to plot it**. Columns follow the model the fits were made with: `exp` τ; `biexp` τ1, τ2; `stretched` τ, β; and always ⟨τ⟩ with its 95% CI, which is what the ladder plots. Each value's SD is on its tooltip. Amplitudes and the offset are in the full plot legend and in **All fits…**. |
+| **Legend** (under the plot) | **short** (the default): each τ with its amplitude in brackets, β, ⟨τ⟩, a review in a few words (the whole reason in amber under the plot), and y(0) only when it disagrees with the first data point by more than 3× the residual noise. **full**: every number, as before. The table and **All fits…** always have them all; **Export…** offers short, full or no legend. |
 | **All fits…** | Every fit in the run, one row per segment per trace. Carries **every fitted parameter with its SD** — the columns follow whichever model was used — plus y(0), ⟨τ⟩, its 95% CI, the point count and the residual split. **Copy as CSV** / **Save CSV…**. |
 | **Band** (under the fit) | τ against wavelength for this step, with the **Model** and **Fit window** above, over the range in the boxes (it opens 100 nm wide, centred on the fitted wavelength, and keeps a range you type). **Fit band** fits it. A step that Ladder › Band's **Fit all segments** has fitted is shown here from that, and the line under the plot says so. What the plot means: §6. |
 
@@ -804,7 +805,8 @@ stretched   y = A + B·exp(−(t/τ)^β)
 - **A** is the asymptote — what the curve approaches as t grows.
 - **B** is the amplitude of the part that decays. **A negative B means a rising
   component**, which is correct for a polaron band growing to a plateau.
-- Hence **y(0) = A + ΣB**, shown on the legend next to the measured first point. They
+- Hence **y(0) = A + ΣB**, shown on the full legend next to the measured first point
+  (on the short one only when they disagree). They
   should agree roughly; a large gap says the model misses the earliest behavior.
 
 For a sum of parts, **the prefactors normally share a sign** — two components of one
@@ -867,7 +869,7 @@ cover whether the model is right. The covariance assumes independent residuals, 
 systematic misfit breaks that assumption — but widening the bar would hide a model problem
 rather than fix it.
 
-The honest companion is the **residual split**, on the legend:
+The honest companion is the **residual split**, on the full legend and in **All fits…**:
 
 ```
 resid: noise 3.2e-04, model-miss 1.5e-03 (1.4% of swing)
@@ -888,7 +890,8 @@ Two tiers, and neither hides anything:
 
 - **FIT DID NOT CONVERGE** — no parameters exist. There is genuinely nothing to show.
 - **NEEDS REVIEW** — it converged but a check objected. The curve is drawn dashed in
-  amber, **every parameter stays in the legend**, the table shows `? value`, and the point
+  amber, **every parameter stays in the full legend** (the short one names the concern
+  in a few words, the whole reason under the plot), the table shows `? value`, and the point
   is plotted on the ladder with a ring. The reason travels with the numbers.
 
 Checks that raise a concern:

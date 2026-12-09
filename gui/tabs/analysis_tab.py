@@ -72,6 +72,9 @@ TABLE_PARAMS = {
     "stretched": ("tau", "beta"),
 }
 MEAN_TAU_HEADER = "mean tau (s), 95% CI"
+# The short fit legend shows y(0) vs the first data point only when they differ by
+# more than this many times the residual noise (docs/fit-legend-plan.md).
+Y0_NOISE_MULTIPLE = 3.0
 
 
 # The amplitude that belongs to each time constant, shown on its hover. Requested:
@@ -390,6 +393,20 @@ class AnalysisTab(QWidget):
             "On screen only: it is never part of an exported figure or its data.")
         self.cursor_check.toggled.connect(self.fit_canvas.set_readout)
         fit_row.insertWidget(0, self.cursor_check)
+        # docs/fit-legend-plan.md (2026-12-09): the full legend ran to 14 lines and
+        # covered the plot; the table beside it has every number, so short is the
+        # default.
+        self.legend_combo = QComboBox()
+        self.legend_combo.addItem("short", "short")
+        self.legend_combo.addItem("full", "full")
+        self.legend_combo.setToolTip(
+            "short: the time constants (prefactor in brackets), mean tau, and a\n"
+            "review in a few words with the whole reason under the plot. y(0) is\n"
+            "shown only when it disagrees with the first data point.\n"
+            "full: every number. The table and All fits always have them all.")
+        self.legend_combo.currentIndexChanged.connect(self._draw_fit)
+        fit_row.insertWidget(1, QLabel("Legend:"))
+        fit_row.insertWidget(2, self.legend_combo)
         fit_layout.addLayout(fit_row)
         split.addWidget(fit_box)
         # The same step's band, under its fit (Phase 2, 2026-12-09).
@@ -1300,7 +1317,7 @@ class AnalysisTab(QWidget):
         t, y = traces[trace]
 
         fit = (self._fits.get(label) or {}).get(trace)
-        caution = None
+        caution = note_short = review = None
         if fit is None:
             note, fit_y = "not fitted yet", None
         elif fit.did_not_converge:
@@ -1312,19 +1329,32 @@ class AnalysisTab(QWidget):
             # needs its numbers MORE than a clean one, not less -- they are how the
             # concern gets judged.
             lines = fit.describe()
+            short = fit.describe(short=True)
+            split = fit.residual_split(t, y)
             if fit.t_first is not None and len(t):
                 k = int(np.argmin(np.abs(t - fit.t_first)))
                 for j, line in enumerate(lines):
                     if line.startswith("y(0)"):
                         lines[j] += f"  vs data {y[k]:.4g}"
                         break
-            split = fit.residual_split(t, y)
+                # The short legend shows y(0) only when it disagrees with the first
+                # data point by more than Y0_NOISE_MULTIPLE x the residual noise (or
+                # there is no noise estimate) AND at the 3 figures it prints --
+                # "0.02 vs data 0.02" would say nothing.
+                y0 = fit.y_at_start
+                shown = (f"{y0:.3g}", f"{y[k]:.3g}")
+                if shown[0] != shown[1] and (
+                        split is None or not np.isfinite(split[0])
+                        or abs(y0 - y[k]) > Y0_NOISE_MULTIPLE * split[0]):
+                    short.append(f"! y(0) {shown[0]} vs data {shown[1]}")
             if split is not None:
                 noise, systematic, fraction = split
                 lines.append(f"resid: noise {noise:.2g}, model-miss {systematic:.2g}"
                              + (f" ({fraction * 100:.1f}% of swing)"
                                 if np.isfinite(fraction) else ""))
             note = "\n".join(lines)
+            note_short = "\n".join(short)
+            review = None if fit.ok else fit.reason
             fit_y = fit.curve(t)
             # No separate caution here: describe() already ends with the
             # "NEEDS REVIEW: <reason>" line, and the legend turns amber around it.
@@ -1361,7 +1391,9 @@ class AnalysisTab(QWidget):
         self.fit_canvas.plot_fit(t, y, fit_y, "Time (s)", TRACE_UNITS[trace],
                                  title=title, window=self._window(traces), note=note,
                                  fit_ok=bool(fit is not None and fit.ok),
-                                 caution=caution)
+                                 caution=caution, note_short=note_short,
+                                 legend=self.legend_combo.currentData(),
+                                 review=review)
 
     def _ladder_probe_text(self, labels):
         """'abs @ 807.9 nm', or a warning when the points do not share a wavelength.

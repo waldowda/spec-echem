@@ -11,6 +11,9 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — a short fit legend by default (2026-12-09)
+The fit legend ran to 14 lines for a biexp under review and covered the plot. The Fits tab's **Legend** is now **short** by default: each τ with its amplitude, β, ⟨τ⟩, the review in a few words (the whole reason in amber under the plot), and y(0) only when it disagrees with the data. **full** is unchanged. **Export…** offers short, full or no legend. Every number stays in the table and All fits. Plan: `docs/fit-legend-plan.md`.
+
 ### Fixed — a long NEEDS REVIEW reason squeezed the fit plot (2026-12-09)
 The fit legend's lines were never wrapped, so a ~150-character review reason made it ~1100 px wide; it moved outside the axes and the plot got a quarter of the figure. Its lines now wrap at 60 characters.
 

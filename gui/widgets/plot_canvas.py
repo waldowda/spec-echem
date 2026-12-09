@@ -254,6 +254,28 @@ class MplCanvas(FigureCanvasQTAgg):
         kwargs = dict(kwargs, mark_wl=None)
         return lambda: method(self, *args, **kwargs)
 
+    def last_draw_legends(self):
+        """For a fit plot with a short legend: a callable taking "short", "full" or
+        "none" and returning a zero-argument re-draw with that legend; else None.
+        Lets the Export window offer the choice (2026-12-09)."""
+        if self._custom_draw is not None or self._last_draw is None:
+            return None
+        method, args, kwargs = self._last_draw
+        if method.__name__ != "plot_fit" or kwargs.get("note_short") is None:
+            return None
+
+        def with_legend(mode):
+            kw = dict(kwargs, legend=mode)
+            return lambda: method(self, *args, **kw)
+        return with_legend
+
+    def last_legend(self):
+        """The legend the last fit plot was drawn with, or None."""
+        if self._custom_draw is not None or self._last_draw is None:
+            return None
+        method, _args, kwargs = self._last_draw
+        return kwargs.get("legend", "full") if method.__name__ == "plot_fit" else None
+
     def last_draw(self):
         """A zero-argument callable that re-draws the last plot, or None."""
         if self._custom_draw is not None:
@@ -828,7 +850,8 @@ class MplCanvas(FigureCanvasQTAgg):
 
     @_records
     def plot_fit(self, t, y, fit_y, xlabel, ylabel, title=None, window=None,
-                 note=None, fit_ok=True, caution=None):
+                 note=None, fit_ok=True, caution=None, note_short=None,
+                 legend="full", review=None):
         """Data with the fitted curve over it, plus a residual strip.
 
         The residual panel is the point: an exponential and a stretched exponential
@@ -867,7 +890,12 @@ class MplCanvas(FigureCanvasQTAgg):
             # round the box. Requested: "I would remove the box and put the NEEDS REVIEW
             # section in the legend in amber... so you would not need that big in
             # your face box." The banner was covering the parameters it sat next to.
-            label = note or ("fit" if fit_ok else "fit — needs review")
+            # legend: "full" (note), "short" (note_short, with the whole review
+            # reason under the plot) or "none" (an export whose caption carries the
+            # numbers). docs/fit-legend-plan.md, 2026-12-09.
+            short = legend == "short" and note_short is not None
+            label = ((note_short if short else note)
+                     or ("fit" if fit_ok else "fit — needs review"))
             if caution:
                 label = f"{label}\n{caution}"
             # Wrapped: one long line sets the legend's width, and a review reason
@@ -892,14 +920,15 @@ class MplCanvas(FigureCanvasQTAgg):
             # emptier one. A decay leaves the top-right free; a growth leaves the
             # bottom-right free. That is a property of the measurement, not of the
             # window, so the same fit is laid out the same way everywhere.
-            legend = self.ax.legend(fontsize=7, loc=_legend_corner(y),
-                                    framealpha=0.9)
-            legend = self._keep_legend_clear(legend, _legend_corner(y))
-            if not fit_ok:
-                legend.get_frame().set_edgecolor("#e07b00")
-                legend.get_frame().set_linewidth(1.4)
-                for text in legend.get_texts():
-                    text.set_color("#7a4a00")
+            if legend != "none":
+                box = self.ax.legend(fontsize=7, loc=_legend_corner(y),
+                                     framealpha=0.9)
+                box = self._keep_legend_clear(box, _legend_corner(y))
+                if not fit_ok:
+                    box.get_frame().set_edgecolor("#e07b00")
+                    box.get_frame().set_linewidth(1.4)
+                    for text in box.get_texts():
+                        text.set_color("#7a4a00")
         else:
             self.resid_ax.text(0.5, 0.5, "no fit", ha="center", va="center",
                                transform=self.resid_ax.transAxes,
@@ -935,6 +964,10 @@ class MplCanvas(FigureCanvasQTAgg):
         # strip now, and a title on the main axes would land between the two.
         if title:
             self.fig.suptitle(title, fontsize="medium")
+        if fit_y is not None and legend == "short" and review and not fit_ok:
+            # The short legend names the concern in a few words; the whole
+            # sentence is here, in the legend's amber, so nothing is withheld.
+            self._draw_footnote(f"NEEDS REVIEW: {review}", color="#7a4a00")
         self.draw_idle()
 
     @_records
@@ -1052,7 +1085,7 @@ class MplCanvas(FigureCanvasQTAgg):
             logger.debug("could not reposition the fit legend", exc_info=True)
             return legend
 
-    def _draw_footnote(self, footnote, warn=False):
+    def _draw_footnote(self, footnote, warn=False, color=None):
         """Provenance under the axes, wrapped to the canvas and given its own band.
 
         The caller cannot wrap this: only the canvas knows how wide it is, and a
@@ -1070,7 +1103,8 @@ class MplCanvas(FigureCanvasQTAgg):
         # "bold", not "semibold": Windows' default DejaVu has no semibold face, and
         # matplotlib logged a findfont warning at every launch on the Win11 rig.
         artist = self.fig.text(0.5, 0.0, "", ha="center", va="center",
-                               fontsize=size, color="#8a0016" if warn else "#555",
+                               fontsize=size,
+                               color=color or ("#8a0016" if warn else "#555"),
                                fontweight="bold" if warn else "normal")
         self._footnote = (artist, str(footnote), size)
         self._layout_footnote()

@@ -121,11 +121,6 @@ The CHANGELOG says what shipped; git log says when.
       (log |I| / signed, log / signed, linear). Also: the every-step legend names only
       five steps, which led to misreading which steps cross zero -- consider
       labelling more.
-- [ ] **Condense the fit legend** (the user, 2026-12-09): 10-13 lines (every parameter,
-      y(0) vs data, mean tau, points, the review reason, the residual split) can
-      overwhelm the plot. PLAN DECIDED 2026-12-09: docs/fit-legend-plan.md (short default, export short/full/none). Plan before building, e.g. the parameters only in the
-      legend and the rest in the status line/table, or a short/full switch. Every
-      number must stay reachable (never withhold a result).
 - [ ] **The `fast-tau-check` branch** (`9daaee6`, built 2026-10-03, not merged). On real
       data it flags 2.5% of biexp fits, nearly all in the first steps of one run, and it
       flags the whole fit though the slow tau may be fine. Merge as is; flag only the

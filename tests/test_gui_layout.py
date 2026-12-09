@@ -1609,6 +1609,8 @@ def test_a_fit_needing_review_still_shows_every_parameter(analysis_window):
     fit = tab._fits["Doping 0"]["absorbance"]
     fit.ok, fit.reason = False, "tau (1.51e+11 s) exceeds 10x the 60 s window"
     tab.table.selectRow(0)
+    # The full legend; short is the default since 2026-12-09 (next test).
+    tab.legend_combo.setCurrentIndex(tab.legend_combo.findData("full"))
     tab._draw_fit()
 
     legend = [l.get_label() for l in tab.fit_canvas.ax.get_lines()]
@@ -1618,6 +1620,84 @@ def test_a_fit_needing_review_still_shows_every_parameter(analysis_window):
         assert wanted in fit_label[0], f"{wanted} missing from:\n{fit_label[0]}"
     # and the concern rides with them, not instead of them
     assert "NEEDS REVIEW" in fit_label[0]
+
+
+def _fit_label(tab):
+    return next(l.get_label() for l in tab.fit_canvas.ax.get_lines()
+                if "tau" in l.get_label())
+
+
+def test_the_short_legend_is_the_default_and_withholds_nothing(analysis_window):
+    """docs/fit-legend-plan.md (2026-12-09): the full legend ran to 14 lines and
+    covered the plot. Short keeps the time constants with their prefactors and the
+    concern in a few words; the whole reason goes under the plot."""
+    tab = analysis_window.analysis_tab
+    assert tab.legend_combo.currentData() == "short"
+    tab.on_fit_segment()
+    fit = tab._fits["Doping 0"]["absorbance"]
+    fit.ok, fit.reason = False, "tau (1.51e+11 s) exceeds 10x the 60 s window"
+    fit.short_reason = "tau too long for the window"
+    tab.table.selectRow(0)
+    tab._draw_fit()
+    label = _fit_label(tab)
+    assert "tau = " in label and "(B " in label
+    assert "NEEDS REVIEW: tau too long for the window" in label
+    for gone in ("A =", "pts", "resid:"):
+        assert gone not in label, gone
+    under = [t.get_text() for t in tab.fit_canvas.fig.texts]
+    assert any("1.51e+11 s) exceeds 10x" in t for t in under), under
+    assert len(label.splitlines()) < len(fit.describe())
+
+
+def test_the_short_legend_shows_y0_only_when_it_disagrees(analysis_window):
+    tab = analysis_window.analysis_tab
+    tab.on_fit_segment()
+    tab.table.selectRow(0)
+    tab._draw_fit()
+    assert "y(0)" not in _fit_label(tab)                    # a good fit agrees
+    import numpy as np
+    fit = tab._fits["Doping 0"]["absorbance"]
+    fit.params = np.array(fit.params, dtype=float)
+    fit.params[0] += 0.05                                   # move A, so y(0) moves
+    tab._draw_fit()
+    assert "! y(0)" in _fit_label(tab)
+    # ...but not when that difference is inside 3 x the residual noise.
+    fit.residual_split = lambda t, y: (1.0, 0.0, 0.0)
+    tab._draw_fit()
+    assert "y(0)" not in _fit_label(tab)
+
+
+def test_the_fit_export_offers_short_full_or_no_legend(analysis_window):
+    from gui.widgets.figure_dialog import FigureDialog
+
+    tab = analysis_window.analysis_tab
+    tab.on_fit_segment()
+    tab.table.selectRow(0)
+    tab._draw_fit()
+    canvas = tab.fit_canvas
+    dialog = FigureDialog(tab, canvas, canvas.last_draw(),
+                          draw_legend=canvas.last_draw_legends(),
+                          legend=canvas.last_legend())
+    assert dialog.legend_combo.isVisibleTo(dialog)
+    assert dialog.legend_combo.currentData() == "short"     # follows the screen
+    sizes = {}
+    for mode in ("short", "full", "none"):
+        dialog.legend_combo.setCurrentIndex(dialog.legend_combo.findData(mode))
+        legend = dialog._fig.axes[0].get_legend() or dialog._fig.axes[1].get_legend()
+        sizes[mode] = 0 if legend is None else len(legend.get_texts()[-1]
+                                                   .get_text().splitlines())
+    assert sizes["none"] == 0 < sizes["short"] < sizes["full"]
+    dialog.close()
+    # It starts from the legend on screen.
+    tab.legend_combo.setCurrentIndex(tab.legend_combo.findData("full"))
+    dialog = FigureDialog(tab, canvas, canvas.last_draw(),
+                          draw_legend=canvas.last_draw_legends(),
+                          legend=canvas.last_legend())
+    assert dialog.legend_combo.currentData() == "full"
+    dialog.close()
+    # Plots that are not fits do not offer it.
+    canvas.show_message("nothing")
+    assert canvas.last_draw_legends() is None
 
 
 def test_the_model_equation_sits_beside_the_model_choice(analysis_window):

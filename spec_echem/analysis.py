@@ -425,7 +425,7 @@ class FitResult:
     wrong value."""
 
     def __init__(self, model, params=None, sd=None, ok=False, reason="", n=0,
-                 t0=0.0, t_first=None, t_last=None, cov=None):
+                 t0=0.0, t_first=None, t_last=None, cov=None, short_reason=""):
         self.model = model
         self.params = params
         self.sd = sd
@@ -436,6 +436,9 @@ class FitResult:
         self.cov = cov
         self.ok = ok
         self.reason = reason
+        # A few words for the short legend (docs/fit-legend-plan.md); `reason` is
+        # the full sentence and is always shown somewhere beside it.
+        self.short_reason = short_reason
         self.n = n
         # The model's time origin on the segment's axis. 0 for every fit since
         # 2026-11-14 (the trigger); kept so a curve is always drawn from the
@@ -673,8 +676,13 @@ class FitResult:
         fraction = systematic / swing if swing > 0 else float("nan")
         return noise, systematic, fraction
 
-    def describe(self):
+    def describe(self, short=False):
         """Every fitted parameter, one string per line, for the plot legend.
+
+        short=True is the short legend (2026-12-09, docs/fit-legend-plan.md): the
+        time constants, each with its prefactor (its sign says rising or decaying),
+        beta, mean tau and the review reason in a few words, to 3 figures. A, y(0)
+        and n are left out: the Fits table and All fits carry them.
 
         Requested: "for biexp and strexp, I think it is important to include prefactor 1,
         tau1, prefactor 2, tau2, and mean tau." The legend showed only the SLOWER tau
@@ -692,6 +700,8 @@ class FitResult:
             return []
         names = MODELS[self.model][1]
         sds = self.sd if self.sd is not None else [float("nan")] * len(names)
+        if short:
+            return self._describe_short(names, sds)
         lines = [f"{self.model}   (+/- = 1 SD)"
                  + ("" if self.ok else "   [NEEDS REVIEW — see below]")]
         for name, value, sd in zip(names, self.params, sds):
@@ -715,6 +725,27 @@ class FitResult:
             # The concern, alongside the numbers rather than instead of them. The
             # software raises it; the scientist decides what it means.
             lines.append(f"NEEDS REVIEW: {self.reason}")
+        return lines
+
+    def _describe_short(self, names, sds):
+        lines = [f"{self.model}   (+/- = 1 SD)"]
+        if not self.ok:
+            lines.append(f"NEEDS REVIEW: {self.short_reason or self.reason}")
+        value = dict(zip(names, self.params))
+        for name, v, sd in zip(names, self.params, sds):
+            if name.startswith("tau"):
+                prefactor = "B" + name[3:]
+                lines.append(f"{name} = {v:.3g} +/- {sd:.2g} s   "
+                             f"({prefactor} {value[prefactor]:.3g})")
+            elif name == "beta":
+                lines.append(f"beta = {v:.3g} +/- {sd:.2g}")
+        if self.mixed_amplitude_signs:
+            lines.append("! prefactors differ in SIGN")
+        if self.model != "exp":
+            ci = self.mean_tau_ci95
+            lines.append(f"mean tau = {self.mean_tau:.3g}"
+                         + (f" +/- {ci:.2g}" if ci is not None else "")
+                         + " s (95% CI)")
         return lines
 
     def __repr__(self):
@@ -829,19 +860,19 @@ def fit_transient(time, values, model="exp", t_start=None, t_stop=None):
                        t0=t0, t_first=float(t[0]), t_last=float(t[-1]), cov=pcov)
     tau, tau_sd = result.tau, result.tau_sd
     if tau is None or tau <= 0:
-        return _rejected(result, f"nonphysical tau ({tau})")
+        return _rejected(result, f"nonphysical tau ({tau})", "nonphysical tau")
     span = float(t[-1] - t[0])
     if span > 0 and tau > FIT_MAX_TAU_SPANS * span:
         return _rejected(
             result,
             f"tau ({tau:.3g} s) exceeds {FIT_MAX_TAU_SPANS:g}x the {span:.3g} s "
-            f"window - not measurable from it")
+            f"window - not measurable from it", "tau too long for the window")
     dt = float(np.median(np.diff(t))) if len(t) > 1 else 0.0
     if dt > 0 and tau < FIT_MIN_TAU_SAMPLES * dt:
         return _rejected(
             result,
             f"tau ({tau:.3g} s) is below the {dt:.3g} s sampling interval - "
-            f"not measurable from it")
+            f"not measurable from it", "tau below the sampling interval")
     # The window check above is on the raw tau. For a stretched exponential the
     # quantity that gets PLOTTED is <tau> = (tau/beta)*gamma(1/beta), which runs far
     # above tau as beta falls -- measured 2026-10-01 on two-component synthetic data:
@@ -853,13 +884,15 @@ def fit_transient(time, values, model="exp", t_start=None, t_stop=None):
         return _rejected(
             result,
             f"mean relaxation time ({mean_tau:.3g} s) exceeds "
-            f"{FIT_MAX_TAU_SPANS:g}x the {span:.3g} s window - not measurable from it")
+            f"{FIT_MAX_TAU_SPANS:g}x the {span:.3g} s window - not measurable from it",
+            "mean tau too long for the window")
     if model == "biexp":
         fast, slow = float(result.params[2]), float(result.params[4])
         if fast > 0 and slow / fast < BIEXP_SAME_TAU_RATIO:
             return _rejected(
                 result, f"the two taus are the same ({fast:.4g} and {slow:.4g} s): "
-                        f"the data looks single-exponential - try exp")
+                        f"the data looks single-exponential - try exp",
+                "the two taus are the same - try exp")
         # The checks above and below read result.tau, the SLOW one. A fast tau under
         # the sampling interval makes B1*exp(-t/tau1) one sample wide: the fit spends
         # a component on the first point (a capacitive spike, an offset) and the
@@ -869,11 +902,12 @@ def fit_transient(time, values, model="exp", t_start=None, t_stop=None):
             return _rejected(
                 result, f"the fast tau ({fast:.3g} s) is below the {dt:.3g} s "
                         f"sampling interval: its amplitude rests on about one sample "
-                        f"- raise the start or try exp")
+                        f"- raise the start or try exp",
+                "fast tau below the sampling interval")
         if fast_sd > FIT_SD_REJECT_FRACTION * fast:
             return _rejected(
                 result, f"fast tau uncertainty too large (tau1 = {fast:.4g} +/- "
-                        f"{fast_sd:.4g})")
+                        f"{fast_sd:.4g})", "fast tau too uncertain")
     if tau_sd > FIT_SD_REJECT_FRACTION * abs(tau):
         if model == "biexp":
             b1, b2 = abs(float(result.params[1])), abs(float(result.params[3]))
@@ -882,9 +916,11 @@ def fit_transient(time, values, model="exp", t_start=None, t_stop=None):
                 return _rejected(
                     result, f"one component carries {100 * share:.1f}% of the change "
                             f"(tau = {tau:.4g} +/- {tau_sd:.4g}): the data looks "
-                            f"single-exponential - try exp")
+                            f"single-exponential - try exp",
+                    f"minor component ({100 * share:.1f}%) - try exp")
         return _rejected(
-            result, f"uncertainty too large (tau = {tau:.4g} +/- {tau_sd:.4g})")
+            result, f"uncertainty too large (tau = {tau:.4g} +/- {tau_sd:.4g})",
+            "tau too uncertain")
     return result
 
 
@@ -1056,7 +1092,7 @@ def fit_band(absorbance, wavelengths, time, wl_start, wl_stop, model="exp",
     return BandFit(wl[rows], results, model, lo, hi, first, last, low_snr)
 
 
-def _rejected(result, reason):
+def _rejected(result, reason, short=""):
     """A fit that CONVERGED but failed a physical check, keeping its parameters.
 
     Requested: "I think it is still useful to know what the failed fit looks like... so
@@ -1069,7 +1105,8 @@ def _rejected(result, reason):
     """
     return FitResult(result.model, params=result.params, sd=result.sd, ok=False,
                      reason=reason, n=result.n, t0=result.t0,
-                     t_first=result.t_first, t_last=result.t_last, cov=result.cov)
+                     t_first=result.t_first, t_last=result.t_last, cov=result.cov,
+                     short_reason=short)
 
 
 def tau_ratio(numerator, denominator):

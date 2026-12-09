@@ -1,4 +1,4 @@
-# Plan: a shorter fit legend (2026-12-09, decided, NOT BUILT)
+# Plan: a shorter fit legend (2026-12-09, BUILT)
 
 The user, 2026-12-09: the information in the fit legends can overwhelm the plots;
 plan a way to condense it. This is the plan only. Decisions for the user are in §4.
@@ -108,3 +108,13 @@ Small to medium: a `describe(short=True)` in `analysis.py` with the short reason
 table and tests for each reason; a combo on the Fits tab; the amber line under the
 plot; the export dialog choice. Mutation checks on the y(0) threshold and the short
 reasons table.
+
+## 6. As built (2026-12-09)
+
+- `FitResult.describe(short=True)` and `short_reason`, one per `_rejected` call (a
+  test fails if a new one has none).
+- y(0) appears when it differs from the first data point by more than
+  `Y0_NOISE_MULTIPLE` (3) x the residual noise AND at the 3 figures printed.
+- For `exp`, mean tau is not repeated (it is tau).
+- The short/full choice is not remembered between launches (there is no app-wide
+  settings store yet); it starts at short.
