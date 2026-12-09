@@ -117,7 +117,11 @@ The CHANGELOG says what shipped; git log says when.
 - [ ] **Log/linear toggles on the other log-axis plots** (bonus, the user 2026-12-09):
       the plots with a log axis are in band_tab, gitt_panel, impedance_panel,
       staircase_draw and titration_panel. Look at each one and add a toggle only
-      where a linear axis shows something the log one hides.
+      where a linear axis shows something the log one hides. The user said yes
+      2026-12-09. First candidate: PITT > Steps, every step's current (timeline and
+      overlay). Log draws |I| because the current is signed, so a doping step and a
+      return step look alike; linear should draw the SIGNED I, showing direction and
+      a tail that crosses zero. Log stays the default (the peaks are ~1000x the tails).
 - [ ] **The `fast-tau-check` branch** (`9daaee6`, built 2026-10-03, not merged). On real
       data it flags 2.5% of biexp fits, nearly all in the first steps of one run, and it
       flags the whole fit though the slow tau may be fine. Merge as is; flag only the
