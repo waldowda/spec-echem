@@ -38,7 +38,7 @@ def _note(*parts):
 
 
 def draw_timeline(canvas, traces, y_of, ylabel, label_of, title, logy=False,
-                  footnote=""):
+                  footnote="", symlog=None):
     """Every step on the run's clock, one colour per step."""
     if not traces:
         canvas.show_message("No step has echem.")
@@ -54,11 +54,11 @@ def draw_timeline(canvas, traces, y_of, ylabel, label_of, title, logy=False,
             x, y = x[keep], np.abs(y[keep])
         curves.append((x, y, lab, {"color": color, "lw": 1.0}))
     canvas.plot_multi_xy(curves, "Run time (s)", ylabel, title=title, logy=logy,
-                         footnote=_note(footnote))
+                         footnote=_note(footnote), symlog=symlog)
 
 
 def draw_overlay(canvas, traces, y_of, ylabel, label_of, title, logy=False,
-                 logx=False, footnote=""):
+                 logx=False, footnote="", symlog=None):
     """Every step from its own start, overlaid, one colour per step."""
     if not traces:
         canvas.show_message("No step has echem.")
@@ -76,7 +76,29 @@ def draw_overlay(canvas, traces, y_of, ylabel, label_of, title, logy=False,
         x, y = x[keep], (np.abs(y[keep]) if logy else y[keep])
         curves.append((x, y, lab, {"color": color, "lw": 1.0}))
     canvas.plot_multi_xy(curves, "Time in step (s)", ylabel, title=title, logy=logy,
-                         footnote=_note(footnote))
+                         footnote=_note(footnote), symlog=symlog)
+
+
+def symlog_threshold(traces, y_of):
+    """The half-width of the linear band at zero for a signed, symmetric-log axis:
+    the decade below the smallest step-end |y|, so every tail sits on the log part
+    and a zero crossing passes through the band. Held within 1e-6..1e-1 of the
+    largest |y| so one dead-flat tail cannot stretch the band over the data."""
+    ends, peak = [], 0.0
+    for tr in traces:
+        y = np.asarray(y_of(tr), dtype=float)
+        y = y[np.isfinite(y)]
+        if not y.size:
+            continue
+        peak = max(peak, float(np.abs(y).max()))
+        end = abs(float(np.median(y[-20:])))
+        if end > 0:
+            ends.append(end)
+    if peak <= 0:
+        return 1.0
+    lo, hi = peak * 1e-6, peak * 1e-1
+    t = 10.0 ** np.floor(np.log10(min(ends))) if ends else lo
+    return float(min(max(t, lo), hi))
 
 
 def draw_end_spectra(canvas, path, label_of_index, title):

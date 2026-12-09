@@ -543,6 +543,8 @@ The views:
 | **Step current, with the long-time fit** | One step's current less I_ss, on a log axis, and the long-time fit over its window. A straight tail is a single exponential; a curve that bends is diffusion. Points after an impedance sweep are grey and not in dQ. |
 | **All steps: current vs run time** | Every step's \|I\| on one log axis against the run's own clock, so the whole staircase reads as one experiment: how fast each step decays, and whether the leak grows. |
 | **All steps: overlaid from each start** | Every step's \|I\| against time from its own start, on a log axis. Steps that decay alike lie on top of each other; one that is slower stands out. It plots \|I\|, not \|I − I_ss\|, because the latter crosses zero in the tail and wrecks a log axis. |
+
+The two current views have a **Current axis** choice. **log \|I\|** (the default) puts the tails beside the peaks but cannot show a sign: a current that crosses zero dips sharply there, and a tail that flows the other way looks like the rest. **signed, log** draws the signed I, anodic up and cathodic down, on a log scale either side of zero, linear only in a thin band at zero (its width, a decade below the smallest step-end current, is stated under the plot). **signed, linear** draws I as it is; the tails flatten beside the peaks.
 | **All steps: spectra at each step's end** | The last spectrum of every step, less the first spectrum of the first step: how the film's absorption moved along the staircase. |
 | **All steps: bands vs potential** | ΔA at the end of each step at two wavelengths, the largest fall (the bleach) and the largest rise (the polaron), against the step's measured E. Both wavelengths come from the step that changed most (see Part 2, *Every-step views*). |
 

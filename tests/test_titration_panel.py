@@ -125,6 +125,46 @@ def test_the_all_steps_views_draw_one_curve_per_step_in_run_order(win):
     assert all(b[0] >= a[-1] for a, b in zip(xs, xs[1:]))
 
 
+def test_the_all_steps_current_can_be_drawn_signed(win):
+    """Requested 2026-12-09: |I| on a log axis hides direction; the every-step
+    current views can draw the signed I, on a symmetric-log or a linear axis."""
+    panel = _panel(win)
+    combo = panel.scale_combo
+    assert not combo.isVisibleTo(panel)                       # the default view
+    assert combo.currentData() == "log"                       # log stays the default
+
+    def ys():
+        return np.concatenate([ln.get_ydata() for ln in panel.canvas.ax.get_lines()])
+
+    for view in ("timeline", "overlay"):
+        panel.view_combo.setCurrentIndex(panel.view_combo.findData(view))
+        assert combo.isVisibleTo(panel)
+        combo.setCurrentIndex(combo.findData("log"))
+        panel.redraw()
+        assert panel.canvas.ax.get_yscale() == "log"
+        assert panel.canvas.ax.get_ylabel() == "|I| (A)"
+        assert (ys() > 0).all()
+        for key, yscale in (("symlog", "symlog"), ("linear", "linear")):
+            combo.setCurrentIndex(combo.findData(key))
+            assert panel.canvas.ax.get_yscale() == yscale, key
+            assert panel.canvas.ax.get_ylabel() == "I (A)"
+            # The return leg's current is cathodic: the sign survives.
+            assert ys().min() < 0 < ys().max(), key
+        combo.setCurrentIndex(combo.findData("log"))
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("spectra"))
+    assert not combo.isVisibleTo(panel)
+
+
+def test_the_symlog_band_sits_a_decade_below_the_smallest_tail():
+    from gui.tabs import staircase_draw as sd
+    traces = [{"i": np.r_[1e-4, 1e-5, np.full(20, 3e-7)]},
+              {"i": np.r_[-5e-3, -1e-4, np.full(20, -6e-6)]}]
+    assert sd.symlog_threshold(traces, lambda tr: tr["i"]) == pytest.approx(1e-7)
+    # A dead-flat tail cannot widen the band past 1e-6 of the peak.
+    flat = [{"i": np.r_[1e-3, np.full(20, 1e-15)]}]
+    assert sd.symlog_threshold(flat, lambda tr: tr["i"]) == pytest.approx(1e-9)
+
+
 def test_the_plot_list_is_grouped_and_its_headings_draw_nothing(win):
     """Requested 2026-12-05: views grouped by what they tell you; the impedance
     views moved to their own tab."""

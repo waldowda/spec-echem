@@ -928,7 +928,7 @@ class MplCanvas(FigureCanvasQTAgg):
 
     @_records
     def plot_multi_xy(self, curves, xlabel, ylabel, title=None, logy=False,
-                      swap_axes=False, footnote="", footnote_warn=False):
+                      swap_axes=False, footnote="", footnote_warn=False, symlog=None):
         """Several (x, y, label) curves that do NOT share an x axis.
 
         plot_series takes one x for every series, which is right for a ladder. A CV's
@@ -984,6 +984,14 @@ class MplCanvas(FigureCanvasQTAgg):
             # them. The caller states how many, so they are not silently lost.
             # The log belongs to the DOS, so it follows it across a transpose.
             (self.ax.set_xscale if swap_axes else self.ax.set_yscale)("log")
+        elif symlog:
+            # A signed quantity over decades (a PITT current, 2026-12-09): log
+            # magnitude either side of zero, linear within +-symlog of it, so the
+            # sign and a zero crossing show beside the peaks.
+            (self.ax.set_xscale if swap_axes else self.ax.set_yscale)(
+                "symlog", linthresh=symlog)
+            (self.ax.axvline if swap_axes else self.ax.axhline)(
+                0.0, color="0.3", lw=0.8, zorder=1)
         if len(curves) > 1:
             # 7pt and inside the axes: a "small" legend carrying wrapped notes was
             # wider than the canvas.

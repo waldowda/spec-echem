@@ -103,6 +103,24 @@ class TitrationPanel(QWidget):
             "then sit at the same potential.")
         self.span_check.toggled.connect(self.redraw)
         row.addWidget(self.span_check)
+        # Requested 2026-12-09: on a log axis the current is |I|, so a step whose
+        # current crosses zero shows a sharp dip there and its tail then looks like
+        # the charging current, though it flows the other way.
+        self.scale_label = QLabel("Current axis:", self)
+        row.addWidget(self.scale_label)
+        self.scale_combo = QComboBox(self)
+        for text, key in (("log |I|", "log"), ("signed, log", "symlog"),
+                          ("signed, linear", "linear")):
+            self.scale_combo.addItem(text, key)
+        self.scale_combo.setToolTip(
+            "log |I|: the size of the current on a log axis, so the tails show\n"
+            "beside the peaks. It cannot show a sign: a current that crosses zero\n"
+            "dips sharply there, and an opposite-sign tail looks like the rest.\n"
+            "signed, log: log size either side of zero (linear in a thin band at\n"
+            "zero, stated under the plot), anodic up, cathodic down.\n"
+            "signed, linear: the current as it is; the tails flatten beside the peaks.")
+        self.scale_combo.currentIndexChanged.connect(self.redraw)
+        row.addWidget(self.scale_combo)
         row.addStretch()
         layout.addLayout(row)
         self._sync_options()
@@ -276,6 +294,9 @@ class TitrationPanel(QWidget):
         dqde = self.view_combo.currentData() == "dqde"
         self.head_check.setVisible(dqde)
         self.span_check.setVisible(dqde)
+        current = self.view_combo.currentData() in ("timeline", "overlay")
+        self.scale_label.setVisible(current)
+        self.scale_combo.setVisible(current)
 
     def redraw(self, *_):
         self._sync_options()
@@ -466,18 +487,31 @@ class TitrationPanel(QWidget):
         """Every step on one plot (requested 2026-11-20)."""
         path = self._path()
         label = lambda tr: self._step_label(tr["index"])
+        scale = self.scale_combo.currentData()
+        traces = sv.step_traces(path)
+        log = scale == "log"
+        i_of = lambda tr: tr["i"]
+        ylabel = "|I| (A)" if log else "I (A)"
+        symlog = sd.symlog_threshold(traces, i_of) if scale == "symlog" else None
+        if log:
+            note = ("|I| on a log axis so the tails show beside the peaks; a sharp "
+                    "dip is a zero crossing")
+        elif symlog:
+            note = (f"signed I, anodic up; log beyond +-{symlog:.0e} A, linear "
+                    "within it")
+        else:
+            note = "signed I on a linear axis, anodic up"
         if view == "timeline":
-            sd.draw_timeline(self.canvas, sv.step_traces(path), lambda tr: tr["i"],
-                             "|I| (A)", label, "PITT: every step's current",
-                             logy=True, footnote="the run's own clock; |I| on a log "
-                             "axis so the tails show beside the peaks")
+            sd.draw_timeline(self.canvas, traces, i_of, ylabel, label,
+                             "PITT: every step's current", logy=log, symlog=symlog,
+                             footnote="the run's own clock; " + note)
         elif view == "overlay":
             # |I|, not |I - I_ss|: the difference crosses zero in the tail and a log
             # axis then plunges to 1e-19 there (seen on the first film, 2026-11-20).
-            sd.draw_overlay(self.canvas, sv.step_traces(path), lambda tr: tr["i"],
-                            "|I| (A)", label, "PITT: every step from its own start",
-                            logy=True, footnote="a tail that flattens is the step's "
-                            "steady (leak) current")
+            sd.draw_overlay(self.canvas, traces, i_of, ylabel, label,
+                            "PITT: every step from its own start", logy=log,
+                            symlog=symlog, footnote=note + "; a tail that flattens "
+                            "is the step's steady (leak) current")
         elif view == "spectra":
             sd.draw_end_spectra(self.canvas, path, self._step_label,
                                 "PITT: absorbance change at each step's end")

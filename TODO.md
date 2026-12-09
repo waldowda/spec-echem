@@ -114,14 +114,13 @@ The CHANGELOG says what shipped; git log says when.
       Phase 2 BUILT 2026-12-09 (decisions: Fits shared, band under the fit,
       "Rs (switch-off)"), committed locally `03fbb2d`, not pushed; checked and liked by
       the user 2026-12-09; next Phase 3 (with a log/linear DOS toggle).**
-- [ ] **Log/linear toggles on the other log-axis plots** (bonus, the user 2026-12-09):
-      the plots with a log axis are in band_tab, gitt_panel, impedance_panel,
-      staircase_draw and titration_panel. Look at each one and add a toggle only
-      where a linear axis shows something the log one hides. The user said yes
-      2026-12-09. First candidate: PITT > Steps, every step's current (timeline and
-      overlay). Log draws |I| because the current is signed, so a doping step and a
-      return step look alike; linear should draw the SIGNED I, showing direction and
-      a tail that crosses zero. Log stays the default (the peaks are ~1000x the tails).
+- [ ] **Log/linear toggles on the other log-axis plots** (bonus, the user said yes
+      2026-12-09): band_tab, gitt_panel, impedance_panel and the rest of
+      titration_panel. Add one only where a linear (or signed, symmetric-log) axis
+      shows something the log one hides. PITT > Steps' current views are DONE
+      (log |I| / signed, log / signed, linear). Also: the every-step legend names only
+      five steps, which led to misreading which steps cross zero -- consider
+      labelling more.
 - [ ] **The `fast-tau-check` branch** (`9daaee6`, built 2026-10-03, not merged). On real
       data it flags 2.5% of biexp fits, nearly all in the first steps of one run, and it
       flags the whole fit though the slow tau may be fine. Merge as is; flag only the

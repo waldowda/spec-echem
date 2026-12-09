@@ -11,6 +11,9 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — PITT: the every-step current can be drawn signed (2026-12-09)
+PITT > Steps' current views drew |I| on a log axis, so a current that crossed zero dipped sharply there and a tail flowing the other way looked like the charging current. A **Current axis** choice now offers **signed, log** (symmetric log: log either side of zero, linear in a band at zero set from the data) and **signed, linear**, beside the default **log |I|**.
+
 ### Changed — Analysis: one figure per sub-tab; Results is now Data (2026-12-09)
 Phase 2 of the reorganization. The Analysis tab always showed two figures, the step
 fit on top and a sub-tab below, though most sub-tabs never used the top one. Its
