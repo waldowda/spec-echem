@@ -93,6 +93,11 @@ def _legend_corner(y):
     return "lower right" if above > right.size - above else "upper right"
 
 
+# Characters per line in the fit legend. The parameter block's longest line,
+# "y(0) = ... (A + sum of prefactors)  vs data ...", is ~55.
+LEGEND_COLS = 60
+
+
 def _records(method):
     """Remember the call, so the same plot can be re-drawn at a different size.
 
@@ -865,6 +870,12 @@ class MplCanvas(FigureCanvasQTAgg):
             label = note or ("fit" if fit_ok else "fit — needs review")
             if caution:
                 label = f"{label}\n{caution}"
+            # Wrapped: one long line sets the legend's width, and a review reason
+            # (~150 characters) made it ~1100 px wide, so it went outside the axes
+            # and squeezed the plot into a quarter of the figure (2026-12-09).
+            label = "\n".join(
+                textwrap.fill(line, LEGEND_COLS, subsequent_indent="    ")
+                for line in label.splitlines() or [""])
             self.ax.plot(t, fit_y, "-" if fit_ok else "--", lw=1.4, color=color,
                          label=label, zorder=3)
             resid = y - fit_y

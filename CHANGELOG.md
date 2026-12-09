@@ -11,6 +11,9 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Fixed — a long NEEDS REVIEW reason squeezed the fit plot (2026-12-09)
+The fit legend's lines were never wrapped, so a ~150-character review reason made it ~1100 px wide; it moved outside the axes and the plot got a quarter of the figure. Its lines now wrap at 60 characters.
+
 ### Added — PITT: the every-step current can be drawn signed (2026-12-09)
 PITT > Steps' current views drew |I| on a log axis, so a current that crossed zero dipped sharply there and a tail flowing the other way looked like the charging current. A **Current axis** choice now offers **signed, log** (symmetric log: log either side of zero, linear in a band at zero set from the data) and **signed, linear**, beside the default **log |I|**.
 

@@ -241,6 +241,29 @@ def test_a_legend_too_wide_to_fit_moves_outside_the_axes(app):
     assert 0.35 < box.x0 < 1.0, "it should still sit inside when there is room"
 
 
+def test_a_long_review_reason_is_wrapped_and_does_not_squeeze_the_plot(app):
+    """2026-12-09: a ~150-character NEEDS REVIEW line set the legend's width, so it
+    went outside the axes and the plot got a quarter of a wide figure."""
+    from gui.widgets.plot_canvas import LEGEND_COLS
+
+    t = np.linspace(0.0, 30.0, 301)
+    growth = 0.27 - 0.28 * np.exp(-t / 1.04)
+    note = ("biexp  (+/- = 1 SD)  [NEEDS REVIEW — see below]\nA = 0.2721 +/- 0.0024\n"
+            "y(0) = -0.01893   (A + sum of prefactors)  vs data 0.01777\n"
+            "NEEDS REVIEW: one component carries 4.7% of the change (tau = 13.62 "
+            "+/- 7.54): the data looks single-exponential - try exp\n"
+            "resid: noise 0.0021, model-miss 0.0044 (1.7% of swing)")
+    canvas = MplCanvas(xlabel="Time (s)", ylabel="Absorbance")
+    canvas.fig.set_size_inches(16.0, 5.0)
+    canvas.plot_fit(t, growth, growth, "Time (s)", "Absorbance", note=note,
+                    fit_ok=False)
+    canvas.fig.canvas.draw()
+    texts = [tx.get_text() for tx in canvas.ax.get_legend().get_texts()]
+    assert all(len(line) <= LEGEND_COLS for tx in texts for line in tx.split("\n"))
+    assert "try exp" in texts[-1]                       # wrapped, not cut
+    assert canvas.ax.get_position().width > 0.5, "the legend squeezed the plot"
+
+
 def test_a_flat_or_tiny_trace_still_places_the_legend(app):
     """A degenerate trace must not raise or return something matplotlib rejects."""
     from gui.widgets.plot_canvas import _legend_corner
