@@ -1,4 +1,4 @@
-# Plan: a shorter fit legend (2026-12-09, NOT BUILT)
+# Plan: a shorter fit legend (2026-12-09, decided, NOT BUILT)
 
 The user, 2026-12-09: the information in the fit legends can overwhelm the plots;
 plan a way to condense it. This is the plan only. Decisions for the user are in §4.
@@ -78,7 +78,9 @@ mean tau = 1.63 +/- 0.72 s (95% CI)
 - **Numbers go to 3 significant figures in short, 4 in full.** With a 1 SD of 0.03,
   the fourth figure means nothing.
 
-**B. Export follows the screen**, with the figure dialog's own short/full choice.
+**B. Export follows the screen**, with the figure dialog's own choice of short,
+full or **no legend** (the user, 2026-12-09: a figure for a paper or talk often
+carries its numbers in the caption).
 Whichever is chosen, the export's context file (`_fit_context`) carries every
 number, as it does now.
 
@@ -90,13 +92,15 @@ Not proposed: shrinking the font (it bottoms out at an unreadable 5 pt, which wa
 tried in 2026-10), or moving the legend permanently outside the axes (that costs
 the plot width on a laptop, which is the original problem).
 
-## 4. Decisions for the user
+## 4. Decisions (the user, 2026-12-09)
 
-1. Short by default, or full by default with short as the option?
-2. y(0) vs data only when it disagrees (3 x noise), or always?
-3. In short, prefactors in brackets beside each tau, or dropped (they stay in the
-   table)?
-4. A and the residual split: out of the short legend as proposed, or kept?
+1. **Short by default**, since the table beside it has the full numbers. Full is the
+   option.
+2. **y(0) vs data only when it disagrees** (3 x the residual noise), for now.
+3. **Prefactors stay**, in brackets beside each tau.
+4. A and the residual split leave the short legend (not objected to; follows
+   from 1).
+5. **Export: short, full or no legend.**
 
 ## 5. Build size
 
