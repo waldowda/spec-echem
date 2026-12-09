@@ -123,7 +123,7 @@ The CHANGELOG says what shipped; git log says when.
       labelling more.
 - [ ] **Condense the fit legend** (the user, 2026-12-09): 10-13 lines (every parameter,
       y(0) vs data, mean tau, points, the review reason, the residual split) can
-      overwhelm the plot. Plan before building, e.g. the parameters only in the
+      overwhelm the plot. PLAN WRITTEN: docs/fit-legend-plan.md (4 decisions, §4). Plan before building, e.g. the parameters only in the
       legend and the rest in the status line/table, or a short/full switch. Every
       number must stay reachable (never withhold a result).
 - [ ] **The `fast-tau-check` branch** (`9daaee6`, built 2026-10-03, not merged). On real
