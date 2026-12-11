@@ -4576,3 +4576,15 @@ def test_every_analysis_selector_is_grouped_and_a_heading_lands_on_a_view(window
         combo.setCurrentIndex(1)
         combo.setCurrentIndex(0)
         assert combo.currentData() is not None, name
+
+
+def test_load_run_logs_what_the_folder_dialog_returned(window, monkeypatch, caplog):
+    """Seen 2026-12-11 on the Mac: the first Open sometimes did nothing. An empty
+    answer from the dialog is the only silent way out, so it is logged."""
+    import logging
+    from qtpy.QtWidgets import QFileDialog
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory",
+                        staticmethod(lambda *a, **k: ""))
+    with caplog.at_level(logging.INFO, logger="spec_echem"):
+        window.results_tab.on_load_run()
+    assert "folder dialog returned ''" in caplog.text

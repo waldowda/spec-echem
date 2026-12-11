@@ -5,6 +5,7 @@ Segment selector, wavelength range, absorbance plot (updates after each segment
 completes — no live updating), and data-folder actions. The matplotlib canvas
 is wired together with the Instrument-tab preview in the plotting increment.
 """
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +36,8 @@ from gui.segment_labels import (prepare_segment_combo, segment_display,
                                 DROPDOWN_DECIMALS)
 from gui.forms import form_layout
 
+
+logger = logging.getLogger("spec_echem.gui.results")
 
 
 class ResultsTab(QWidget):
@@ -617,6 +620,11 @@ class ResultsTab(QWidget):
 
         start = str(self.win.run_folder) if self.win.run_folder else self._default_start_dir()
         folder = QFileDialog.getExistingDirectory(self, "Open a previous run folder", start)
+        # Seen 2026-12-11 on the Mac: the first Open of a session sometimes did
+        # nothing and the second worked. Every other way out of here says why, so
+        # an empty answer from the dialog is the one left; this records it.
+        logger.info("Load Run: the folder dialog returned %r (started at %r)",
+                    folder, start)
         if not folder:
             return
 
