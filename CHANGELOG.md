@@ -11,6 +11,18 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — Analysis › CV: the density of states, a scan-rate series and the PITT beside it (2026-12-10)
+Phase 3 of the reorganization. The CV's density of states moves from the Data tab's
+Optical views to Analysis › **CV**, which was a placeholder. New with it:
+- **DOS axis: log / linear.** Log stays the default; linear shows the peak's shape and
+  draws the non-positive points a log axis leaves out.
+- **Add run…** puts other runs' CVs on the same plot, each labelled with its scan rate: a
+  scan-rate series, the test of whether i/v is a DOS at all.
+- **PITT**: when a run has a PITT, each step's g(E) is drawn as a square beside the CV's
+  DOS (hollow on the return leg): the two DOS compared directly.
+- The Film tab's **C** now includes the CV's i/v per 50 mV and direction, ringed with the
+  reason when the two directions disagree.
+
 ### Changed — a short fit legend by default (2026-12-09)
 The fit legend ran to 14 lines for a biexp under review and covered the plot. The Fits tab's **Legend** is now **short** by default: each τ with its amplitude, β, ⟨τ⟩, the review in a few words (the whole reason in amber under the plot), and y(0) only when it disagrees with the data. **full** is unchanged. **Export…** offers short, full or no legend. Every number stays in the table and All fits. Plan: `docs/fit-legend-plan.md`.
 

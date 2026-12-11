@@ -103,7 +103,7 @@ The rules behind it:
 Each phase ships on its own, keeps every existing view and export, and is checked on
 the rig PC at the Win11 canvas size before the next starts.
 
-**Phase 0: consistency, no moves (small). BUILT 2026-12-07, awaiting the user's check.**
+**Phase 0: consistency, no moves (small). BUILT 2026-12-07; checked by the user.**
 - `gui/styles.py`: one table for experiment/direction/trace colors, dash, markers and
   the ring; every panel reads it. Red and blue mean direction only (the user's choice):
   GITT bands purple/ochre, impedance models purple/ochre/green/gray.
@@ -144,7 +144,7 @@ the rig PC at the Win11 canvas size before the next starts.
   when the app restarted). It describes the same film and cell, so it is per-run like
   the film.
 
-**Phase 2: one figure per sub-tab (medium–large). PROPOSED 2026-12-08; BUILT 2026-12-09, all five steps at once, awaiting the user's check.**
+**Phase 2: one figure per sub-tab (medium–large). PROPOSED 2026-12-08; BUILT 2026-12-09, all five steps at once; checked and liked by the user 2026-12-09.**
 
 The user's observation (2026-12-08): the Analysis tab always has two figures, the
 transient fit on top and a sub-tab below, though most sub-tabs (GITT, Impedance,
@@ -216,13 +216,27 @@ the selected fit is.
 - R_off's CSV column is renamed too (`Rs_switch_off_ohm`); the code's `r_off`
   attribute is unchanged.
 
-**Phase 3: the CV analysis and the cross-check (medium).**
+**Phase 3: the CV analysis and the cross-check (medium). BUILT 2026-12-10.**
 - The DOS moves from Results into CV, with its scan-rate series.
 - A log/linear toggle on the DOS's y axis (the user, 2026-12-09). Log stays the
   default (a DOS spans orders of magnitude and a Gaussian is a parabola there);
   linear shows the shape near the peak and keeps the non-positive points that the
   log axis drops (today it only counts them).
 - The Film tab adds the CV DOS beside PITT dQ/dE and GITT C (the cross-check).
+
+*As built (2026-12-10):*
+- `spec_echem/cv_run.py` reads a run's CV and its scan rate (measured from the
+  spectra, else the recorded rate) for both tabs. `gui/tabs/cv_panel.py` is the CV
+  tab; the Data tab's DOS view and its Edit film… are gone (the film bar is above
+  the CV tab).
+- The scan-rate series is **Add run…** on the CV tab, as on Film. Each run is a
+  color (never red or blue), solid oxidizing and dashed reducing; model curves are
+  drawn for one run only.
+- Added at the user's request (2026-12-10): **the PITT's g(E) on the CV DOS**, a
+  square per step (hollow on the return), whenever the run or an added run has a
+  PITT. The direct comparison of the two DOS on one axis.
+- On Film, C has the CV's i/v per 50 mV and direction. When the directions disagree
+  (`dos_equilibrium_check`) every CV point is ringed with that reason, not hidden.
 
 **Phase 4 (later, optional):** Band Fits as a Ladder sub-tab; a run overview (what
 the run contains, its film, its concerns) as the first thing the Analysis tab shows.

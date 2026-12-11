@@ -98,10 +98,10 @@ data folder is self-documenting.
 - **Sample info** — name, electrolyte, notes.
 - **Film thickness** and **immersed film area** — the size planned for *this* run,
   saved into its metadata. They set every per-volume number: carrier and charge
-  density (Charge tab), the DOS (Data, PITT tab), the GITT's D (thickness) and its
+  density (Charge tab), the DOS (CV and PITT tabs), the GITT's D (thickness) and its
   charge-per-volume estimate. A size measured *after* a run is entered for that run,
-  not here: **Edit…** on the film bar at the top of Analysis, or **Edit film…** beside
-  the Data tab's DOS. Both write the same per-run record (see The film bar, §5).
+  not here: **Edit…** on the film bar at the top of Analysis, which writes the
+  per-run record (see The film bar, §5).
 - **CV** — vertices, scan rate, cycles.
 - **Doping ladder** — start, step, end. In Python mode these *drive* the run; in External
   mode the sequence file holds the real values and these are documentation. The end is a
@@ -283,14 +283,13 @@ segment:
 |---|---|
 | **Spectra (all times)** | Every spectrum in the segment, colored by elapsed time. Click the plot to set the analysis wavelength — a red line marks it. |
 | **Kinetics (one wavelength)** | Absorbance against time at one wavelength. |
-| **Density of states (CV) — in dev.** | See Part 2. Requires a CV segment. It moves to Analysis › CV next (Phase 3 of `docs/analysis-organization.md`). The film size is the run's own (the film bar's, §5), and the line under the plot says which size was used and where it came from (`measured <date>`, `ESTIMATE, provisional`, or the Parameters tab for a run that recorded none). **Edit film…** beside the DOS range opens the film bar's dialog; saving redraws the DOS. |
 
 The **wavelength** box always shows the wavelength in use, as a number. With **auto**
 ticked (the default) it follows the polaron band for each segment, so the number changes
 as you step through a run. On a CV it is the band that grows most by the most-doped point
 of the sweep. Typing a number or clicking the spectrum turns auto off; a click also
-carries the wavelength to the Analysis tab. The wavelength box is hidden in the density
-of states view, which is computed from the current alone.
+carries the wavelength to the Analysis tab. The CV's density of states, an Optical view
+here until 2026-12-10, is on Analysis › **CV**.
 
 ## 5. Analysis
 
@@ -304,7 +303,7 @@ both about the same step). Fitting one step's response in time is done in one pl
 | **Ladder** | Across a run's steps: **Kinetics** (the fit results against potential; a PITT's steps too), **Charge**, **Modulation** (absorbance at the end of each doping step) and **Band** (band fits at every step, §6). |
 | **PITT** | **Steps** (charge, dQ/dE and D per step) and **Impedance** (the sweeps the PITT took). |
 | **GITT** | A GITT pulse by pulse. |
-| **CV** | Empty for now: the CV's density of states is on the Data tab until it moves here. |
+| **CV** | The CV's density of states (Part 2, *Density of states*), with a **log/linear** DOS axis, other runs' CVs added as a **scan-rate series**, and a PITT's g(E) per step beside it. |
 | **Film** | D, C and R from every technique on one plot (called **Compare** until 2026-12-09). |
 
 **Click a point on Ladder › Kinetics** to open that step's fit on **Fits**, with the
@@ -329,9 +328,8 @@ CSV then says *ESTIMATE (provisional)* until a measured size is entered here. Ed
 saved beside the run in `{folder}_film.json` as a history: the first entry is the run's
 own values, each edit adds one, and the latest is used. The run's metadata is never
 changed, so what was assumed and what was measured both stay on record. **This one
-record is the run's film size everywhere**: the Charge, PITT and GITT tabs and the
-Data tab's DOS all read it, and **Edit film…** on Data writes to it too, so an edit in
-either place redraws every view. Only per-volume numbers change: carrier and charge
+record is the run's film size everywhere**: the Charge, PITT, GITT and CV tabs all
+read it, so an edit redraws every view. Only per-volume numbers change: carrier and charge
 density, C per volume and g(E), the DOS, and the GITT's D. The charge, the bleach,
 C and R do not depend on film size.
 
@@ -675,12 +673,18 @@ Called **Compare** until 2026-12-09. D, C and R against potential from every tec
 |---|---|---|---|
 | **D** | Weppner–Huggins per pulse | long-time decay, R-corrected (dotted when there is no R: a lower bound) | transmission line, when the sweep determines it |
 | **C** | q / dE_s per pulse | dQ/dE per step (with the head) | C′ at the lowest frequency; the transmission line's C |
+
+**C** also has the CV, when a run has one: **i / v** from the last complete cycle,
+each direction, averaged over every 50 mV (◇; the reducing sweep hollow and dashed, as
+a return leg). Like the DOS it includes the double layer and is a capacitance only at
+quasi-equilibrium: when the two directions' peaks disagree, every CV point is ringed
+with that reason.
 | **R** | Rs (switch-off) at each pulse's end | | Rs + Rct of the CPE Randles fit |
 
 It takes the loaded run and any others added with **Add run…** (a GITT and a PITT on
 one film are usually two runs); **Clear added** drops them. Every run is analysed with
 the film bar's film size and series R. Circles are GITT, squares PITT,
-triangles impedance; the return leg is hollow and dashed. A point a check objects to
+triangles impedance, diamonds CV; the return leg is hollow and dashed. A point a check objects to
 is ringed, and the table under the plot has every point with its reasons. Where the
 techniques agree a number is believable; where they part, the difference is the
 finding.
@@ -1048,7 +1052,8 @@ not used: on 100 s holds of a real film it could not tell R from D.
 | faster than RC | k·R·C > 1: no b exists, so R or C is wrong; D is the uncorrected one |
 | line's C not the film's | the transmission line's C < 20% of the step's dQ/dE: its D is not the film's |
 
-**Not done yet**: the cross-check with the CV.
+**The cross-check with the CV** (2026-12-10): the PITT's g(E) per step is drawn on
+Analysis › CV beside the CV's DOS, and its C on the Film tab beside the CV's i/v.
 
 ## GITT — per pulse
 
@@ -1196,6 +1201,19 @@ beyond **5% of \|Z\|** fails: on 2026-12-04 the consistent sweeps' worst points 
 0.5–3.8% and the failing ones 7.6–23%, all at 1–4 Hz on the PITT2 runs at 0.4 V and up.
 
 ## Density of states — under development
+
+On Analysis › **CV** (the Data tab until 2026-12-10). The film size is the film bar's,
+and the line under the plot says which size was used and where it came from
+(`measured <date>`, `ESTIMATE, provisional`, or the Parameters tab for a run that
+recorded none).
+
+| Control | Purpose |
+|---|---|
+| **DOS range** | The potential window, the same for both directions (below). |
+| **DOS axis** | **log** (default) or **linear**. Linear shows the shape near the peak and draws the non-positive points that a log axis has to leave out. |
+| **energy on Y** | The transpose (*Axis orientation*, below). |
+| **PITT** | When the run, or an added run, has a PITT: each step's g(E) = dQ/dE / (e·V) as a square at −E_mid, with the extrapolated head when there is one; hollow for the return leg. The same quantity from a staircase, each step much closer to equilibrium than a sweep. Steps outside the DOS range are left out, as the CV is. |
+| **Add run… / Clear added** | Other runs' CVs on the same plot: a **scan-rate series**. Each curve is labelled with its rate (measured from its spectra, else its recorded rate, and the footnote says which); one color per run, solid oxidizing, dashed reducing. The film bar's size is used for every run, so add only runs on the same film. In a series the model curves are left out; each label still carries its σ or E₀. |
 
 > **Status: under development.** The calculation is implemented and its arithmetic has
 > been checked against the raw CV, but it has **not yet been validated on data known to
@@ -1382,9 +1400,10 @@ a ferrocene calibration in the same electrolyte is what fixes it.
   but whatever is removed changes the answer, so nothing is removed silently. A roughly
   flat pedestal across the window is the double layer. Bare conductive substrate in contact
   with electrolyte — uncoated margins, pinholes — adds to this without adding film states.
-- **No check that the scan rate was slow enough.** That is empirical: run several rates and
-  confirm `i/v` collapses onto one curve. If it does not, the result is a rate measurement,
-  not a DOS.
+- **No automatic check that the scan rate was slow enough.** That is empirical: run
+  several rates, add them with **Add run…**, and see whether `i/v` collapses onto one
+  curve. If it does not, the result is a rate measurement, not a DOS. The PITT's points
+  are the other check: a staircase is far closer to equilibrium than a sweep.
 - **It assumes a uniform film of known volume.** Patchy coverage breaks that in a way the
   number cannot reveal. Treat absolute magnitudes as approximate; comparisons between runs
   on the same film are the trustworthy part.

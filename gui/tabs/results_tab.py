@@ -7,8 +7,6 @@ is wired together with the Instrument-tab preview in the plotting increment.
 """
 from pathlib import Path
 
-import textwrap
-
 import numpy as np
 
 from qtpy.QtCore import Qt, QUrl
@@ -20,9 +18,7 @@ from qtpy.QtWidgets import (
     QProgressDialog, QApplication, QCheckBox,
 )
 
-from spec_echem.analysis import (cv_probe_wavelength, probe_wavelength, density_of_states,
-                                 scan_rate_from_sweep, fit_gaussian_dos,
-                                 fit_exponential_tail, dos_equilibrium_check)
+from spec_echem.analysis import cv_probe_wavelength, probe_wavelength
 from spec_echem.data import (
     echem_txt_path, read_spectra_absorbance, discover_run_segments,
     discover_run_h5, read_segment_h5, DATA_TYPE_CV,
@@ -32,8 +28,7 @@ from spec_echem.data import (
     segment_sort_key, h5_path, read_segment_echem_h5,
 )
 from spec_echem.experiment import Segment
-from spec_echem.gamry_data import (read_cv, read_chrono, POTENTIAL_COL,
-                                   CURRENT_COL)
+from spec_echem.gamry_data import read_cv, read_chrono
 from gui.widgets.plot_canvas import MplCanvas
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.segment_labels import (prepare_segment_combo, segment_display,
@@ -106,19 +101,14 @@ class ResultsTab(QWidget):
         self.view_combo = QComboBox()
         self.view_combo.addItem("Spectra (all times)", "spectra")
         self.view_combo.addItem("Kinetics (one wavelength)", "kinetics")
-        # Requested: another option here rather than a new tab -- a DOS is another view of
-        # the CV that is already selected, so it needs no new navigation.
-        # Under development: the method is sound but not yet validated on a
-        # quasi-equilibrium CV (scan-rate series pending), and has no capacitive
-        # baseline subtraction. The label says so wherever the plot can be seen.
-        # Kept short: a QComboBox sizes to its longest item, and the long form set a
-        # minimum window width on the Win11 rig.
-        self.view_combo.addItem("Density of states (CV) — in dev.", "dos")
+        # The CV's density of states was a third view here until Phase 3
+        # (2026-12-10); it is on Analysis > CV now, with the other derived views.
         self.view_combo.setToolTip(
             "Modulation, absorbance at the end of each step against potential, is\n"
             "on Analysis > Ladder > Modulation: the one to watch while a run is\n"
             "going. A film that stops modulating has stopped being worth the rest\n"
-            "of the ladder.")
+            "of the ladder.\n\n"
+            "The CV's density of states is on Analysis > CV.")
         self.view_combo.currentIndexChanged.connect(self.on_segment_changed)
         # The box always shows the wavelength in use, as a number. "auto" is a
         # separate checkbox because it is a STATE, not a value: it resolves per
@@ -156,53 +146,6 @@ class ResultsTab(QWidget):
         self.show_wl_line.toggled.connect(self.on_segment_changed)
         view_row.addWidget(self.show_wl_line)
 
-        # DOS-only controls. Outside the doping range the current is double-layer
-        # charging, not the distribution being measured -- on one CV, 42% of every
-        # curve sat below 0 V. Both directions get the SAME window so they stay
-        # comparable.
-        self.dos_widgets = []
-        self.dos_vmin = QDoubleSpinBox()
-        self.dos_vmin.setRange(-10.0, 10.0)
-        self.dos_vmin.setDecimals(3)
-        self.dos_vmin.setSingleStep(0.05)
-        self.dos_vmin.setSuffix(" V")
-        self.dos_vmin.setValue(-0.5)
-        self.dos_vmin.setToolTip(
-            "Lowest potential included — applied to BOTH directions, so the two stay\n"
-            "comparable. Below the doping onset the current is capacitive, but cutting\n"
-            "at 0 V truncates the reducing distribution while leaving the oxidizing one\n"
-            "untouched, so the default reaches into the dedoping region equally.")
-        self.dos_vmax = QDoubleSpinBox()
-        self.dos_vmax.setRange(-10.0, 10.0)
-        self.dos_vmax.setDecimals(3)
-        self.dos_vmax.setSingleStep(0.05)
-        self.dos_vmax.setSuffix(" V")
-        # Filled with the CV's own maximum when it is plotted -- the number, not a
-        # placeholder: "sweep max" said nothing a reader could check. Refilled for
-        # each new CV unless the user has changed it (see _seed_dos_vmax).
-        self.dos_vmax.setValue(0.7)
-        self._dos_vmax_seeded = None
-        self.dos_energy_y = QCheckBox("energy on Y")
-        self.dos_energy_y.setToolTip(
-            "Energy vertical, DOS horizontal — the solid-state convention, for\n"
-            "reading the DOS against a band or energy-level diagram.\n"
-            "Unchecked gives energy horizontal, as the electrochemical DOS papers\n"
-            "plot it. Same data either way; it is a transpose.")
-        # The same per-run film record the film bar edits -- one value, one history.
-        from gui.tabs.film_bar import FILM_USES
-        self.dos_film_btn = QPushButton("Edit film…")
-        self.dos_film_btn.setToolTip(
-            "Thickness and area of the loaded run's film (the Analysis film bar's Edit…).\n"
-            + FILM_USES)
-        self.dos_film_btn.clicked.connect(self.on_edit_film)
-        for widget, label in ((QLabel("  DOS range:"), None), (self.dos_vmin, None),
-                              (QLabel("to"), None), (self.dos_vmax, None),
-                              (self.dos_energy_y, None), (self.dos_film_btn, None)):
-            view_row.addWidget(widget)
-            self.dos_widgets.append(widget)
-        for w in (self.dos_vmin, self.dos_vmax):
-            w.valueChanged.connect(self.on_segment_changed)
-        self.dos_energy_y.toggled.connect(self.on_segment_changed)
         view_row.addStretch()
         ctrl_form.addRow("Optical view:", view_row)
         self._sync_view_controls()
@@ -371,18 +314,10 @@ class ResultsTab(QWidget):
         """Show only the controls the selected view uses.
 
         Separate from on_segment_changed, and run BEFORE its no-data early return:
-        inside it, nothing was hidden until a run was loaded, so the DOS controls sat
-        beside the spectra view on an empty tab.
+        inside it, nothing was hidden until a run was loaded, so one view's controls
+        sat beside another on an empty tab.
         """
         view = self.view_combo.currentData() if hasattr(self, "view_combo") else "spectra"
-        for widget in getattr(self, "dos_widgets", []):
-            widget.setVisible(view == "dos")
-        # The wavelength does nothing to a DOS, which comes from the current alone.
-        # Showing it there implied otherwise, and cost width the DOS controls need.
-        for widget in (getattr(self, "at_label", None), getattr(self, "analysis_wl", None),
-                       getattr(self, "wl_auto", None)):
-            if widget is not None:
-                widget.setVisible(view != "dos")
         # The line is only drawn on the spectra view.
         if getattr(self, "show_wl_line", None) is not None:
             self.show_wl_line.setVisible(view == "spectra")
@@ -400,8 +335,6 @@ class ResultsTab(QWidget):
         self._plotted_wl = None
         if view == "kinetics":
             self._plot_kinetics(label, absorb_df)
-        elif view == "dos":
-            self._plot_dos(label, absorb_df)
         else:
             # "Doping 4" says which segment, not which experiment. The potential is what
             # the reader actually wants, and it comes from data.segment_potential_text()
@@ -526,205 +459,6 @@ class ResultsTab(QWidget):
             "Time (s)", "Absorbance",
             title=f"{self._segment_title(label)} — kinetics"
                   f"{self._probe_text(chosen)}")
-
-    def _film_geometry(self):
-        """(thickness_nm, area_cm2, where), the same per-run film size the Analysis
-        tabs use: the film bar's Edit... (the run folder's film file) first, then
-        what the run recorded, then the Parameters tab. Until 2026-11-20 this read
-        only the last two, so a measured size entered on the Charge tab never
-        reached the DOS here."""
-        panel = getattr(getattr(self.win, "analysis_tab", None), "film_bar", None)
-        if panel is not None:
-            try:
-                thickness, area, _ut, _ua, where = panel.film()
-                return float(thickness or 0.0), float(area or 0.0), where
-            except Exception:  # noqa: BLE001 -- fall back to the settings below
-                pass
-        settings = self.win.label_settings()
-        live = self.win.settings
-        thickness = settings.get("film_thickness_nm") or live.get("film_thickness_nm") or 0.0
-        area = settings.get("film_area_cm2") or live.get("film_area_cm2") or 0.0
-        where = ("the run's metadata" if settings.get("film_area_cm2")
-                 else "the Parameters tab (this run did not record them)")
-        return float(thickness), float(area), where
-
-    def on_edit_film(self):
-        """The film bar's dialog, so an edit here and there is one record; saving
-        redraws this DOS (FilmBar._add_film)."""
-        panel = getattr(getattr(self.win, "analysis_tab", None), "film_bar", None)
-        if panel is None or getattr(self.win, "run_folder", None) is None:
-            QMessageBox.information(
-                self, "No run loaded",
-                "Load a run first: the film size is saved beside the run's data.\n"
-                "For the next run, set it on the Parameters tab.")
-            return
-        panel.on_edit_film()
-
-    def _plot_dos(self, label, absorb_df=None):
-        """Density of states from the CV — g(E) = i / (v·e·V_film).
-
-        Last cycle only, forward and reverse as SEPARATE curves: the film is not the
-        same on cycle 1 as on cycle 3, and hysteresis between the directions is a real
-        effect that averaging would hide.
-
-        NOT subtracted: the capacitive baseline. Double-layer charging is not density
-        of states, but whatever is removed changes the answer, so it stays visible
-        until there is a decision about how to remove it (docs/analysis-design.md).
-        """
-        seg = self.win.segments_by_label.get(label)
-        if seg is None or seg.data_type != DATA_TYPE_CV:
-            self.canvas.show_message(
-                "Density of states is computed from a CV sweep.\n"
-                "Select the CV segment.")
-            return
-        path = echem_txt_path(self.win.run_folder, seg.data_type, seg.run_number) \
-            if self.win.run_folder else None
-        if path is None or not path.exists():
-            self.canvas.show_message("No echem file for the CV — nothing to compute.")
-            return
-
-        try:
-            df = read_cv(path)
-        except Exception as exc:  # noqa: BLE001 — a bad file must not kill the tab
-            self.canvas.show_message(f"Could not read the CV:\n{exc}")
-            return
-
-        # MEASURED first, nominal second -- the same rule as segment potentials. The
-        # CV file has no time column, but its spectra file does, and total path swept
-        # over elapsed time is the rate. On the reference run that gives 98.4 mV/s
-        # against a nominal 100, and it works for runs with no metadata at all.
-        times = np.asarray(absorb_df.columns.values, dtype=float) \
-            if absorb_df is not None and not absorb_df.empty else None
-        duration = float(times.max() - times.min()) if times is not None and times.size \
-            else None
-        rate = scan_rate_from_sweep(df[POTENTIAL_COL].to_numpy(float), duration)
-        source = "measured"
-        if rate is None:
-            rate_mv = self.win.label_settings().get("cv_scan_rate")
-            if not rate_mv:
-                self.canvas.show_message(
-                    "No scan rate: the CV spectra carry no times and the run has no "
-                    "metadata.\nEnter a CV scan rate on the Parameters tab.")
-                return
-            # cv_scan_rate is in mV/s; the formula needs V/s. Getting this wrong
-            # scales the whole answer by 1000.
-            rate, source = float(rate_mv) / 1000.0, "nominal"
-
-        # Film geometry is the one thing the form MAY supply for a loaded run. Segment
-        # potentials must never come from it -- they are recorded per-run and taking
-        # them from the form mislabeled +0.700 V as +0.400 V. Geometry is different:
-        # it is recorded nowhere in older data, so the form is the only place it can
-        # come from, and the title says when it did.
-        thickness_nm, area_cm2, film_where = self._film_geometry()
-        from_form = film_where.startswith("the Parameters tab") and bool(area_cm2)
-        volume = (area_cm2 * thickness_nm * 1e-7) if (area_cm2 and thickness_nm) else None
-
-        try:
-            curves = density_of_states(df[POTENTIAL_COL].to_numpy(float),
-                                       df[CURRENT_COL].to_numpy(float),
-                                       rate, volume_cm3=volume,
-                                       v_min=self.dos_vmin.value(),
-                                       v_max=self._seed_dos_vmax(
-                                           df[POTENTIAL_COL].to_numpy(float)))
-        except Exception as exc:  # noqa: BLE001 — a bad file must not kill the tab
-            self.canvas.show_message(f"Could not compute a DOS:\n{exc}")
-            return
-        if not curves:
-            self.canvas.show_message("The CV has no complete sweep to use.")
-            return
-
-        units = curves[0]["units"]
-        # A Gaussian width is what the literature reports for a DOS -- around
-        # 55-95 meV for a HOMO -- so fit each direction and put sigma on the legend.
-        # See docs/manual.md for the references.
-        plotted, dropped = [], 0
-        for curve in curves:
-            label = curve["direction"]
-            # A Gaussian needs a PEAK. Where the sweep stops before the distribution
-            # turns over there is only a rising edge, and the Gaussian rails against
-            # the window reporting a width that describes nothing. An exponential
-            # tail is what an edge supports, so both are tried and each is shown with
-            # how well it actually describes the data.
-            gauss = fit_gaussian_dos(curve["energy_ev"], curve["dos"])
-            tail = fit_exponential_tail(curve["energy_ev"], curve["dos"])
-            resolved = gauss["ok"] and not gauss.get("needs_review")
-
-            if resolved:
-                label += (f"   sigma = {gauss['sigma_mev']:.0f} +/- "
-                          f"{gauss['sigma_sd_mev']:.0f} meV")
-                # Both widths: as measured, and with the thermal smearing (~47 meV at
-                # 298 K) fitted out. Which one a paper quotes is the scientist's call.
-                if gauss.get("sigma_intrinsic_mev") is not None:
-                    label += (f"\n    {gauss['sigma_intrinsic_mev']:.0f} +/- "
-                              f"{gauss['sigma_intrinsic_sd_mev']:.0f} meV without kT "
-                              f"broadening ({gauss['temperature_k']:.0f} K)")
-            elif tail["ok"]:
-                label += (f"   no peak in range; tail E0 = "
-                          f"{abs(tail['e0_mev']):.0f} +/- {tail['e0_sd_mev']:.0f} meV"
-                          f"  (R2 {tail['r_squared']:.2f})")
-                if tail["r_squared"] < 0.9:
-                    label += ("\n" + "\n".join(
-                        "  ! " + line if i == 0 else "    " + line
-                        for i, line in enumerate(textwrap.wrap(
-                            "the tail is not straight in log g either (R2 below 0.9), "
-                            "so neither a Gaussian nor a single exponential describes "
-                            "this window", 46))))
-            elif gauss.get("concern"):
-                label += "\n" + "\n".join(
-                    "  ! " + line if i == 0 else "    " + line
-                    for i, line in enumerate(textwrap.wrap(gauss["concern"], 46)))
-
-            plotted.append((curve["energy_ev"], curve["dos"], label))
-            # Only draw a model the data actually supports.
-            if resolved:
-                plotted.append((gauss["energy"], gauss["curve"],
-                                f"{curve['direction']} — Gaussian"))
-            elif tail["ok"] and tail["r_squared"] >= 0.9:
-                plotted.append((tail["energy"], tail["curve"],
-                                f"{curve['direction']} — exp tail"))
-            dropped += int(np.sum(np.asarray(curve["dos"], float) <= 0))
-
-        # The two directions are each other's control: if the film keeps up with the
-        # sweep they measure the same distribution. When they do not, say so loudly --
-        # every sigma and E0 below is then describing a transient, not a DOS.
-        equilibrium_ok, equilibrium_msg = dos_equilibrium_check(curves)
-        if not equilibrium_ok:
-            provenance_warning = "NOT AT EQUILIBRIUM: " + equilibrium_msg
-        else:
-            provenance_warning = ""
-
-        # Log y is the convention: a DOS spans orders of magnitude and the Gaussian is
-        # reported over about two of them, which a linear axis flattens away. Points at
-        # or below zero cannot be drawn on it -- they are the sweep turnarounds, where
-        # the current has not reversed yet -- so the count is stated rather than
-        # silently lost.
-        note = f"   ({dropped} non-positive point(s) not shown on the log axis)" \
-            if dropped else ""
-        # Provenance goes UNDER the axis, not into the title: three clauses of it ran
-        # off both sides of the canvas.
-        provenance = [f"last cycle, {rate * 1000:.1f} mV/s ({source})"]
-        if not volume:
-            provenance.append("no film volume — dQ/dV")
-        if from_form:
-            provenance.append("geometry from the Parameters tab")
-        elif volume:
-            provenance.append(f"film {thickness_nm:g} nm x {area_cm2:g} cm2 "
-                              f"({film_where})")
-        if dropped:
-            provenance.append(f"{dropped} non-positive point(s) omitted (log axis)")
-
-        # Unwrapped on purpose -- the canvas wraps it to its own width.
-        footnote = " · ".join(provenance)
-        if provenance_warning:
-            footnote += "\n" + provenance_warning
-        self.canvas.plot_multi_xy(
-            plotted,
-            # Two lines: with energy on Y this becomes the VERTICAL label, and on
-            # one line it was taller than the axes and clipped at both ends.
-            "E = −eV  (eV)\nmore negative = more oxidizing",
-            units, logy=True, swap_axes=self.dos_energy_y.isChecked(),
-            footnote=footnote, footnote_warn=bool(provenance_warning),
-            title="Density of states  [under development]")
 
     def _plot_echem(self, label):
         """Show the segment's electrochemistry (I-vs-E for CV, I-vs-t for chrono).
@@ -964,23 +698,6 @@ class ResultsTab(QWidget):
         if notes:
             msg += "\n\nNote:\n" + "\n".join(notes)
         QMessageBox.information(self, "Run loaded", msg)
-
-    def _seed_dos_vmax(self, potential):
-        """The DOS upper bound, filled from the sweep unless the user set it.
-
-        Rounded UP to the box's 1 mV: +0.699498 V shown as 0.699 would cut the
-        vertex off the curve. A value still equal to the last one filled in is taken
-        as untouched and refilled for the new CV; anything else was typed, and kept.
-        """
-        import math
-        current = round(self.dos_vmax.value(), 3)
-        if self._dos_vmax_seeded is None or current == self._dos_vmax_seeded:
-            top = math.ceil(float(np.nanmax(potential)) * 1000.0) / 1000.0
-            self.dos_vmax.blockSignals(True)
-            self.dos_vmax.setValue(top)
-            self.dos_vmax.blockSignals(False)
-            self._dos_vmax_seeded = round(self.dos_vmax.value(), 3)
-        return self.dos_vmax.value()
 
     def _release_loaded_run(self):
         """Drop every reference to the loaded run, so its memory can be reclaimed.

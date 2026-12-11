@@ -40,7 +40,7 @@ BAND_STYLE = {"rise": {"color": "#7b3fb5", "marker": "^", "linestyle": "-"},
               "fall": {"color": "#a6761d", "marker": "v", "linestyle": "-"}}
 
 # Compare: which technique a point came from.
-METHOD_MARKERS = {"GITT": "o", "PITT": "s", "impedance": "^"}
+METHOD_MARKERS = {"GITT": "o", "PITT": "s", "impedance": "^", "CV": "D"}
 
 # Impedance: one color per equivalent-circuit model. Not red or blue (direction),
 # not orange (the review ring): purple, ochre, green and a neutral gray (2026-12-07;

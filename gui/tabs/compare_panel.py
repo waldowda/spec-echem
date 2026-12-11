@@ -101,7 +101,7 @@ class ComparePanel(QWidget):
         self.table.verticalHeader().setVisible(False)
         split.addWidget(self.table)
         layout.addWidget(split)
-        self.canvas.show_message("Load a run with a PITT or GITT, or add runs.")
+        self.canvas.show_message("Load a run with a PITT, GITT or CV, or add runs.")
 
     # --- when to recompute ---------------------------------------------------
 
@@ -201,8 +201,10 @@ class ComparePanel(QWidget):
             curves.append(([p["e"] for p in ring], [p["value"] for p in ring],
                            "needs review (table)", RING))
         foot = ("x: GITT, the midpoint of each pulse's relaxed potentials; PITT, the "
-                "midpoint of each step; impedance, the step's potential. o GITT, "
-                "□ PITT, △ impedance; hollow and dashed: the return leg")
+                "midpoint of each step; impedance, the step's potential; CV, i/v "
+                "averaged per 50 mV of the last cycle (double layer included). o GITT, "
+                "□ PITT, △ impedance, ◇ CV; hollow and dashed: the return leg "
+                "(the CV's reducing sweep)")
         self.canvas.plot_multi_xy(curves, "Potential (V)", cc.QUANTITIES[quantity],
                                   title=f"{quantity}: every technique",
                                   logy=quantity in cc.LOG_QUANTITIES, footnote=foot,

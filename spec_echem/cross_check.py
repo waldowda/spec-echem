@@ -11,6 +11,8 @@ believable, and where they part the difference says something:
      impedance     L^2 / (Rion C_chem) of the CPE + transmission line fit
   C  GITT          q / dE_s per pulse
      PITT          dQ/dE per step (with the extrapolated head when there is one)
+     CV            i / v, last cycle, each direction, averaged per 50 mV
+                   (cv_run.capacitance_points; added 2026-12-10, Phase 3)
      impedance     C' at the lowest frequency (a LOWER bound unless its plateau is
                    reached) and the transmission line's C_chem
   R  GITT          the switch-off step at each pulse's end, Rs (switch-off)
@@ -93,7 +95,7 @@ def pitt_points(results, run=""):
 
 
 def run_points(folder, thickness_nm=None, area_cm2=None, r_typed=None):
-    """Every point from one run folder's PITT and GITT files, whichever it has.
+    """Every point from one run folder's PITT, GITT and CV, whichever it has.
     -> (points, notes)."""
     from spec_echem import gitt_analysis as ga
     from spec_echem import pitt_analysis as pa
@@ -112,8 +114,16 @@ def run_points(folder, thickness_nm=None, area_cm2=None, r_typed=None):
         res = ga.analyse_gitt(gitt, thickness_nm=thickness_nm or None)
         points += gitt_points(res, run)
         notes.append("%s: GITT, %d steps" % (run, len(res)))
+    from spec_echem import cv_run
+    try:
+        cv_pts, cv_note = cv_run.capacitance_points(cv_run.load_cv(folder))
+    except Exception as exc:  # noqa: BLE001 -- a bad CV must not cost the rest
+        cv_pts, cv_note = [], "%s: could not read the CV (%s)" % (run, exc)
+    points += cv_pts
+    if cv_note:
+        notes.append(cv_note)
     if not notes:
-        notes.append("%s: no PITT or GITT file" % run)
+        notes.append("%s: no PITT, GITT or CV" % run)
     return points, notes
 
 

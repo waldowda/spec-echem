@@ -1717,10 +1717,11 @@ def test_the_model_equation_sits_beside_the_model_choice(analysis_window):
     assert not any("exp(" in line for line in fit.describe())
 
 
-# --- density of states view (tab 4) ------------------------------------------
+# --- density of states: Analysis > CV (on the Data tab until 2026-12-10) ------
 
 def _cv_window(window, tmp_path, **settings):
-    """A window holding one CV segment with a real triangular sweep on disk."""
+    """A window holding one CV segment with a real triangular sweep on disk.
+    Returns the Analysis CV panel, drawn."""
     import numpy as np
     import pandas as pd
     from spec_echem.data import DATA_TYPE_CV, write_echem_file, EchemData
@@ -1737,79 +1738,81 @@ def _cv_window(window, tmp_path, **settings):
     window.run_folder = tmp_path / "run"
     window.loaded_run_settings = dict({"cv_scan_rate": 100.0}, **settings)
     window._potential_cache.clear()
-    window.results_tab.refresh_segments()
-    return window.results_tab
+    panel = window.analysis_tab.cv_panel
+    panel.refresh()
+    return panel
 
 
-def test_the_dos_view_needs_a_cv(window, tmp_path):
-    """Requested: a fourth Optical view, for the CV. The other three describe a chrono
-    step, so this one says so rather than producing nonsense."""
-    r = _cv_window(window, tmp_path)
-    labels = [r.view_combo.itemText(i) for i in range(r.view_combo.count())]
-    assert any("Density of states" in l for l in labels), labels
+def _texts(panel):
+    return " ".join(t.get_text() for t in panel.canvas.fig.texts)
 
-    r.view_combo.setCurrentIndex(r.view_combo.findData("dos"))
-    r.on_segment_changed()
-    assert r.canvas.ax.get_lines(), "a CV should produce curves"
-    assert "Density of states" in r.canvas.ax.get_title()
+
+def test_the_dos_is_on_the_cv_tab_and_no_longer_on_data(window, tmp_path):
+    """Phase 3 (2026-12-10): the DOS moved from the Data tab's Optical views to
+    Analysis > CV, which replaces the placeholder."""
+    r = window.results_tab
+    views = [r.view_combo.itemData(i) for i in range(r.view_combo.count())]
+    assert "dos" not in views
+    assert "Analysis > CV" in r.view_combo.toolTip()
+    assert not hasattr(r, "dos_vmax")
+
+    p = _cv_window(window, tmp_path)
+    tabs = window.analysis_tab.sub_tabs
+    assert tabs.widget(tabs.indexOf(p)) is p and tabs.tabText(tabs.indexOf(p)) == "CV"
+    assert p.canvas.ax.get_lines(), "a CV should produce curves"
+    assert "Density of states" in p.canvas.ax.get_title()
+
+
+def test_the_dos_needs_a_cv(window, tmp_path):
+    """A run with no CV says so rather than drawing nonsense."""
+    window.run_folder = tmp_path / "empty"
+    window.run_folder.mkdir()
+    window.results, window.segments_by_label = {}, {}
+    p = window.analysis_tab.cv_panel
+    p.refresh()
+    assert not p.canvas.ax.get_lines()
+    assert "no CV" in p.runs_label.text()
 
 
 def test_the_dos_falls_back_to_dQdV_without_a_film_volume(window, tmp_path):
     """0 area means unknown, and the axis says dQ/dV rather than a volume being
     invented -- the electroactive area is not something to guess."""
-    r = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=0.0)
-    # 0 in BOTH places: the run says unknown and so does the form, so there is
-    # genuinely no volume to use.
     window.settings["film_area_cm2"] = 0.0
-    r.view_combo.setCurrentIndex(r.view_combo.findData("dos"))
-    r.on_segment_changed()
-    assert "dQ/dV" in r.canvas.ax.get_ylabel()
+    p = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=0.0)
+    assert "dQ/dV" in p.canvas.ax.get_ylabel()
 
-    r.win.loaded_run_settings["film_area_cm2"] = 1.0
-    r.on_segment_changed()
-    assert "eV^-1 cm^-3" in r.canvas.ax.get_ylabel()
+    p.win.loaded_run_settings["film_area_cm2"] = 1.0
+    p.refresh()
+    assert "eV^-1 cm^-3" in p.canvas.ax.get_ylabel()
 
 
 def test_the_scan_rate_is_measured_from_the_data_not_the_form(window, tmp_path):
-    """Requested: "why do we get this note? Is that not recorded or accessible from the
-    data?" It is. CV.txt has no time column, but the CV's spectra file carries
-    corrected times, and total path swept / elapsed time is the rate -- so a run with
-    no metadata at all still gets a DOS.
-
-    Same rule as segment potentials: prefer the data over the form."""
-    import numpy as np
-    r = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
-    # spectra spanning 4 s while the sweep covers a known path length
-    r.view_combo.setCurrentIndex(r.view_combo.findData("dos"))
-    r.on_segment_changed()
-    # provenance sits under the axis, not in the title -- three clauses of it ran
-    # off both sides of the canvas when it lived there
-    assert any("measured" in t.get_text() for t in r.canvas.fig.texts)
-
-    # the nominal value in settings is deliberately absurd and must be ignored
-    r.win.loaded_run_settings["cv_scan_rate"] = 999999.0
-    r.on_segment_changed()
-    assert any("measured" in t.get_text() for t in r.canvas.fig.texts)
+    """CV.txt has no time column, but the CV's spectra carry corrected times, and
+    total path swept / elapsed time is the rate -- prefer the data over the form."""
+    p = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
+    assert "measured" in _texts(p)
+    p.win.loaded_run_settings["cv_scan_rate"] = 999999.0     # absurd, and ignored
+    p.refresh()
+    assert "measured" in _texts(p)
 
 
 def test_the_nominal_rate_is_the_fallback_when_the_data_cannot_give_one(window, tmp_path):
-    """One time point means no duration, so there is nothing to measure. Then the
-    settings value is used -- converted from mV/s, which if got wrong scales the whole
-    answer by 1000."""
+    """One time point means no duration. Then the run's recorded rate is used --
+    converted from mV/s, which if got wrong scales the whole answer by 1000."""
     import numpy as np
     import pandas as pd
-    r = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
+    p = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
     wl = np.linspace(400.0, 1100.0, 20)
     window.results["CV"] = pd.DataFrame(np.zeros((20, 1)), index=wl, columns=[0.0])
-    r.view_combo.setCurrentIndex(r.view_combo.findData("dos"))
-    r.on_segment_changed()
-    assert any("nominal" in t.get_text() for t in r.canvas.fig.texts)
-    first = float(np.nanmax(r.canvas.ax.get_lines()[0].get_ydata()))
+    p.refresh()
+    assert "nominal" in _texts(p)
+    first = float(np.nanmax(p.canvas.ax.get_lines()[0].get_ydata()))
 
-    r.win.loaded_run_settings["cv_scan_rate"] = 1000.0          # 10x faster
-    r.on_segment_changed()
-    second = float(np.nanmax(r.canvas.ax.get_lines()[0].get_ydata()))
+    p.win.loaded_run_settings["cv_scan_rate"] = 1000.0          # 10x faster
+    p.refresh()
+    second = float(np.nanmax(p.canvas.ax.get_lines()[0].get_ydata()))
     assert second == pytest.approx(first / 10.0, rel=1e-6)
+
 
 def test_the_film_geometry_defaults_are_the_bench_geometry(window):
     """Requested: 150 nm spin-coated, and 2 cm immersed x 0.8 cm wide because the ITO/FTO
@@ -1821,66 +1824,106 @@ def test_the_film_geometry_defaults_are_the_bench_geometry(window):
 
 
 def test_film_geometry_may_come_from_the_form_for_an_older_run(window, tmp_path):
-    """Segment potentials must NEVER come from the form -- that mislabeled +0.700 V
-    as +0.400 V. Film geometry is the opposite case: it is recorded nowhere in older
-    data, so the form is the only place it can come from. The title says when it did.
-    """
-    r = _cv_window(window, tmp_path)          # run settings carry no geometry
+    """Segment potentials must NEVER come from the form. Film geometry is the
+    opposite case: it is recorded nowhere in older data, so the form is the only
+    place it can come from, and the footnote says when it did."""
     window.settings["film_thickness_nm"] = 150.0
     window.settings["film_area_cm2"] = 1.6
-    r.view_combo.setCurrentIndex(r.view_combo.findData("dos"))
-    r.on_segment_changed()
-
-    assert "eV^-1 cm^-3" in r.canvas.ax.get_ylabel(), "the form's geometry should be used"
-    assert any("Parameters tab" in t.get_text() for t in r.canvas.fig.texts)
+    p = _cv_window(window, tmp_path)          # run settings carry no geometry
+    assert "eV^-1 cm^-3" in p.canvas.ax.get_ylabel(), "the form's geometry should be used"
+    assert "Parameters tab" in _texts(p)
 
 
-def test_a_film_size_edited_on_the_film_bar_reaches_the_results_dos(window, tmp_path):
-    """Asked 2026-11-20: editing the film on the Charge tab did not change the DOS
-    here, which read only the run's metadata and the Parameters tab. Both now read
-    the run folder's film file first, and an edit redraws the DOS."""
+def test_a_film_size_edited_on_the_film_bar_reaches_the_dos(window, tmp_path):
+    """Asked 2026-11-20: editing the film elsewhere did not change the DOS. The CV
+    tab reads the film bar, and an edit there redraws it."""
     import numpy as np
     from spec_echem import film
-    r = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
-    r.view_combo.setCurrentIndex(r.view_combo.findData("dos"))
-    r.on_segment_changed()
-    before = float(np.nanmax(r.canvas.ax.get_lines()[0].get_ydata()))
+    p = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
+    window.tabs.setCurrentWidget(window.analysis_tab)
+    window.analysis_tab.show_tab("CV")
+    assert p.isVisible()
+    before = float(np.nanmax(p.canvas.ax.get_lines()[0].get_ydata()))
 
     entry = film.new_entry(300.0, 1.6, "measured")             # twice as thick
     assert window.analysis_tab.film_bar._add_film(entry)
-    after = float(np.nanmax(r.canvas.ax.get_lines()[0].get_ydata()))
+    after = float(np.nanmax(p.canvas.ax.get_lines()[0].get_ydata()))
     assert after == pytest.approx(before / 2.0, rel=1e-6)       # half the density
-    texts = " ".join(t.get_text() for t in r.canvas.fig.texts)
-    assert "300 nm" in texts and "measured" in texts
+    assert "300 nm" in _texts(p) and "measured" in _texts(p)
 
 
-def test_the_results_dos_edits_the_same_film_record_as_the_film_bar(
-        window, tmp_path, monkeypatch):
-    """Requested 2026-11-21: edit the film where the DOS is read, with a note that it
-    changes every per-volume number. One dialog, one file, one history."""
+def test_the_dos_axis_can_be_linear_and_then_keeps_every_point(window, tmp_path):
+    """Requested 2026-12-09: a log/linear toggle on the DOS. Log stays the default;
+    linear draws the non-positive points the log axis has to drop."""
     import numpy as np
-    import gui.tabs.film_bar as cp
-    r = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
-    r.view_combo.setCurrentIndex(r.view_combo.findData("dos"))
-    r.on_segment_changed()
-    assert "per-volume" in r.dos_film_btn.toolTip()
-    before = float(np.nanmax(r.canvas.ax.get_lines()[0].get_ydata()))
+    p = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
+    assert p.scale_combo.currentData() == "log"
+    assert p.canvas.ax.get_yscale() == "log"
+    p.scale_combo.setCurrentIndex(p.scale_combo.findData("linear"))
+    assert p.canvas.ax.get_yscale() == "linear"
+    assert "omitted (log axis)" not in _texts(p)
+    # the log follows the DOS across a transpose; linear stays linear
+    p.energy_y.setChecked(True)
+    assert p.canvas.ax.get_xscale() == "linear"
+    p.scale_combo.setCurrentIndex(p.scale_combo.findData("log"))
+    assert p.canvas.ax.get_xscale() == "log"
 
-    def fake_exec(dialog):              # the real dialog, as test_charge_panel does
-        assert "per-volume" in " ".join(
-            w.text() for w in dialog.findChildren(cp.QLabel))
-        dialog.thickness.setValue(300.0)
-        dialog.area.setValue(1.6)
-        dialog.status.setCurrentIndex(dialog.status.findData("measured"))
-        return True
 
-    monkeypatch.setattr(cp.FilmDialog, "exec_", fake_exec)
-    r.dos_film_btn.click()
-    after = float(np.nanmax(r.canvas.ax.get_lines()[0].get_ydata()))
-    assert after == pytest.approx(before / 2.0, rel=1e-6)
-    panel = window.analysis_tab.charge_panel
-    assert panel._film()[0] == 300.0                       # the Charge tab sees it too
-    assert "per-volume" in window.analysis_tab.film_bar.label.toolTip()
+def test_a_second_run_makes_a_scan_rate_series(window, tmp_path):
+    """Add run... puts another run's CV on the plot (a scan-rate series): each
+    curve names its rate, and the model curves are left out so it stays readable."""
+    import json
+    import numpy as np
+    from spec_echem.data import DATA_TYPE_CV, write_echem_file, EchemData
+    p = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
+    t = np.linspace(0.0, 60.0, 1200)                     # 10x slower
+    v = -0.5 + 1.2 * np.abs(((t / 10.0 + 0.5) % 2.0) - 1.0)
+    write_echem_file(EchemData(time=t, potential=v, current=1e-5 * np.gradient(v, t)),
+                     DATA_TYPE_CV, 0, tmp_path, "slow")
+    (tmp_path / "slow" / "slow_metadata.json").write_text(
+        json.dumps({"settings": {"cv_scan_rate": 120.0}}))
+    p.add_run(tmp_path / "slow")
+    labels = [l.get_label() for l in p.canvas.ax.get_lines()]
+    assert any(l.startswith("120 mV/s") for l in labels), labels    # nominal, recorded
+    assert not any("Gaussian" in l or "exp tail" in l for l in labels)
+    assert "slow: 120.0 mV/s (nominal)" in _texts(p)
+    # one color per run, never red or blue (they mean direction); dashed = reducing
+    from matplotlib.colors import to_hex
+    data = [l for l in p.canvas.ax.get_lines() if "mV/s" in l.get_label()]
+    by_run = {}
+    for line in data:
+        by_run.setdefault(line.get_label().split(",")[0], set()).add(
+            to_hex(line.get_color()))
+        assert (line.get_linestyle() == "--") == ("reducing" in line.get_label())
+    assert len(by_run) == 2 and all(len(c) == 1 for c in by_run.values())
+    assert len(set.union(*by_run.values())) == 2
+    p.on_clear()
+    assert not any(l.startswith("120 mV/s") for l in
+                   [l.get_label() for l in p.canvas.ax.get_lines()])
+
+
+def test_a_pitt_in_the_run_puts_its_g_beside_the_cv_dos(window, tmp_path, monkeypatch):
+    """Requested 2026-12-10: the CV DOS and the PITT's, compared directly when a
+    data set has both. Each step's g(E) (with the head) at E = -e_mid, the return
+    hollow; outside the DOS range left out, like the CV."""
+    from types import SimpleNamespace as NS
+    from gui.tabs import cv_panel as cvp
+    p = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
+    steps = [NS(role="forward", e_mid=0.1, g=1e20, g_head=2e20, c=None, c_head=None),
+             NS(role="forward", e_mid=0.3, g=3e20, g_head=None, c=None, c_head=None),
+             NS(role="forward", e_mid=5.0, g=9e20, g_head=None, c=None, c_head=None),
+             NS(role="return", e_mid=0.2, g=4e20, g_head=None, c=None, c_head=None),
+             NS(role="dedope", e_mid=-0.5, g=7e20, g_head=None, c=None, c_head=None)]
+    monkeypatch.setattr(cvp.CvPanel, "_pitt", lambda self, *a: steps)
+    p.refresh()
+    lines = {l.get_label(): l for l in p.canvas.ax.get_lines()}
+    fwd, ret = lines["PITT"], lines["PITT return"]
+    assert list(fwd.get_xdata()) == [-0.1, -0.3]
+    assert list(fwd.get_ydata()) == [2e20, 3e20]               # head first, else g
+    assert list(ret.get_ydata()) == [4e20] and ret.get_markerfacecolor() == "none"
+    assert "PITT dQ/dE" in _texts(p)
+    p.pitt_check.setChecked(False)
+    assert "PITT" not in [l.get_label() for l in p.canvas.ax.get_lines()]
 
 
 # --- The linearity plot must follow the data, not the ADC ceiling ----------------
@@ -2229,28 +2272,11 @@ def test_dos_max_is_filled_from_the_sweep_and_a_typed_value_is_kept(window):
     """Requested: the number, not "sweep max". Rounded UP so the vertex survives
     the box's 1 mV resolution; refilled for a new CV unless the user typed one."""
     import numpy as np
-    r = window.results_tab
-    assert r._seed_dos_vmax(np.array([-0.5, 0.699498])) == pytest.approx(0.700)
-    assert r._seed_dos_vmax(np.array([-0.5, 0.8012])) == pytest.approx(0.802)
-    r.dos_vmax.setValue(0.0)                           # 0 V is a real choice now
-    assert r._seed_dos_vmax(np.array([-0.5, 0.9])) == pytest.approx(0.0)
-
-
-def test_the_wavelength_box_is_hidden_for_the_dos(window):
-    """A DOS comes from the current alone -- the wavelength does nothing there."""
-    import numpy as np
-    import pandas as pd
-    from spec_echem.data import DATA_TYPE_CV
-    from spec_echem.experiment import Segment
-    r = window.results_tab
-    window.results = {"CV": pd.DataFrame(np.zeros((2, 2)), index=[500.0, 900.0],
-                                         columns=[0.0, 1.0])}
-    window.segments_by_label = {"CV": Segment("CV", DATA_TYPE_CV, 0, 2, 0.1, True)}
-    r.refresh_segments()
-    r.view_combo.setCurrentIndex(r.view_combo.findData("dos"))
-    assert r.analysis_wl.isHidden() and r.dos_vmax.isVisibleTo(r)
-    r.view_combo.setCurrentIndex(r.view_combo.findData("kinetics"))
-    assert not r.analysis_wl.isHidden() and r.dos_vmax.isHidden()
+    p = window.analysis_tab.cv_panel
+    assert p.seed_vmax(np.array([-0.5, 0.699498])) == pytest.approx(0.700)
+    assert p.seed_vmax(np.array([-0.5, 0.8012])) == pytest.approx(0.802)
+    p.vmax.setValue(0.0)                               # 0 V is a real choice now
+    assert p.seed_vmax(np.array([-0.5, 0.9])) == pytest.approx(0.0)
 
 
 def test_the_footnote_rewraps_when_the_canvas_narrows(canvas):
@@ -2309,18 +2335,6 @@ def test_a_typed_stop_is_kept_and_used(analysis_window):
     tab.on_segment_changed()
     assert tab.stop_spin.value() == pytest.approx(12.5)
     assert tab._window(None)[1] == pytest.approx(12.5)
-
-
-def test_dos_controls_are_hidden_before_any_run_is_loaded(window):
-    """Reported from the Win11 rig: on an empty Results tab the DOS range and
-    energy-on-Y controls sat beside the spectra view -- visibility was only set
-    after a segment existed."""
-    r = window.results_tab
-    window.results = {}
-    r.refresh_segments()
-    assert r.view_combo.currentData() == "spectra"
-    assert r.dos_vmax.isHidden() and r.dos_energy_y.isHidden()
-    assert not r.analysis_wl.isHidden()
 
 
 def test_a_dedoping_segment_names_the_potential_it_was_doped_to(window, tmp_path):

@@ -38,6 +38,7 @@ from gui.tabs.titration_panel import TitrationPanel
 from gui.tabs.gitt_panel import GittPanel
 from gui.tabs.impedance_panel import ImpedancePanel
 from gui.tabs.compare_panel import ComparePanel
+from gui.tabs.cv_panel import CvPanel
 from gui.widgets.figure_dialog import (EXPORT_LABEL, EXPORT_TIP, open_figure_dialog,
                                        save_figure)
 from gui.segment_labels import (prepare_segment_combo, segment_display,
@@ -539,12 +540,10 @@ class AnalysisTab(QWidget):
         # A GITT run pulse by pulse (2026-11-20).
         self.gitt_panel = GittPanel(self)
         self.sub_tabs.addTab(self.gitt_panel, "GITT")
-        self.cv_placeholder = QLabel(
-            "The CV's density of states moves here next (Phase 3).\n"
-            "Until then it is on the Data tab: Optical view, Density of states.")
-        self.cv_placeholder.setAlignment(Qt.AlignCenter)
-        self.cv_placeholder.setStyleSheet("color: #555;")
-        self.sub_tabs.addTab(self.cv_placeholder, "CV")
+        # The CV's density of states, a scan-rate series and the PITT's g(E)
+        # beside it (Phase 3, 2026-12-10; was on the Data tab).
+        self.cv_panel = CvPanel(self)
+        self.sub_tabs.addTab(self.cv_panel, "CV")
         # D, C and R from every technique on one film (2026-12-05; was Compare).
         self.compare_panel = ComparePanel(self)
         self.sub_tabs.addTab(self.compare_panel, "Film")
@@ -816,6 +815,7 @@ class AnalysisTab(QWidget):
         self.gitt_panel.request_refresh()
         self.impedance_panel.request_refresh()
         self.compare_panel.request_refresh()
+        self.cv_panel.request_refresh()
         self.modulation_panel.request_refresh()
         self.on_segment_changed()
 

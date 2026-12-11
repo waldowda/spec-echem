@@ -39,7 +39,7 @@ LABEL_WIDTH_PX = 300
 
 # The panels that read the film size or R, redrawn when either changes.
 READERS = ("charge_panel", "titration_panel", "gitt_panel", "impedance_panel",
-           "compare_panel")
+           "compare_panel", "cv_panel")
 
 
 def _metadata(folder):
@@ -176,14 +176,11 @@ class FilmBar(QWidget):
 
     def _redraw_readers(self):
         """Every view that uses the film size or R follows an edit (2026-11-20: the
-        Results DOS once kept the old size)."""
+        DOS, then on the Data tab, once kept the old size)."""
         for name in READERS:
             panel = getattr(self.tab, name, None)
             if panel is not None:
                 panel.request_refresh()
-        results = getattr(self.win, "results_tab", None)
-        if results is not None:
-            results.on_segment_changed()
 
     def _add_film(self, entry):
         folder = self._folder()
