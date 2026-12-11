@@ -361,6 +361,7 @@ row under them, then the fit, then the band:
 
 | Control | Purpose |
 |---|---|
+| **Experiment** | Only when a run has more than one experiment (a doping ladder and a PITT, say): **All**, or the steps of one. The same choice on Fits and Ladder — the Segment list, the Ladder and **Fit all** follow it. The pre-dedope is listed under every choice. Fits already made are kept, and the Ladder's footnote says when steps are filtered out. |
 | **Segment** | Which step to fit. Shows its potential; a dedoping step also shows the potential it was doped to first, e.g. `Dedoping 4 (−0.500 V after +0.600 V)`, since every dedoping step shares one potential. CVs are not offered — a sweep has no single transient. |
 | **Model** | `exp`, `biexp`, or `stretched`. The equation appears beside it. |
 | **Fit window** | First and last point used, in seconds. The end shows each segment's own end time until you change it, and an untouched end always fits to the end of whichever segment is being fitted, so **Fit all segments** never cuts a longer one short. A value you type applies to every segment. |

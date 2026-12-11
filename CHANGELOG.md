@@ -11,6 +11,13 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — Analysis › Fits and Ladder: an Experiment filter (2026-12-11)
+A run with a doping ladder and a PITT listed every step of both together. An
+**Experiment** dropdown (All / Doping ladder / PITT, GITT when present), shown only
+when a run has more than one, picks which. It is one choice shared by Fits and
+Ladder: the Segment list, the Ladder plot and Fit all follow it, and the Ladder's
+footnote says when steps are filtered out. The pre-dedope stays under every choice.
+
 ### Added — Analysis › CV: Fit curves and Footnote boxes (2026-12-11)
 - **Fit curves** turns the Gaussian (or exponential-tail) model curves on and off; the
   fitted widths stay in the legend.

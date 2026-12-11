@@ -587,3 +587,109 @@ def test_a_ladder_and_a_pitt_on_one_plot_stay_joined_and_distinct(window, tmp_pa
     frame = tab.ladder_canvas.last_data()
     assert len(frame) == 5
     assert frame["current (PITT forward)"].notna().sum() == 3
+
+
+def _ladder_and_pitt(window, tmp_path):
+    """A loaded run holding a PITT (from the fakes) plus two doping-ladder steps and
+    a pre-dedope, as a run with both experiments has."""
+    import pandas as pd
+    from spec_echem.acquisition import acquire_pitt
+    from spec_echem.data import (DATA_TYPE_DEDOPING, DATA_TYPE_DOPING,
+                                 DATA_TYPE_PREDEDOPING, write_pitt_h5)
+    from spec_echem.experiment import Segment
+    from spec_echem.fakes import FakePittPotentiostat, FakeSpectrometer
+    from spec_echem.pitt import pitt_plan
+    from spec_echem.settings import DEFAULT_SETTINGS
+
+    s = dict(DEFAULT_SETTINGS, pitt_enabled=True, pitt_start_v=0.1, pitt_stop_v=0.2,
+             pitt_step_mv=100.0, pitt_return=False, pitt_end_dedope=False,
+             pitt_min_hold_s=1.0, pitt_max_hold_s=1.0, pitt_fast_s=0.1,
+             pitt_slow_interval_s=0.1, chrono_delta_time=0.05)
+    spec = FakeSpectrometer()
+    wl = spec.wavelengths()[1]
+    record = acquire_pitt(spec, FakePittPotentiostat(r_leak=3210.0), pitt_plan(s), s)
+    write_pitt_h5(record, np.full(wl.size, 100.0), np.full(wl.size, 40000.0), wl,
+                  tmp_path, "20261211_both", settings=s)
+    folder = tmp_path / "20261211_both"
+    results, by_label, _e, _ = window.results_tab._read_segments(
+        window.results_tab._discover(folder)[0])
+    t = np.linspace(0.0, 20.0, 40)
+    frame = pd.DataFrame(np.outer(np.ones(wl.size), 1.0 - np.exp(-t / 4.0)),
+                         index=wl, columns=t)
+    for label, kind in (("Pre-dedoping 0", DATA_TYPE_PREDEDOPING),
+                        ("Doping 0", DATA_TYPE_DOPING), ("Dedoping 0", DATA_TYPE_DEDOPING)):
+        results[label] = frame
+        by_label[label] = Segment(label, kind, 0, 40, 0.5, True)
+    window.results, window.segments_by_label = results, by_label
+    window.run_folder, window.loaded_run_settings = folder, s
+    window._potential_cache.clear()
+    tab = window.analysis_tab
+    tab.refresh_segments()
+    return tab
+
+
+def _listed(tab):
+    return [tab.segment_combo.itemData(i) for i in range(tab.segment_combo.count())]
+
+
+def test_one_experiment_at_a_time_on_fits_and_ladder(window, tmp_path):
+    """Requested 2026-12-11: a run with a doping ladder AND a PITT listed every step
+    of both together. One Experiment filter, the same on Fits and Ladder, picks
+    which; the pre-dedope (the run's starting state) stays under every choice."""
+    from spec_echem.data import DATA_TYPE_PITT
+    tab = _ladder_and_pitt(window, tmp_path)
+    by_label = window.segments_by_label
+    pitt = [lb for lb, seg in by_label.items() if seg.data_type == DATA_TYPE_PITT]
+    assert pitt and not tab.fits_experiment.isHidden()
+    assert [tab.fits_experiment.itemData(i) for i in range(
+        tab.fits_experiment.count())] == ["all", "ladder", "pitt"]
+    assert set(_listed(tab)) == set(by_label)
+
+    tab.fits_experiment.setCurrentIndex(tab.fits_experiment.findData("ladder"))
+    assert set(_listed(tab)) == {"Pre-dedoping 0", "Doping 0", "Dedoping 0"}
+    assert tab.ladder_experiment.currentData() == "ladder"       # one choice
+
+    tab.ladder_experiment.setCurrentIndex(tab.ladder_experiment.findData("pitt"))
+    assert set(_listed(tab)) == set(pitt) | {"Pre-dedoping 0"}
+    assert tab.fits_experiment.currentData() == "pitt"
+
+
+def test_the_ladder_follows_the_filter_and_says_so(window, tmp_path):
+    from unittest.mock import patch
+    from qtpy.QtWidgets import QMessageBox
+    tab = _ladder_and_pitt(window, tmp_path)
+    with patch.object(QMessageBox, "warning", lambda *a: None):
+        tab.on_fit_all()
+
+    def legend():
+        return " ".join(c.get_label() for c in tab.ladder_canvas.ax.containers)
+
+    def foot():
+        return " ".join(t.get_text().replace("\n", " ")
+                        for t in tab.ladder_canvas.fig.texts)
+
+    assert "PITT forward" in legend() and "(doping)" in legend()
+    tab.ladder_experiment.setCurrentIndex(tab.ladder_experiment.findData("pitt"))
+    assert "PITT forward" in legend() and "(doping)" not in legend()
+    assert "Experiment filter" in foot()
+    tab.ladder_experiment.setCurrentIndex(tab.ladder_experiment.findData("all"))
+    assert "(doping)" in legend() and "Experiment filter" not in foot()
+
+
+def test_a_run_with_one_experiment_has_no_filter_and_a_new_run_resets_it(window, tmp_path):
+    tab = _ladder_and_pitt(window, tmp_path)
+    tab.fits_experiment.setCurrentIndex(tab.fits_experiment.findData("ladder"))
+    # Load a run that is only a ladder: nothing to choose, everything listed.
+    for label in [lb for lb, seg in window.segments_by_label.items()
+                  if seg.data_type not in (2, 3, 4)]:
+        del window.results[label], window.segments_by_label[label]
+    tab.refresh_segments()
+    assert tab.fits_experiment.isHidden() and tab.ladder_experiment.isHidden()
+    assert set(_listed(tab)) == set(window.segments_by_label)
+    # a hidden filter must not keep filtering, or the ladder footnote would claim
+    # an exclusion the user cannot see or undo
+    assert tab._experiment == "all"
+    # And back to a two-experiment run after a PITT-only filter: All again.
+    tab._experiment = "pitt"
+    tab.refresh_segments()
+    assert tab._experiment == "all" and tab.fits_experiment.currentData() == "all"

@@ -133,6 +133,14 @@ TRACES = ("absorbance", "current", "charge")
 # run with both a ladder and a PITT does not draw two series alike (2026-12-07).
 PITT_LEGS = ("PITT forward", "PITT return")
 LADDER_DIRECTIONS = ("doping", "dedoping") + PITT_LEGS
+# The Experiment filter (2026-12-11): a run with a doping ladder AND a PITT listed
+# every step of both together on Fits and Ladder. (key, label) in menu order.
+EXPERIMENTS = (("all", "All"), ("ladder", "Doping ladder"), ("pitt", "PITT"),
+               ("gitt", "GITT"))
+EXPERIMENT_TIP = (
+    "This run has more than one experiment. Show the steps of one: the Segment\n"
+    "list, the Ladder and Fit all follow it. The same choice on Fits and Ladder.\n"
+    "Nothing is discarded; fits already made are kept.")
 RISING = ("doping", "PITT forward")
 # Their styles: gui/styles.py (LADDER_STYLE, LADDER_COLORS).
 
@@ -194,6 +202,15 @@ class AnalysisTab(QWidget):
 
         controls = QGroupBox("Fit")
         form = form_layout(controls)
+
+        self._experiment = "all"
+        self.experiment_combos = []
+        self.fits_experiment = self._experiment_combo()
+        self.fits_experiment_label = QLabel("Experiment:")
+        form.addRow(self.fits_experiment_label, self.fits_experiment)
+        # Shown only when a run has more than one experiment (_fill_experiments).
+        self.fits_experiment_label.setVisible(False)
+        self.fits_experiment.setVisible(False)
 
         self.segment_combo = QComboBox()
         prepare_segment_combo(self.segment_combo)
@@ -465,6 +482,13 @@ class AnalysisTab(QWidget):
         # footnote exactly what they removed. Hiding is the scientist's call, made
         # deliberately -- it is not the software deciding a result should not be seen.
         limits = QHBoxLayout()
+        self.ladder_experiment_label = QLabel("Experiment:")
+        self.ladder_experiment = self._experiment_combo()
+        limits.addWidget(self.ladder_experiment_label)
+        limits.addWidget(self.ladder_experiment)
+        self.ladder_experiment_label.setVisible(False)
+        self.ladder_experiment.setVisible(False)
+        limits.addSpacing(16)
         self.hide_flagged_check = QCheckBox("hide flagged points")
         self.hide_flagged_check.setToolTip(
             "Leave the ringed needs-review points out, so the axis scales to the\n"
@@ -785,10 +809,14 @@ class AnalysisTab(QWidget):
         self.segment_combo.blockSignals(True)
         self.segment_combo.clear()
         aside = []
+        self._fill_experiments()
         for label in self.win.results:
             seg = self.win.segments_by_label.get(label)
             # CV is a sweep, not a step — there is no transient to fit.
             if seg is not None and seg.data_type == DATA_TYPE_CV:
+                continue
+            kind = self._experiment_of(seg)
+            if kind is not None and self._experiment not in ("all", kind):
                 continue
             text = self._segment_display(label, decimals=DROPDOWN_DECIMALS)
             note = self._aside_note(seg)
@@ -818,6 +846,60 @@ class AnalysisTab(QWidget):
         self.cv_panel.request_refresh()
         self.modulation_panel.request_refresh()
         self.on_segment_changed()
+
+    # --- the Experiment filter ----------------------------------------------
+
+    def _experiment_combo(self):
+        combo = QComboBox()
+        combo.setToolTip(EXPERIMENT_TIP)
+        combo.currentIndexChanged.connect(
+            lambda _i, c=combo: self._on_experiment(c.currentData()))
+        self.experiment_combos.append(combo)
+        return combo
+
+    @staticmethod
+    def _experiment_of(seg):
+        """'ladder', 'pitt' or 'gitt'; None for the pre-dedope, which is the whole
+        run's starting state and so is listed under every choice."""
+        if seg is not None and seg.data_type == DATA_TYPE_PREDEDOPING:
+            return None
+        if seg is not None and seg.data_type == DATA_TYPE_PITT:
+            return "pitt"
+        if seg is not None and seg.data_type == DATA_TYPE_GITT:
+            return "gitt"
+        return "ladder"
+
+    def _fill_experiments(self):
+        """Offer the experiments this run has, and the filter only when it has more
+        than one. A filter left on an experiment the new run lacks goes back to All."""
+        present = {self._experiment_of(seg)
+                   for label, seg in self.win.segments_by_label.items()
+                   if label in self.win.results
+                   and (seg is None or seg.data_type != DATA_TYPE_CV)} - {None}
+        keys = [k for k, _t in EXPERIMENTS if k == "all" or k in present]
+        many = len(keys) > 2
+        if self._experiment not in keys or not many:
+            self._experiment = "all"
+        for combo in self.experiment_combos:
+            combo.blockSignals(True)
+            combo.clear()
+            for key, text in EXPERIMENTS:
+                if key in keys:
+                    combo.addItem(text, key)
+            combo.setCurrentIndex(combo.findData(self._experiment))
+            combo.blockSignals(False)
+        for widget in (self.fits_experiment, self.fits_experiment_label,
+                       self.ladder_experiment, self.ladder_experiment_label):
+            widget.setVisible(many)
+
+    def _on_experiment(self, key):
+        if key is None or key == self._experiment:
+            return
+        self._experiment = key
+        self.refresh_segments()           # refills both combos
+        # refresh_segments redraws the ladder only when the step now selected has
+        # a fit; the ladder must follow the filter either way.
+        self._draw_ladder()
 
     def _aside_note(self, seg):
         """'baseline' / 'end dedope' for a segment listed after the steps, else None."""
@@ -1528,6 +1610,9 @@ class AnalysisTab(QWidget):
         # of leaving empty rungs at the ends.
         excluded = ([f"{', '.join(no_rung)} (no ladder potential)"]
                     if no_rung else [])
+        if self._experiment != "all":
+            shown = dict(EXPERIMENTS)[self._experiment]
+            excluded.append(f"every step outside the {shown} (Experiment filter)")
         if self.range_check.isChecked():
             lo, hi = self.range_lo.value(), self.range_hi.value()
             # Rung potentials are MEASURED (+0.399627 V for a "+0.400" step) and the
