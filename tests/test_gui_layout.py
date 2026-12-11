@@ -1869,6 +1869,63 @@ def test_the_dos_axis_can_be_linear_and_then_keeps_every_point(window, tmp_path)
     assert p.canvas.ax.get_xscale() == "log"
 
 
+def _gaussian_cv(window, tmp_path, lag_v=0.0):
+    """_cv_window, with the current of a film whose C(V) is a Gaussian at +0.2 V, so
+    the DOS has a peak and the Gaussian model is drawn. `lag_v` shifts the reducing
+    peak, as a film that cannot keep up does: NOT AT EQUILIBRIUM."""
+    import numpy as np
+    from spec_echem.data import DATA_TYPE_CV, write_echem_file, EchemData
+    p = _cv_window(window, tmp_path, film_thickness_nm=150.0, film_area_cm2=1.6)
+    t = np.linspace(0.0, 6.0, 1200)
+    v = -0.5 + 1.2 * np.abs(((t + 0.5) % 2.0) - 1.0)
+    rate = np.gradient(v, t)
+    centre = np.where(rate > 0, 0.2, 0.2 - lag_v)
+    i = 1e-3 * np.exp(-0.5 * ((v - centre) / 0.1) ** 2) * rate
+    write_echem_file(EchemData(time=t, potential=v, current=i), DATA_TYPE_CV, 0,
+                     tmp_path, "run")
+    p.refresh()
+    return p
+
+
+def _labels(panel):
+    return [line.get_label() for line in panel.canvas.ax.get_lines()]
+
+
+def test_the_fit_curves_can_be_turned_off(window, tmp_path):
+    """Requested 2026-12-11: a box for the Gaussian fits. Off takes the model
+    curves away; the data and the fitted widths in its label stay."""
+    p = _gaussian_cv(window, tmp_path)
+    assert p.fits_check.isChecked()
+    models = [lb for lb in _labels(p) if "Gaussian" in lb]
+    assert models, _labels(p)
+    widths = [lb for lb in _labels(p) if "sigma =" in lb]
+    p.fits_check.setChecked(False)
+    assert not [lb for lb in _labels(p) if "Gaussian" in lb or "exp tail" in lb]
+    assert [lb for lb in _labels(p) if "sigma =" in lb] == widths
+    p.fits_check.setChecked(True)
+    assert [lb for lb in _labels(p) if "Gaussian" in lb] == models
+
+
+def test_the_footnote_can_be_turned_off_and_a_warning_stays_on_screen(window, tmp_path):
+    """Requested 2026-12-11: a box for the text under the plot. Off, the figure
+    has none, but a NOT AT EQUILIBRIUM concern moves above the plot -- never off
+    the screen -- and every line still goes into the export's CSV header."""
+    p = _gaussian_cv(window, tmp_path, lag_v=0.4)
+    assert "NOT AT EQUILIBRIUM" in _texts(p)
+    assert "last cycle" in _texts(p)
+    assert "NOT AT EQUILIBRIUM" not in p.runs_label.text()
+    p.footnote_check.setChecked(False)
+    assert "last cycle" not in _texts(p) and "NOT AT EQUILIBRIUM" not in _texts(p)
+    assert "NOT AT EQUILIBRIUM" in p.runs_label.text()
+    assert any(n.startswith("last cycle") for n in p._notes)
+    # what an export redraws follows the screen
+    exported = p.canvas.render_to_figure(p.canvas.last_draw())
+    assert not any("last cycle" in t.get_text() for t in exported.texts)
+    p.footnote_check.setChecked(True)
+    assert "last cycle" in _texts(p)
+    assert "NOT AT EQUILIBRIUM" not in p.runs_label.text()
+
+
 def test_a_second_run_makes_a_scan_rate_series(window, tmp_path):
     """Add run... puts another run's CV on the plot (a scan-rate series): each
     curve names its rate, and the model curves are left out so it stays readable."""
@@ -2012,6 +2069,21 @@ def test_a_wider_canvas_wraps_the_same_footnote_less(canvas):
                              footnote=LONG_FOOTNOTE, footnote_warn=True)
         widths.append(len(_footnote_texts(canvas.fig)[0].get_text().splitlines()))
     assert widths[0] > widths[1], "wrap width ignored the canvas size"
+
+
+def test_the_export_stamp_keeps_a_warning_footnote_red(canvas):
+    """Seen 2026-12-11: ticking "Stamp run and build" redrew a red, bold warning
+    footnote in the plain grey style, so the box looked like it restyled the text."""
+    import numpy as np
+    draw = lambda: canvas.plot_multi_xy(                         # noqa: E731
+        [(np.arange(3.0), np.arange(3.0), "a")], "x", "y",
+        footnote="NOT AT EQUILIBRIUM: something", footnote_warn=True)
+    plain = canvas.render_to_figure(draw)
+    stamped = canvas.render_to_figure(draw, footnote="run · spec-echem 0.0")
+    (a,), (b,) = plain.texts, stamped.texts
+    assert "run · spec-echem" in b.get_text()
+    assert (b.get_color(), b.get_fontweight(), b.get_fontsize()) == (
+        a.get_color(), a.get_fontweight(), a.get_fontsize())
 
 
 def test_the_footnote_does_not_overprint_the_axis_label(canvas):

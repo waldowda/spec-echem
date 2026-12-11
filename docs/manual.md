@@ -1213,6 +1213,8 @@ recorded none).
 | **DOS axis** | **log** (default) or **linear**. Linear shows the shape near the peak and draws the non-positive points that a log axis has to leave out. |
 | **energy on Y** | The transpose (*Axis orientation*, below). |
 | **PITT** | When the run, or an added run, has a PITT: each step's g(E) = dQ/dE / (e·V) as a square at −E_mid, with the extrapolated head when there is one; hollow for the return leg. The same quantity from a staircase, each step much closer to equilibrium than a sweep. Steps outside the DOS range are left out, as the CV is. |
+| **Fit curves** | On (default): the Gaussian, or the exponential tail when there is no peak, drawn through each direction. Off: the data alone; the fitted widths stay in the legend. A scan-rate series never draws them. |
+| **Footnote** | On (default): the text under the plot (scan rate, film size, what the markers mean, any NOT AT EQUILIBRIUM warning). Off: no text under the plot; a warning moves to the line above the plot instead. The exported CSV's header carries all of it either way. |
 | **Add run… / Clear added** | Other runs' CVs on the same plot: a **scan-rate series**. Each curve is labelled with its rate (measured from its spectra, else its recorded rate, and the footnote says which); one color per run, solid oxidizing, dashed reducing. The film bar's size is used for every run, so add only runs on the same film. In a series the model curves are left out; each label still carries its σ or E₀. |
 
 > **Status: under development.** The calculation is implemented and its arithmetic has

@@ -11,6 +11,17 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — Analysis › CV: Fit curves and Footnote boxes (2026-12-11)
+- **Fit curves** turns the Gaussian (or exponential-tail) model curves on and off; the
+  fitted widths stay in the legend.
+- **Footnote** turns the text under the plot on and off. Off, a NOT AT EQUILIBRIUM
+  warning moves to the line above the plot rather than disappearing.
+
+### Fixed — Export: the stamp no longer restyles a warning footnote (2026-12-11)
+Ticking **Stamp run and build on the figure** redrew a red, bold warning footnote in the
+plain grey style, so the box looked as if it toggled the text. The footnote keeps its
+style; the stamp is appended to it.
+
 ### Added — Analysis › CV: the density of states, a scan-rate series and the PITT beside it (2026-12-10)
 Phase 3 of the reorganization. The CV's density of states moves from the Data tab's
 Optical views to Analysis › **CV**, which was a placeholder. New with it:

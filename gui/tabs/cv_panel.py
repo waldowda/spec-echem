@@ -136,6 +136,22 @@ class CvPanel(QWidget):
         self.cursor_check = QCheckBox("Cursor (read x, y)", self)
         self.cursor_check.toggled.connect(self.canvas.set_readout)
         buttons.addWidget(self.cursor_check)
+        # Both on by default; off is for a clean figure. What they show stays in
+        # the exported CSV's header either way.
+        self.fits_check = QCheckBox("Fit curves", self)
+        self.fits_check.setChecked(True)
+        self.fits_check.setToolTip(
+            "Draw the Gaussian (or exponential-tail) model through each direction.\n"
+            "The fitted widths stay in the legend. A scan-rate series never draws\n"
+            "the models.")
+        buttons.addWidget(self.fits_check)
+        self.footnote_check = QCheckBox("Footnote", self)
+        self.footnote_check.setChecked(True)
+        self.footnote_check.setToolTip(
+            "The text under the plot: scan rate, film size, what the markers mean,\n"
+            "and any NOT AT EQUILIBRIUM warning. Off, a warning moves to the line\n"
+            "above the plot, so it is still on screen.")
+        buttons.addWidget(self.footnote_check)
         buttons.addStretch()
         export = QPushButton(EXPORT_LABEL, self)
         export.setToolTip(EXPORT_TIP)
@@ -151,6 +167,8 @@ class CvPanel(QWidget):
         self.scale_combo.currentIndexChanged.connect(self.refresh)
         self.energy_y.toggled.connect(self.refresh)
         self.pitt_check.toggled.connect(self.refresh)
+        self.fits_check.toggled.connect(self.refresh)
+        self.footnote_check.toggled.connect(self.refresh)
         self.canvas.show_message("Load a run with a CV, or add runs.")
 
     # --- when to redraw ------------------------------------------------------
@@ -338,6 +356,9 @@ class CvPanel(QWidget):
         if warnings:
             footnote += "\n" + "\n".join(warnings)
         self._notes = provenance + warnings + missing
+        if not self.footnote_check.isChecked():
+            footnote = ""
+            missing = warnings + missing      # never off the screen altogether
         self.runs_label.setText("; ".join(missing))
         self.canvas.plot_multi_xy(
             plotted,
@@ -380,7 +401,7 @@ class CvPanel(QWidget):
         elif gauss.get("concern"):
             label += "\n" + _note_lines(gauss["concern"])
         items = [(curve["energy_ev"], curve["dos"], label, style or {})]
-        if not series:
+        if not series and self.fits_check.isChecked():
             # Only draw a model the data actually supports.
             if resolved:
                 items.append((gauss["energy"], gauss["curve"],

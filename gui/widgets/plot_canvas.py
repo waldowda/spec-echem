@@ -221,12 +221,17 @@ class MplCanvas(FigureCanvasQTAgg):
             draw()
             if footnote:
                 existing = self._footnote
+                warn, color = False, None
                 if existing is not None:
                     # One artist, not two overprinted: take the text, drop the old.
+                    # Keep its style: redrawn plain, a red warning turned grey and
+                    # smaller when the stamp was ticked (seen 2026-12-11).
                     footnote = f"{existing[1]}\n{footnote}"
+                    warn = existing[0].get_fontweight() == "bold"
+                    color = existing[0].get_color()
                     existing[0].remove()
                     self._footnote = None
-                self._draw_footnote(footnote)
+                self._draw_footnote(footnote, warn, color)
         return fig
 
     def record_draw(self, draw, data=None):
