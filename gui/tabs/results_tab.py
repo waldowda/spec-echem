@@ -782,7 +782,10 @@ class ResultsTab(QWidget):
         """Where the Load Run… dialog opens — the configured data root if we can
         read it, else the dialog's default."""
         try:
-            return self.win.parameters_tab._widgets["data_root"].text() or ""
+            # Expanded: "~/specechem_data" went to the dialog with a literal "~",
+            # a folder that does not exist (seen in the log 2026-12-11).
+            text = self.win.parameters_tab._widgets["data_root"].text()
+            return str(Path(text).expanduser()) if text else ""
         except Exception:  # noqa: BLE001 — best-effort convenience only
             return ""
 

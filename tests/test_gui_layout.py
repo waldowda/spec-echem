@@ -4588,3 +4588,11 @@ def test_load_run_logs_what_the_folder_dialog_returned(window, monkeypatch, capl
     with caplog.at_level(logging.INFO, logger="spec_echem"):
         window.results_tab.on_load_run()
     assert "folder dialog returned ''" in caplog.text
+
+
+def test_load_run_starts_in_the_data_root_with_the_tilde_expanded(window):
+    """The log of 2026-12-11 showed the dialog handed a literal '~/specechem_data'."""
+    from pathlib import Path
+    window.parameters_tab._widgets["data_root"].setText("~/specechem_data")
+    start = window.results_tab._default_start_dir()
+    assert "~" not in start and start == str(Path.home() / "specechem_data")
