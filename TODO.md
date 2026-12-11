@@ -102,6 +102,25 @@ The CHANGELOG says what shipped; git log says when.
       halves the open/close cycles on a USB stack that has failed under them.
 - [ ] **Does the PGSTAT302N have a hardware charge integrator?** Would remove the
       head-of-step charge loss entirely. Deferred by the user.
+- [ ] **Autolab liveness check: stop a run within a second when the USB link dies**
+      (the user, 2026-12-10). On 2026-12-10 the PGSTAT302N dropped off USB 15 s into a
+      CV (WinUSB "The device does not recognize the command", NOVA closed), right
+      after a current-overload line, i.e. during the procedure's own auto-range. The
+      SDK's `SequenceMonitor` then floods the console, and our poll loop cannot see
+      it: `IsMeasuring` sticks True on a dead link (`docs/autolab-run-api.md` §4.7),
+      `IsConnected` is unproven, so the run waits out the 3 x duration ceiling and
+      logs only "still running ... may be truncated". Wanted: a check that makes a
+      real USB round trip each poll (or each ~1 s), so the run stops at once, logs
+      "Autolab lost (USB)", sets `device_lost()` and saves what it has.
+      1. **On the 10 kOhm dummy only, never a film:** find which SDK call actually
+         raises on a dead link (`IsConnected`, a register read such as
+         `Ei.Sampler.Sample()`, a DIO read) by pulling the USB mid-run, as
+         `examples/bench_autolab_fault.py` does (`RUN_USB_PULL`). Recovery needs the
+         app closed and the Autolab power-cycled.
+      2. Then build it in `AutolabPotentiostat._poll_to_completion` and the Ei/PITT
+         loops, with a fake that goes dead mid-run in `fakes.py`.
+      3. If drops recur: note whether each follows an overload line. A CV with the
+         `.nox` current range FIXED (no auto-range) tells cable/USB from instrument.
 
 ## Needs a decision
 
