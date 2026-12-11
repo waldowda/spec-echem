@@ -131,10 +131,11 @@ The CHANGELOG says what shipped; git log says when.
       v0.4.0 can wait (§5). Order: Phases 0 and 1, the user checks them, then 2 and 3,
       then Band Fits into Ladder. **Phases 0 and 1 BUILT and checked (2026-12-08);
       Phase 2 BUILT 2026-12-09 (decisions: Fits shared, band under the fit,
-      "Rs (switch-off)"), committed locally `03fbb2d`, not pushed; checked and liked by
-      the user 2026-12-09. Phase 3 BUILT 2026-12-10 (CV tab: DOS, log/linear,
-      scan-rate series, the PITT's g(E) beside it; CV C on Film), local, not pushed;
-      awaiting the user's check. Then Phase 4 (optional).**
+      "Rs (switch-off)"), checked and liked by the user 2026-12-09. Phase 3 BUILT
+      2026-12-10 (CV tab: DOS, log/linear, scan-rate series, the PITT's g(E) beside
+      it; CV C on Film); 2026-12-11 Fit curves / Footnote boxes on CV and an
+      Experiment filter on Fits and Ladder; all pushed 2026-12-11. Then Phase 4
+      (optional).**
 - [ ] **Log/linear toggles on the other log-axis plots** (bonus, the user said yes
       2026-12-09): band_tab, gitt_panel, impedance_panel and the rest of
       titration_panel. Add one only where a linear (or signed, symmetric-log) axis

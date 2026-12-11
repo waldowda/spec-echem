@@ -237,6 +237,10 @@ the selected fit is.
   PITT. The direct comparison of the two DOS on one axis.
 - On Film, C has the CV's i/v per 50 mV and direction. When the directions disagree
   (`dos_equilibrium_check`) every CV point is ringed with that reason, not hidden.
+- Added 2026-12-11 (the user): **Fit curves** and **Footnote** boxes on the CV tab
+  (off, a NOT AT EQUILIBRIUM warning moves above the plot), and an **Experiment**
+  filter (All / Doping ladder / PITT / GITT) shared by Fits and Ladder, shown only
+  when a run has more than one experiment; the pre-dedope stays under every choice.
 
 **Phase 4 (later, optional):** Band Fits as a Ladder sub-tab; a run overview (what
 the run contains, its film, its concerns) as the first thing the Analysis tab shows.

@@ -394,7 +394,10 @@ completed segment's absorbance, the live echem curve (Python mode), and a status
 Pick any completed segment from **Segment** to see its absorbance and, in Python mode, its
 electrochemistry. Narrow the plotted **Wavelength range** for a closer look (this only affects the
 plot, not the data). **Save Plots** exports images; **Open Data Folder** opens the run folder;
-**Load Run…** reopens a previous run from disk.
+**Load Run…** reopens a previous run from disk. The folder dialog starts in the data root
+the first time, then in the last run opened. Each Load Run writes what the dialog returned to
+the app log (`{data_root}/logs/spec-echem.log`): if **Open** ever does nothing, that line
+says whether the dialog handed back a folder.
 
 > A segment you marked *discard* never appears here — nothing was saved, so there's nothing to review.
 
