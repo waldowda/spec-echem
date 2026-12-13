@@ -1232,6 +1232,12 @@ i = v · dQ/dV        →        g(E) = i / (v · e · V_film)        E = −eV
 
 Units: (C/s)·(s/V)/(C·cm³) = eV⁻¹cm⁻³. `V_film = area × thickness`.
 
+**Which sweeps are used.** The last full sweep in each direction. A CV of one cycle
+that starts at 0 V (0 → −0.5 → +0.8 → 0 V, say) has no full sweep back down: its
+return runs only from the top vertex to 0 V. Then the longest partial sweep is used
+instead. Its legend entry says `[partial: +0.80 to +0.00 V]`, and the footnote says
+the sweep is partial. Run two or more cycles to get a full return.
+
 **The scan rate is measured from the data**, not taken from the form. `CV.txt` has no time
 column, but the CV's spectra file carries corrected times, and total path swept ÷ elapsed
 time is the rate. On one run that gave 98.4 mV/s against a nominal 100 — and it works for

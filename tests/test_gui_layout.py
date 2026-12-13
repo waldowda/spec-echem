@@ -1906,6 +1906,28 @@ def test_the_fit_curves_can_be_turned_off(window, tmp_path):
     assert [lb for lb in _labels(p) if "Gaussian" in lb] == models
 
 
+
+def test_a_partial_return_sweep_is_drawn_and_labelled(window, tmp_path):
+    """Requested 2026-12-12: a one-cycle CV (0 -> -0.5 -> +0.8 -> 0 V) showed only
+    the oxidizing curve. The partial return is drawn, its legend says what range
+    it covers, and the footnote says it is partial."""
+    import numpy as np
+    from spec_echem.data import DATA_TYPE_CV, write_echem_file, EchemData
+    p = _cv_window(window, tmp_path, film_thickness_nm=100.0, film_area_cm2=1.6)
+    v = np.concatenate([np.linspace(0.0, -0.5, 100), np.linspace(-0.5, 0.8, 260)[1:],
+                        np.linspace(0.8, 0.0, 160)[1:]])
+    t = np.arange(v.size) * 0.05
+    i = 1e-3 * np.exp(-0.5 * ((v - 0.2) / 0.1) ** 2) * np.gradient(v, t)
+    write_echem_file(EchemData(time=t, potential=v, current=i), DATA_TYPE_CV, 0,
+                     tmp_path, "run")
+    p.refresh()
+    reducing = [lb for lb in _labels(p) if lb.startswith("reducing")]
+    assert reducing and "partial: +0.80 to" in reducing[0], _labels(p)
+    assert not [lb for lb in _labels(p) if lb.startswith("oxidizing")
+                and "partial" in lb]
+    assert "reducing sweep is partial" in _texts(p)
+
+
 def test_the_footnote_can_be_turned_off_and_a_warning_stays_on_screen(window, tmp_path):
     """Requested 2026-12-11: a box for the text under the plot. Off, the figure
     has none, but a NOT AT EQUILIBRIUM concern moves above the plot -- never off

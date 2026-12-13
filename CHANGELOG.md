@@ -11,6 +11,12 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Fixed — Analysis › CV: a one-cycle CV lost its reducing curve (2026-12-12)
+A CV of one cycle that starts at 0 V returns only from the top vertex to 0 V, short
+of a full sweep, and the DOS dropped that direction without saying so. Now a
+direction with no full sweep uses its longest partial one. Its legend entry gives the
+range it covers, and the footnote says it is partial.
+
 ### Added — Analysis › Fits and Ladder: an Experiment filter (2026-12-11)
 A run with a doping ladder and a PITT listed every step of both together. An
 **Experiment** dropdown (All / Doping ladder / PITT, GITT when present), shown only

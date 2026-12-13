@@ -1203,15 +1203,31 @@ def _last_complete_cycle(v, sweeps):
     vertex -- so the first and last entries from cv_sweeps are partial. Taking the
     last two gave one full sweep and one truncated tail, which is why the reverse
     curve covered a shorter potential range than the forward one on the same plot.
+
+    A direction with NO full sweep falls back to its longest partial one, marked
+    partial: a one-cycle CV that starts at 0 V returns only from the vertex to 0 V
+    (62% of the span on one run), and that return was dropped without a word.
+
+    Returns [(slice, partial)].
     """
     spans = [abs(v[s][-1] - v[s][0]) for s in sweeps]
     if not spans:
         return []
     full = max(spans)
-    complete = [s for s, span in zip(sweeps, spans) if span >= 0.9 * full]
-    last_rising = next((s for s in reversed(complete) if v[s][-1] > v[s][0]), None)
-    last_falling = next((s for s in reversed(complete) if v[s][-1] < v[s][0]), None)
-    return [s for s in (last_rising, last_falling) if s is not None]
+    out = []
+    for rising in (True, False):
+        mine = [(s, span) for s, span in zip(sweeps, spans)
+                if (v[s][-1] > v[s][0]) == rising]
+        if not mine:
+            continue
+        complete = [s for s, span in mine if span >= 0.9 * full]
+        if complete:
+            out.append((complete[-1], False))
+        else:
+            # longest partial; the later one on a tie
+            best = max(range(len(mine)), key=lambda k: (mine[k][1], k))
+            out.append((mine[best][0], True))
+    return out
 
 
 def density_of_states(potential, current, scan_rate_v_per_s, volume_cm3=None,
@@ -1244,15 +1260,17 @@ def density_of_states(potential, current, scan_rate_v_per_s, volume_cm3=None,
     if not sweeps:
         return []
     if last_cycle_only:
-        sweeps = _last_complete_cycle(v, sweeps)
-        if not sweeps:
+        chosen = _last_complete_cycle(v, sweeps)
+        if not chosen:
             return []
+    else:
+        chosen = [(s, False) for s in sweeps]
 
     denom = ELEMENTARY_CHARGE * volume_cm3 if volume_cm3 else 1.0
     units = ("states eV^-1 cm^-3" if volume_cm3 else "dQ/dV (C/V) — no film volume")
 
     out = []
-    for sweep in sweeps:
+    for sweep, partial in chosen:
         vv, ii = v[sweep], i[sweep]
         rising = vv[-1] > vv[0]
         # SIGNED sweep rate. dQ/dV = i / (dV/dt), and on the reverse sweep BOTH are
@@ -1279,6 +1297,10 @@ def density_of_states(potential, current, scan_rate_v_per_s, volume_cm3=None,
             "energy_ev": -vv,
             "dos": ii / (rate * denom),
             "units": units,
+            # Not a full vertex-to-vertex sweep: the potentials it covers, in sweep
+            # order, so the plot can say so.
+            "partial": partial,
+            "v_span": (float(vv[0]), float(vv[-1])),
         })
     return out
 

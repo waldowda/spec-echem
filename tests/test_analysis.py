@@ -675,6 +675,38 @@ def test_both_sweep_directions_cover_the_same_potential_range():
     assert spans[0] == pytest.approx(spans[1], rel=0.05), spans
 
 
+
+def _one_cycle_from_zero(points_per_v=200):
+    """One cycle as the 2026-12-11 runs did it: 0 -> -0.5 -> +0.8 -> 0 V. The only
+    falling sweeps are partial (0.5 and 0.8 V against the 1.3 V rising one)."""
+    v = np.concatenate([np.linspace(0.0, -0.5, int(0.5 * points_per_v)),
+                        np.linspace(-0.5, 0.8, int(1.3 * points_per_v))[1:],
+                        np.linspace(0.8, 0.0, int(0.8 * points_per_v))[1:]])
+    t = np.arange(v.size, dtype=float)
+    return v, 1.0e-4 * np.gradient(v, t)
+
+
+def test_a_one_cycle_cv_keeps_its_partial_return_and_says_so():
+    """Requested 2026-12-12: a one-cycle CV lost its reducing curve without a word,
+    because the return (+0.8 -> 0 V) is short of a full sweep. Where a direction has
+    no full sweep, use its longest partial one and mark it."""
+    v, i = _one_cycle_from_zero()
+    curves = density_of_states(v, i, scan_rate_v_per_s=0.002, volume_cm3=1.6e-5)
+    by_dir = {c["direction"]: c for c in curves}
+    assert set(by_dir) == {"oxidizing (forward)", "reducing (reverse)"}
+    assert by_dir["oxidizing (forward)"]["partial"] is False
+    rev = by_dir["reducing (reverse)"]
+    assert rev["partial"] is True
+    # the LONGER partial (from the vertex), not the 0 -> -0.5 V start
+    assert rev["v_span"] == pytest.approx((0.8, 0.0), abs=0.01)
+    assert np.median(rev["dos"][5:-5]) > 0
+
+
+def test_full_sweeps_are_not_marked_partial():
+    _t, v, i = _triangle_cv(cycles=3)
+    assert [c["partial"] for c in density_of_states(v, i, 1.2)] == [False, False]
+
+
 # --- Gaussian width of a DOS --------------------------------------------------
 # The literature reports sigma, typically 55-95 meV for a HOMO distribution.
 

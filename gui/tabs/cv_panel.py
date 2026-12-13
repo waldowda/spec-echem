@@ -291,7 +291,7 @@ class CvPanel(QWidget):
         logy = self.scale_combo.currentData() == "log"
         series = len(cvs) > 1
 
-        plotted, dropped, warnings, rates = [], 0, [], []
+        plotted, dropped, warnings, rates, partials = [], 0, [], [], []
         units = None
         for n, cv in enumerate(cvs):
             try:
@@ -307,6 +307,12 @@ class CvPanel(QWidget):
             rate_text = f"{cv['rate'] * 1000:.1f} mV/s ({cv['rate_source']})"
             rates.append(f"{cv['run']}: {rate_text}" if series else rate_text)
             for curve in curves:
+                if curve.get("partial"):
+                    a, b = curve["v_span"]
+                    partials.append(
+                        (f"{cv['run']}: " if series else "")
+                        + f"{curve['direction'].split(' ')[0]} sweep is partial, "
+                        f"{a:+.2f} to {b:+.2f} V only (no full sweep that way)")
                 style = None
                 if series:
                     style = {"color": SERIES_COLORS[n % len(SERIES_COLORS)],
@@ -350,6 +356,7 @@ class CvPanel(QWidget):
         if pitt_runs:
             provenance.append("squares: PITT dQ/dE per step (with the head), at the "
                               "step's midpoint; hollow = return")
+        provenance += partials
         if dropped:
             provenance.append(f"{dropped} non-positive point(s) omitted (log axis)")
         footnote = " · ".join(provenance)
@@ -375,6 +382,9 @@ class CvPanel(QWidget):
         out, or the plot is mostly models; each label still carries its width."""
         direction = curve["direction"]
         label = (f"{cv['rate'] * 1000:.0f} mV/s, {direction}" if series else direction)
+        if curve.get("partial"):
+            a, b = curve["v_span"]
+            label += f"  [partial: {a:+.2f} to {b:+.2f} V]"
         # A Gaussian needs a PEAK. Where the sweep stops before the distribution
         # turns over there is only a rising edge, and the Gaussian rails against the
         # window; an exponential tail is what an edge supports, so both are tried.
