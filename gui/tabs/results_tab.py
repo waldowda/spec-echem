@@ -457,11 +457,45 @@ class ResultsTab(QWidget):
         row = int(np.abs(wl - chosen).argmin())
         t = np.asarray(absorb_df.columns.values, dtype=float)
         self._plotted_wl = chosen
+        trace = absorb_df.values[row, :]
+        series, styles = {f"{chosen:.0f} nm": trace}, None
+        cycles = self._cv_cycles_at(label, t)
+        if cycles is not None and cycles.max() > 1:
+            # A colour per cycle (requested 2026-12-14): a film fading cycle by
+            # cycle shows at a glance. Each cycle is its own series, NaN elsewhere.
+            from gui.tabs.staircase_draw import step_colors
+            n = int(cycles.max())
+            series, styles = {}, {}
+            for c, colour in zip(range(1, n + 1), step_colors(n)):
+                name = f"{chosen:.0f} nm, cycle {c}"
+                series[name] = np.where(cycles == c, trace, np.nan)
+                styles[name] = {"color": colour}
         self.canvas.plot_series(
-            t, {f"{chosen:.0f} nm": absorb_df.values[row, :]},
-            "Time (s)", "Absorbance",
+            t, series,
+            "Time (s)", "Absorbance", styles=styles,
             title=f"{self._segment_title(label)} — kinetics"
                   f"{self._probe_text(chosen)}")
+
+    def _cv_cycles_at(self, label, times):
+        """Each spectrum's CV cycle, or None when the segment is not a CV or its
+        echem cannot be read. Spectra are placed by the path swept, as on
+        Analysis > CV."""
+        seg = self.win.segments_by_label.get(label)
+        folder = getattr(self.win, "run_folder", None)
+        if seg is None or seg.data_type != DATA_TYPE_CV or folder is None:
+            return None
+        from spec_echem import cv_run
+        from spec_echem.cv_optics import cv_cycles, spectra_potential
+        try:
+            span = float(np.nanmax(times) - np.nanmin(times))
+            cv = cv_run.load_cv(folder, duration_s=span,
+                                settings=self.win.label_settings() or {})
+        except Exception:  # noqa: BLE001 -- the trace still draws in one colour
+            return None
+        if cv is None or cv["rate"] is None:
+            return None
+        _e, nearest = spectra_potential(cv["potential"], times, cv["rate"])
+        return cv_cycles(cv["potential"])[nearest]
 
     def _plot_echem(self, label):
         """Show the segment's electrochemistry (I-vs-E for CV, I-vs-t for chrono).

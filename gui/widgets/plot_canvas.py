@@ -593,10 +593,25 @@ class MplCanvas(FigureCanvasQTAgg):
 
     @_records
     def show_cv(self, df, title=None):
-        """Cyclic voltammogram: current vs potential (I vs E). Cycles concatenated."""
+        """Cyclic voltammogram: current vs potential (I vs E), a colour per cycle
+        (dark = first; requested 2026-12-14) so a film fading cycle by cycle shows."""
+        from spec_echem.cv_optics import cv_cycles
+        from gui.tabs.staircase_draw import step_colors
         self._xlabel, self._ylabel = "Potential (V)", "Current (A)"
         self._new_axes()
-        self.ax.plot(df[POTENTIAL_COL].values, df[CURRENT_COL].values, lw=1.0, color="#1f77b4")
+        v = df[POTENTIAL_COL].values
+        i = df[CURRENT_COL].values
+        cycles = cv_cycles(v)
+        n = int(cycles.max()) if cycles.size else 1
+        if n <= 1:
+            self.ax.plot(v, i, lw=1.0, color="#1f77b4")
+        else:
+            for c, colour in zip(range(1, n + 1), step_colors(n)):
+                idx = np.nonzero(cycles == c)[0]
+                lo = max(int(idx[0]) - 1, 0)       # joined to the cycle before
+                self.ax.plot(v[lo:idx[-1] + 1], i[lo:idx[-1] + 1], lw=1.0,
+                             color=colour, label=f"cycle {c}")
+            self.ax.legend(fontsize=7, loc="best", framealpha=0.9)
         self._decorate(title)
         self.draw_idle()
 

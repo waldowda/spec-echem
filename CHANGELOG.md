@@ -11,6 +11,16 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — a CV's absorbance and dA/dE against potential; a colour per cycle (2026-12-14)
+- **Analysis › CV › Plot** now offers **Absorbance vs potential** and **dA/dE vs
+  potential (optical DOS)** beside the density of states. Choose the band (polaron
+  or π–π*): its wavelength is found automatically or typed. Set the dA/dE smoothing
+  window (60 mV by default). Each spectrum's potential comes from the path swept at
+  the measured scan rate (`spec_echem/cv_optics.py`).
+- **A colour per cycle** (dark = first) on those views, on the Data tab's I vs E
+  plot, and on a CV's absorbance vs time. A cycle ends where the trace passes back
+  through its starting potential, moving the way it first moved.
+
 ### Added — Analysis: log / linear on every log-axis plot (2026-12-13)
 - **PITT:** a **D axis** choice for D vs potential. The one-step current view takes
   the three-way **Current axis** choice (log |I − I_ss|, signed log, signed linear);

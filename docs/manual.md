@@ -282,7 +282,7 @@ segment:
 | View | Shows |
 |---|---|
 | **Spectra (all times)** | Every spectrum in the segment, colored by elapsed time. Click the plot to set the analysis wavelength — a red line marks it. |
-| **Kinetics (one wavelength)** | Absorbance against time at one wavelength. |
+| **Kinetics (one wavelength)** | Absorbance against time at one wavelength. On a CV of more than one cycle, each cycle has its own colour (dark = first), as on the I vs E plot beside it. |
 
 The **wavelength** box always shows the wavelength in use, as a number. With **auto**
 ticked (the default) it follows the polaron band for each segment, so the number changes
@@ -1206,7 +1206,8 @@ beyond **5% of \|Z\|** fails: on 2026-12-04 the consistent sweeps' worst points 
 
 ## Density of states
 
-On Analysis › **CV** (the Data tab until 2026-12-10). The film size is the film bar's,
+On Analysis › **CV** (the Data tab until 2026-12-10). **Plot** chooses this view or the
+CV's optics (*Absorbance and dA/dE against potential*, after this section). The film size is the film bar's,
 and the line under the plot says which size was used and where it came from
 (`measured <date>`, `ESTIMATE, provisional`, or the Parameters tab for a run that
 recorded none).
@@ -1432,6 +1433,33 @@ a ferrocene calibration in the same electrolyte is what fixes it.
   on the same film are the trustworthy part.
 
 ---
+
+## Absorbance and dA/dE against potential
+
+Also on Analysis › **CV**, from **Plot**:
+
+| Plot | What it shows |
+|---|---|
+| **Absorbance vs potential** | One band's absorbance against the potential it was measured at: the optical twin of the I vs E plot. The gap between the oxidizing and reducing sweeps is how far the film lags the sweep. |
+| **dA/dE vs potential (optical DOS)** | The slope of that curve. Only what the film absorbs counts, so the double-layer charging and side currents in i/v are not in it. Where its shape matches the electrical DOS, both are believable; where they part, the difference is current that does not dope the film. A bleach falls as E rises, so its dA/dE is negative. |
+
+Every cycle is drawn, each in its own colour (dark = first), solid oxidizing and
+dashed reducing. A cycle ends where the trace comes back through its starting
+potential moving the way it first moved, as the potentiostat software counts them,
+so a CV that starts at 0 V and ends there has a partial first sweep inside cycle 1.
+
+| Control | Purpose |
+|---|---|
+| **Band** | **polaron** (the band that rises) or **π–π\*** (the band that bleaches). |
+| **wavelength** and **auto** | With auto ticked, the wavelength that rises (polaron) or falls (π–π\*) most between the spectrum at the lowest potential and the one at the highest. Typing a wavelength turns auto off. |
+| **dA/dE over** | The potential window for each point's slope: a straight-line fit to A over that many mV. 60 mV by default. Wider is smoother and blurs features narrower than the window. At 50 mV/s, with spectra about 10 mV apart, 30 mV holds only three spectra and is noisy. |
+
+**How each spectrum gets its potential.** `CV.txt` has no time column, so each
+spectrum is placed by the path swept: at the measured scan rate (above), the time since
+the first spectrum gives the distance along the recorded potential trace. The two ends
+line up exactly. A time offset between the instruments of 30 ms is 1.5 mV at 50 mV/s.
+
+These views draw the loaded run only; added runs stay on the DOS view.
 
 ## Where things are recorded
 

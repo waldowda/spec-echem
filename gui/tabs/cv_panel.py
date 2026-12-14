@@ -23,7 +23,7 @@ import numpy as np
 from qtpy.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
                             QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget)
 
-from spec_echem import cv_run
+from spec_echem import cv_optics, cv_run
 from spec_echem.analysis import (density_of_states, dos_equilibrium_check,
                                  fit_exponential_tail, fit_gaussian_dos)
 from spec_echem.data import DATA_TYPE_CV, DATA_TYPE_PITT, h5_path
@@ -31,10 +31,15 @@ from spec_echem.pitt import ROLE_FORWARD, ROLE_RETURN
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
 from gui.styles import MODEL_COLORS
+from gui.tabs import staircase_draw as sd
 
 # A scan-rate series: one color per run, the direction by line style (solid
 # oxidizing, dashed reducing). Not red or blue, which mean direction elsewhere.
 SERIES_COLORS = tuple(MODEL_COLORS.values())
+
+VIEWS = (("Density of states (i/v)", "dos"),
+         ("Absorbance vs potential", "a_e"),
+         ("dA/dE vs potential (optical DOS)", "dade"))
 
 
 def _note_lines(text, first="  ! "):
@@ -58,7 +63,59 @@ class CvPanel(QWidget):
 
     def _build(self):
         layout = QVBoxLayout(self)
-        row = QHBoxLayout()
+        top = QHBoxLayout()
+        top.addWidget(QLabel("Plot:"))
+        self.view_combo = QComboBox(self)
+        for text, key in VIEWS:
+            self.view_combo.addItem(text, key)
+        self.view_combo.setToolTip(
+            "Density of states: i/v, the electrical DOS, from the last cycle.\n"
+            "Absorbance vs potential: one band's A against E, every cycle.\n"
+            "dA/dE: the optical DOS. Only what the film absorbs counts, so the\n"
+            "double-layer and side currents in i/v are not in it.")
+        top.addWidget(self.view_combo)
+        # The optics views' controls, shown only on those views.
+        self.optics_row = QWidget(self)
+        orow = QHBoxLayout(self.optics_row)
+        orow.setContentsMargins(0, 0, 0, 0)
+        orow.addWidget(QLabel("Band:"))
+        self.band_combo = QComboBox(self)
+        self.band_combo.addItem("polaron (rises)", "polaron")
+        self.band_combo.addItem("π–π* (bleaches)", "bleach")
+        orow.addWidget(self.band_combo)
+        self.wl_spin = QDoubleSpinBox(self)
+        self.wl_spin.setRange(200.0, 1700.0)
+        self.wl_spin.setDecimals(0)
+        self.wl_spin.setSuffix(" nm")
+        self.wl_spin.setValue(800.0)
+        orow.addWidget(self.wl_spin)
+        self.wl_auto = QCheckBox("auto", self)
+        self.wl_auto.setChecked(True)
+        self.wl_auto.setToolTip(
+            "The wavelength that rises most (polaron) or falls most (π–π*) between\n"
+            "the spectrum at the lowest potential and the one at the highest.\n"
+            "Typing a wavelength turns auto off.")
+        orow.addWidget(self.wl_auto)
+        self.smooth_label = QLabel("dA/dE over:", self)
+        orow.addWidget(self.smooth_label)
+        self.smooth_spin = QDoubleSpinBox(self)
+        self.smooth_spin.setRange(5.0, 200.0)
+        self.smooth_spin.setDecimals(0)
+        self.smooth_spin.setSingleStep(5.0)
+        self.smooth_spin.setSuffix(" mV")
+        self.smooth_spin.setValue(cv_optics.DEFAULT_SMOOTH_MV)
+        self.smooth_spin.setToolTip(
+            "dA/dE at each point is the slope of a straight line through A over this\n"
+            "window of potential: wider is smoother, and blurs features narrower\n"
+            "than the window.")
+        orow.addWidget(self.smooth_spin)
+        top.addWidget(self.optics_row)
+        top.addStretch()
+        layout.addLayout(top)
+
+        self.dos_row = QWidget(self)
+        row = QHBoxLayout(self.dos_row)
+        row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(QLabel("DOS range:"))
         # Outside the doping range the current is double-layer charging, not the
         # distribution being measured -- on one CV, 42% of every curve sat below
@@ -112,7 +169,7 @@ class CvPanel(QWidget):
             "quantity from a staircase. Hollow: the return leg.")
         row.addWidget(self.pitt_check)
         row.addStretch()
-        layout.addLayout(row)
+        layout.addWidget(self.dos_row)
 
         runs = QHBoxLayout()
         self.add_btn = QPushButton("Add run…", self)
@@ -156,8 +213,9 @@ class CvPanel(QWidget):
         export = QPushButton(EXPORT_LABEL, self)
         export.setToolTip(EXPORT_TIP)
         export.clicked.connect(
-            lambda: open_figure_dialog(self, self.canvas, self.win, "cv_dos",
-                                       "Export density of states",
+            lambda: open_figure_dialog(self, self.canvas, self.win,
+                                       "cv_" + self.view_combo.currentData(),
+                                       "Export " + self.view_combo.currentText(),
                                        context=lambda: list(self._notes)))
         buttons.addWidget(export)
         layout.addLayout(buttons)
@@ -169,7 +227,28 @@ class CvPanel(QWidget):
         self.pitt_check.toggled.connect(self.refresh)
         self.fits_check.toggled.connect(self.refresh)
         self.footnote_check.toggled.connect(self.refresh)
+        self.view_combo.currentIndexChanged.connect(self.refresh)
+        self.band_combo.currentIndexChanged.connect(self.refresh)
+        self.wl_auto.toggled.connect(self.refresh)
+        self.wl_spin.valueChanged.connect(self._on_wl_edited)
+        self.smooth_spin.valueChanged.connect(self.refresh)
+        self._sync_controls()
         self.canvas.show_message("Load a run with a CV, or add runs.")
+
+    def _sync_controls(self):
+        view = self.view_combo.currentData()
+        self.dos_row.setVisible(view == "dos")
+        self.fits_check.setVisible(view == "dos")
+        self.optics_row.setVisible(view != "dos")
+        self.smooth_label.setVisible(view == "dade")
+        self.smooth_spin.setVisible(view == "dade")
+
+    def _on_wl_edited(self, *_):
+        """A typed wavelength is a choice, so auto goes off."""
+        self.wl_auto.blockSignals(True)
+        self.wl_auto.setChecked(False)
+        self.wl_auto.blockSignals(False)
+        self.refresh()
 
     # --- when to redraw ------------------------------------------------------
 
@@ -259,6 +338,10 @@ class CvPanel(QWidget):
 
     def refresh(self, *_):
         self._stale = False
+        self._sync_controls()
+        if self.view_combo.currentData() != "dos":
+            self._draw_optics()
+            return
         loaded = getattr(self.win, "run_folder", None)
         cvs, missing = [], []
         for folder in self.folders():
@@ -449,6 +532,89 @@ class CvPanel(QWidget):
             label = f"{legend}, {folder.name}" if name_run else legend
             out.append((xs, ys, label, style))
         return out
+
+    def _draw_optics(self):
+        """A(E) or dA/dE for the loaded run's CV at one band, a colour per cycle,
+        solid oxidizing and dashed reducing (as on the DOS)."""
+        view = self.view_combo.currentData()
+        band = self.band_combo.currentData()
+        seg_label = next((label for label, seg in self.win.segments_by_label.items()
+                          if seg.data_type == DATA_TYPE_CV), None)
+        absorb = self.win.results.get(seg_label) if seg_label else None
+        try:
+            cv = self._loaded_cv()
+        except Exception as exc:  # noqa: BLE001 -- a bad file must not kill the tab
+            cv, why = None, f"could not read the CV ({exc})"
+        else:
+            why = "no CV in the loaded run"
+        if cv is not None and cv["rate"] is None:
+            cv, why = None, "no scan rate"
+        if cv is None or absorb is None or absorb.empty or absorb.shape[1] < 3:
+            if cv is not None:
+                why = "no CV spectra"
+            self._notes = [why]
+            self.canvas.show_message(
+                "Absorbance against potential needs the loaded run's CV and its "
+                f"spectra.\n{why}.")
+            return
+        chosen = None if self.wl_auto.isChecked() else {band: self.wl_spin.value()}
+        res = cv_optics.cv_optics(
+            absorb.values, absorb.index.values, absorb.columns.values.astype(float),
+            cv["potential"], cv["rate"], chosen_wl=chosen,
+            smooth_mv=self.smooth_spin.value())
+        if band not in res["bands"]:
+            self._notes = ["no wavelength found for this band"]
+            self.canvas.show_message("No wavelength changes enough to follow this "
+                                     "band. Untick auto and type one.")
+            return
+        wl = res["bands"][band]
+        if self.wl_auto.isChecked():
+            self.wl_spin.blockSignals(True)
+            self.wl_spin.setValue(wl)
+            self.wl_spin.blockSignals(False)
+        colors = sd.step_colors(res["n_cycles"])
+        key = "a" if view == "a_e" else "dadE"
+        items = []
+        mine = [c for c in res["curves"] if c["band"] == band]
+        # One legend entry per cycle, on a SOLID (oxidizing) sweep where the cycle
+        # has one, so the legend shows colour only and the line style keeps meaning
+        # direction. A CV that starts by reducing would otherwise label it dashed.
+        keyed = {}
+        for k, c in enumerate(mine):
+            if c["cycle"] not in keyed or (c["direction"] == "oxidizing" and
+                                           mine[keyed[c["cycle"]]]["direction"]
+                                           != "oxidizing"):
+                keyed[c["cycle"]] = k
+        for k, c in enumerate(mine):
+            label = f"cycle {c['cycle']}"
+            if keyed[c["cycle"]] != k:
+                label = "_" + label
+            items.append((c["e"], c[key], label,
+                          {"color": colors[c["cycle"] - 1],
+                           "linestyle": "-" if c["direction"] == "oxidizing" else "--"}))
+        name = "polaron" if band == "polaron" else "π–π*"
+        notes = [f"{wl:.0f} nm, {name} ("
+                 + ("auto: largest " + ("rise" if band == "polaron" else "fall")
+                    + " between the lowest- and highest-potential spectra"
+                    if self.wl_auto.isChecked() else "chosen") + ")",
+                 "solid oxidizing, dashed reducing",
+                 "colour: cycle, dark = first",
+                 f"each spectrum's E from the path swept at {cv['rate'] * 1000:.1f} "
+                 f"mV/s ({cv['rate_source']})"]
+        if view == "dade":
+            notes.append(f"dA/dE: straight-line slope over {self.smooth_spin.value():.0f}"
+                         " mV")
+        if self.extra_runs:
+            notes.append("added runs are on the DOS view only")
+        self._notes = notes
+        self.runs_label.setText("")
+        title = ("Absorbance vs potential" if view == "a_e"
+                 else "dA/dE vs potential (optical DOS)")
+        self.canvas.plot_multi_xy(
+            items, "Potential (V)",
+            "Absorbance" if view == "a_e" else "dA/dE (V⁻¹)",
+            title=f"{title}, {wl:.0f} nm",
+            footnote=" · ".join(notes) if self.footnote_check.isChecked() else "")
 
     # --- runs ----------------------------------------------------------------
 

@@ -1,0 +1,203 @@
+"""A CV's optics against potential and its cycles (requested 2026-12-14)."""
+import numpy as np
+import pytest
+
+from spec_echem import cv_optics as co
+
+E0, W, H = 0.15, 0.05, 0.2           # a polaron that grows as a logistic in E
+
+
+def _triangle(start, vertices, step=0.01):
+    """A staircase CV through the vertices, step V per point."""
+    pts = [start]
+    for target in vertices:
+        n = int(round(abs(target - pts[-1]) / step))
+        pts += list(np.linspace(pts[-1], target, n + 1)[1:])
+    return np.asarray(pts)
+
+
+def _film(e):
+    """Absorbance (3 wavelengths x n) at E: 500 nm bleaches, 650 nm flat, 800 nm
+    grows. dA/dE at 800 nm peaks at E0 with height H / (4 W)."""
+    g = 1.0 / (1.0 + np.exp(-(e - E0) / W))
+    return np.vstack([0.5 - 0.6 * H * g, np.full(e.shape, 0.3), 0.1 + H * g])
+
+
+def _run(start, vertices, rate=0.05, dt=0.1, noise=0.0):
+    v = _triangle(start, vertices)
+    path = np.concatenate([[0.0], np.cumsum(np.abs(np.diff(v)))])
+    t = np.arange(0.0, path[-1] / rate + 1e-9, dt)
+    e = np.interp(t * rate, path, v)
+    a = _film(e)
+    if noise:
+        a = a + np.random.default_rng(1).normal(0, noise, a.shape)
+    return v, t + 3.0, a          # spectra times need not start at 0
+
+
+WL = np.array([500.0, 650.0, 800.0])
+
+
+def test_cycles_count_from_a_start_in_the_middle():
+    v = _triangle(0.0, [-0.5, 0.5, -0.5, 0.5, -0.5, 0.0])
+    c = co.cv_cycles(v)
+    assert c.max() == 3 and c[0] == 1
+    assert np.all(np.diff(c) >= 0)
+
+
+def test_cycles_count_from_a_start_at_a_vertex():
+    v = _triangle(-0.5, [0.5, -0.5, 0.5, -0.5])
+    assert co.cv_cycles(v).max() == 2
+
+
+def test_noise_at_the_start_potential_does_not_split_a_cycle():
+    v = _triangle(0.0, [-0.5, 0.5, -0.5, 0.0])
+    v = v + np.random.default_rng(0).normal(0, 0.0005, v.size)
+    assert co.cv_cycles(v).max() == 2
+
+
+def test_each_spectrum_gets_the_potential_it_was_taken_at():
+    v, t, _a = _run(0.0, [-0.5, 0.5, 0.0])
+    e, _near = co.spectra_potential(v, t, 0.05)
+    assert abs(e[0] - 0.0) < 1e-9 and abs(e[-1] - 0.0) < 0.006
+    assert abs(e.min() + 0.5) < 0.006 and abs(e.max() - 0.5) < 0.006
+
+
+def test_a_and_dadE_recover_the_film_and_both_directions_agree():
+    v, t, a = _run(0.0, [-0.5, 0.5, -0.5, 0.0])
+    r = co.cv_optics(a, WL, t, v, 0.05, smooth_mv=20)
+    assert r["auto"] and r["bands"] == {"bleach": 500.0, "polaron": 800.0}
+    assert r["n_cycles"] == 2
+    pol = [c for c in r["curves"] if c["band"] == "polaron"
+           and (c["e"].max() - c["e"].min()) > 0.9]
+    assert {c["direction"] for c in pol} == {"oxidizing", "reducing"}
+    for c in pol:
+        k = int(np.nanargmax(c["dadE"]))
+        assert abs(c["e"][k] - E0) < 0.01
+        assert abs(c["dadE"][k] - H / (4 * W)) / (H / (4 * W)) < 0.05
+    bleach = [c for c in r["curves"] if c["band"] == "bleach"]
+    assert all(np.nanmin(c["dadE"]) < 0 for c in bleach)
+
+
+def test_chosen_wavelengths_are_used_as_given():
+    v, t, a = _run(0.0, [-0.5, 0.5, 0.0])
+    r = co.cv_optics(a, WL, t, v, 0.05, chosen_wl={"polaron": 790.0})
+    assert not r["auto"] and r["bands"] == {"polaron": 800.0}
+    assert {c["band"] for c in r["curves"]} == {"polaron"}
+
+
+def test_the_window_smooths_noise_without_moving_the_peak():
+    v, t, a = _run(0.0, [-0.5, 0.5, 0.0], noise=0.002)
+    r = co.cv_optics(a, WL, t, v, 0.05, smooth_mv=40)
+    up = next(c for c in r["curves"] if c["band"] == "polaron"
+              and c["direction"] == "oxidizing" and c["e"].max() > 0.4)
+    k = int(np.nanargmax(up["dadE"]))
+    assert abs(up["e"][k] - E0) < 0.03
+
+
+# --- Analysis > CV: the optics views ---------------------------------------------
+
+def _optics_window(window, tmp_path):
+    """The loaded run holds a CV on disk (two full cycles and a partial third,
+    counted through 0 V going down) and its spectra in memory."""
+    import pandas as pd
+    from spec_echem.data import DATA_TYPE_CV, write_echem_file, EchemData
+    from spec_echem.experiment import Segment
+    v, t, a = _run(0.0, [-0.5, 0.5, -0.5, 0.5, -0.5, 0.0])
+    write_echem_file(EchemData(time=np.arange(v.size) * 0.2, potential=v,
+                               current=np.zeros(v.size)), DATA_TYPE_CV, 0, tmp_path, "run")
+    window.results = {"CV": pd.DataFrame(a, index=WL, columns=t)}
+    window.segments_by_label = {"CV": Segment("CV", DATA_TYPE_CV, 0, t.size, 0.1, True)}
+    window.run_folder = tmp_path / "run"
+    window.loaded_run_settings = {"cv_scan_rate": 50.0}
+    window._potential_cache.clear()
+    return window.analysis_tab.cv_panel
+
+
+def test_the_cv_tab_draws_a_vs_e_and_dadE_a_colour_per_cycle(window, tmp_path):
+    pytest.importorskip("qtpy")
+    panel = _optics_window(window, tmp_path)
+    combo = panel.view_combo
+    combo.setCurrentIndex(combo.findData("a_e"))
+    assert panel.optics_row.isVisibleTo(panel) and not panel.dos_row.isVisibleTo(panel)
+    assert not panel.smooth_spin.isVisibleTo(panel)
+    ax = panel.canvas.ax
+    assert ax.get_xlabel() == "Potential (V)" and ax.get_ylabel() == "Absorbance"
+    assert panel.wl_spin.value() == 800.0                 # auto found the polaron
+    legend = [ln.get_label() for ln in ax.get_lines()
+              if not ln.get_label().startswith("_")]
+    assert legend == ["cycle 1", "cycle 2", "cycle 3"]   # the last one partial
+    colours = {ln.get_label().lstrip("_"): ln.get_color() for ln in ax.get_lines()}
+    assert colours["cycle 1"] != colours["cycle 2"]
+    styles = {ln.get_linestyle() for ln in ax.get_lines()}
+    assert styles == {"-", "--"}
+
+    combo.setCurrentIndex(combo.findData("dade"))
+    assert panel.smooth_spin.isVisibleTo(panel)
+    full = [ln for ln in panel.canvas.ax.get_lines()
+            if np.ptp(ln.get_xdata()) > 0.9]
+    for ln in full:
+        y = np.asarray(ln.get_ydata(), float)
+        k = int(np.nanargmax(y))
+        assert abs(ln.get_xdata()[k] - E0) < 0.02
+    # the bleach, and a typed wavelength turns auto off
+    panel.band_combo.setCurrentIndex(panel.band_combo.findData("bleach"))
+    assert panel.wl_spin.value() == 500.0
+    bleach = np.concatenate([np.asarray(ln.get_ydata(), float)
+                             for ln in panel.canvas.ax.get_lines()])
+    assert np.nanmax(bleach) < 0                          # a bleach falls with E
+    panel.wl_spin.setValue(650.0)
+    assert not panel.wl_auto.isChecked()
+    assert "650 nm" in panel.canvas.ax.get_title()
+    # back to the DOS: its own controls again
+    combo.setCurrentIndex(combo.findData("dos"))
+    assert panel.dos_row.isVisibleTo(panel) and not panel.optics_row.isVisibleTo(panel)
+
+
+def test_the_optics_views_say_what_is_missing(window, tmp_path):
+    pytest.importorskip("qtpy")
+    panel = _optics_window(window, tmp_path)
+    window.results = {}
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("a_e"))
+    text = " ".join(t.get_text() for t in panel.canvas.ax.texts + panel.canvas.fig.texts)
+    assert "no CV spectra" in text
+
+
+@pytest.fixture
+def window(app_qt):
+    import gui.main_window as _mw
+    from unittest.mock import patch
+    with patch.object(_mw, "load_bench_defaults", lambda *a, **k: ({}, [])):
+        win = _mw.MainWindow()
+    win.show()
+    yield win
+    win.close()
+    win.deleteLater()
+
+
+@pytest.fixture(scope="module")
+def app_qt():
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("qtpy")
+    from qtpy.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
+def test_the_results_tab_colours_each_cv_cycle(window, tmp_path):
+    """I vs E and the CV's absorbance vs time: a colour per cycle (2026-12-14)."""
+    pytest.importorskip("qtpy")
+    from spec_echem.gamry_data import read_cv
+    from spec_echem.data import echem_txt_path, DATA_TYPE_CV
+    _optics_window(window, tmp_path)
+    r = window.results_tab
+    df = read_cv(echem_txt_path(tmp_path / "run", DATA_TYPE_CV, 0))
+    r.echem_canvas.show_cv(df)
+    lines = r.echem_canvas.ax.get_lines()
+    assert [ln.get_label() for ln in lines] == ["cycle 1", "cycle 2", "cycle 3"]
+    assert len({ln.get_color() for ln in lines}) == 3
+    r.wl_auto.setChecked(False)
+    r.analysis_wl.setValue(800.0)
+    r._plot_kinetics("CV", window.results["CV"])
+    names = [ln.get_label() for ln in r.canvas.ax.get_lines()
+             if not ln.get_label().startswith("_")]
+    assert names == ["800 nm, cycle 1", "800 nm, cycle 2", "800 nm, cycle 3"]
