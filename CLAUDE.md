@@ -50,9 +50,10 @@ Keep OUT of this repository:
 `private-notes/` and the datasets under `../tests/` are deliberately OUTSIDE this
 repository. Do not move them in, and do not quote their sample-identifying content here.
 
-**Known pre-existing exposure**, flagged 2026-09-15, not yet resolved — see TODO.md:
-`tests/golden/<name>/` (7 tracked files, on `main` and `gui-dev` since `3fb7572`) and
-`notebooks/SpecEchem Avantes 0.996-20250717.ipynb` both carry composition in names.
+**The exposure flagged 2026-09-15 is resolved.** The golden data is now
+`tests/golden/20250715_run/`, named by date only, after the 2026-11 history rewrite.
+`notebooks/SpecEchem Avantes 0.996-20250717.ipynb` was checked by the user on 2026-12-13,
+and its name and content are fine.
 
 ---
 
