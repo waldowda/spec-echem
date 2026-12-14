@@ -78,6 +78,13 @@ class GittPanel(QWidget):
         self.step_combo.setToolTip("The step drawn by the One step views.")
         self.step_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.step_combo)
+        self.d_scale_label = QLabel("D axis:", self)
+        row.addWidget(self.d_scale_label)
+        self.d_scale_combo = sd.log_linear_combo(
+            self, "log: D spans decades, so pulses far apart still show.\n"
+                  "linear: D as it is; the largest values dominate.")
+        self.d_scale_combo.currentIndexChanged.connect(self.redraw)
+        row.addWidget(self.d_scale_combo)
         row.addStretch()
         layout.addLayout(row)
 
@@ -228,6 +235,9 @@ class GittPanel(QWidget):
         self.redraw()
 
     def redraw(self, *_):
+        d = self.view_combo.currentData() == "d"
+        self.d_scale_label.setVisible(d)
+        self.d_scale_combo.setVisible(d)
         if not self.results:
             if getattr(self.win, "dataset_state", None) == "Running":
                 self.canvas.show_message("Each GITT step is saved when the next "
@@ -319,7 +329,8 @@ class GittPanel(QWidget):
                            "needs review", RING))
         self.canvas.plot_multi_xy(
             curves, "Potential (V), midpoint of the relaxed E", "D (cm$^2$ s$^{-1}$)",
-            title="GITT: D per pulse", logy=True,
+            title="GITT: D per pulse",
+            logy=self.d_scale_combo.currentData() == "log",
             footnote="D = 4L^2/(pi tau) (dE_s/dE_t)^2, dE_t from the sqrt(t) line back "
                      "to switch-on; valid for tau well under L^2/D, and D goes as L^2"
                      + (f"; {len(ring)} pulse(s) ringed (reason in the table)"

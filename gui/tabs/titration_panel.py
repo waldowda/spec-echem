@@ -121,6 +121,13 @@ class TitrationPanel(QWidget):
             "signed, linear: the current as it is; the tails flatten beside the peaks.")
         self.scale_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.scale_combo)
+        self.d_scale_label = QLabel("D axis:", self)
+        row.addWidget(self.d_scale_label)
+        self.d_scale_combo = sd.log_linear_combo(
+            self, "log: D spans decades, so steps far apart still show.\n"
+                  "linear: D as it is; the largest values dominate.")
+        self.d_scale_combo.currentIndexChanged.connect(self.redraw)
+        row.addWidget(self.d_scale_combo)
         row.addStretch()
         layout.addLayout(row)
         self._sync_options()
@@ -163,6 +170,9 @@ class TitrationPanel(QWidget):
         self.table.verticalHeader().setVisible(False)
         split.addWidget(self.table)
         layout.addWidget(split)
+        # Only the default view's options from the start: with every axis choice
+        # showing, the row widened the Analysis tab past a laptop screen.
+        self._sync_options()
         self.canvas.show_message("Load a run with a PITT to see its titration.")
 
     # --- when to recompute ---------------------------------------------------
@@ -294,9 +304,12 @@ class TitrationPanel(QWidget):
         dqde = self.view_combo.currentData() == "dqde"
         self.head_check.setVisible(dqde)
         self.span_check.setVisible(dqde)
-        current = self.view_combo.currentData() in ("timeline", "overlay")
+        current = self.view_combo.currentData() in ("timeline", "overlay", "step")
         self.scale_label.setVisible(current)
         self.scale_combo.setVisible(current)
+        d = self.view_combo.currentData() == "d"
+        self.d_scale_label.setVisible(d)
+        self.d_scale_combo.setVisible(d)
 
     def redraw(self, *_):
         self._sync_options()
@@ -428,7 +441,8 @@ class TitrationPanel(QWidget):
                 "I = A exp(-kt) + I_bg; bars: the fit's k only, not the film "
                 "thickness (D goes as L^2); R used: " + ", ".join(sorted(sources)))
         self.canvas.plot_multi_xy(curves, "Potential (V)", "D (cm$^2$ s$^{-1}$)",
-                                  title="PITT: D from the long-time decay", logy=True,
+                                  title="PITT: D from the long-time decay",
+                                  logy=self.d_scale_combo.currentData() == "log",
                                   footnote=foot, footnote_warn=bool(ring))
 
     def _draw_step(self):
@@ -444,14 +458,19 @@ class TitrationPanel(QWidget):
             return
         t = frame["Time (s)"].to_numpy()
         i = frame[CURRENT_COL].to_numpy()
-        excess = np.abs(i - (r.i_ss or 0.0))
-        positive = excess > 0                     # a log axis cannot draw a zero
+        scale = self.scale_combo.currentData()
+        log = scale == "log"
+        diff = i - (r.i_ss or 0.0)
+        excess = np.abs(diff) if log else diff
+        # a log axis cannot draw a zero; the signed axes keep every sample
+        drawable = excess > 0 if log else np.isfinite(excess)
         keep = pa.hold_window(t)
-        t, excess, keep = t[positive], excess[positive], keep[positive]
+        t, excess, keep = t[drawable], excess[drawable], keep[drawable]
         if not t.size:
             self.canvas.show_message(f"Step {r.index}: no current beyond I_ss.")
             return
-        curves = [(t[keep], excess[keep], "|I - I_ss|, the hold",
+        name = "|I - I_ss|" if log else "I - I_ss"
+        curves = [(t[keep], excess[keep], f"{name}, the hold",
                    {"color": "#1f77b4", "marker": ".", "linestyle": "-"})]
         if (~keep).any():
             curves.append((t[~keep], excess[~keep], "after the impedance sweep",
@@ -459,7 +478,9 @@ class TitrationPanel(QWidget):
         parts = [f"I_ss = {r.i_ss:.3g} A (tail mean)", f"end: {r.end_reason}"]
         if r.long_curve is not None and r.k_long:
             ft, fi = r.long_curve
-            fit_excess = np.abs(np.asarray(fi) - (r.i_ss or 0.0))
+            fit_excess = np.asarray(fi) - (r.i_ss or 0.0)
+            if log:
+                fit_excess = np.abs(fit_excess)
             curves.append((ft, fit_excess,
                            f"long-time fit from {r.long_t0:.0f} s: "
                            f"τ = {1 / r.k_long:.1f} s, I_bg = {r.i_bg_long:.3g} A",
@@ -469,8 +490,10 @@ class TitrationPanel(QWidget):
                              + (f" (R {r.r_used:.0f} ohm, {r.r_source})" if r.r_used
                                 else " (no R: a lower bound)"))
         concerns = list(r.reasons) + list(r.d_reasons)
+        symlog = (sd.symlog_threshold([excess], lambda y: y) if scale == "symlog"
+                  else None)
         self.canvas.plot_multi_xy(
-            curves, "Time in step (s)", "|I - I_ss| (A)", logy=True,
+            curves, "Time in step (s)", f"{name} (A)", logy=log, symlog=symlog,
             title=f"Step {r.index}: {r.potential_set:+.3f} V ({r.role})",
             footnote="; ".join(parts + (concerns or ["no concerns"])),
             footnote_warn=bool(concerns))

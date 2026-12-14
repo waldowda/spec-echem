@@ -79,6 +79,17 @@ def draw_overlay(canvas, traces, y_of, ylabel, label_of, title, logy=False,
                          footnote=_note(footnote), symlog=symlog)
 
 
+def log_linear_combo(parent, tip):
+    """A log / linear choice for a plot's value axis (requested 2026-12-13 for every
+    plot that is log by default). The data stays the same; only the axis changes."""
+    from qtpy.QtWidgets import QComboBox
+    combo = QComboBox(parent)
+    combo.addItem("log", "log")
+    combo.addItem("linear", "linear")
+    combo.setToolTip(tip)
+    return combo
+
+
 def symlog_threshold(traces, y_of):
     """The half-width of the linear band at zero for a signed, symmetric-log axis:
     the decade below the smallest step-end |y|, so every tail sits on the log part

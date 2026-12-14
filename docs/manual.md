@@ -539,12 +539,12 @@ The views:
 |---|---|
 | **dQ/dE vs potential** | Forward and return legs. If the film is at equilibrium the two lie on one curve; the CSV notes the Gaussian centre of each and how far apart they are. |
 | **Charge Q(E)** | The running sum of dQ along each leg, from 0 at the first step. The return leg ends at the charge left in the film (the CSV's "closure"). |
-| **D vs potential (long-time decay)** | D per step at its midpoint, forward and return legs, the uncorrected D faint behind the corrected one, and the impedance transmission line's D where a sweep gives one. Bars are the fit's k only. |
-| **Step current, with the long-time fit** | One step's current less I_ss, on a log axis, and the long-time fit over its window. A straight tail is a single exponential; a curve that bends is diffusion. Points after an impedance sweep are grey and not in dQ. |
+| **D vs potential (long-time decay)** | D per step at its midpoint, forward and return legs, the uncorrected D faint behind the corrected one, and the impedance transmission line's D where a sweep gives one. Bars are the fit's k only. A **D axis** choice beside the plot list sets **log** (the default) or **linear**. |
+| **Step current, with the long-time fit** | One step's current less I_ss, and the long-time fit over its window. On the log axis (the default) it is \|I − I_ss\|; the signed axes show which way it flows. A straight tail is a single exponential; a curve that bends is diffusion. Points after an impedance sweep are grey and not in dQ. |
 | **All steps: current vs run time** | Every step's \|I\| on one log axis against the run's own clock, so the whole staircase reads as one experiment: how fast each step decays, and whether the leak grows. |
 | **All steps: overlaid from each start** | Every step's \|I\| against time from its own start, on a log axis. Steps that decay alike lie on top of each other; one that is slower stands out. It plots \|I\|, not \|I − I_ss\|, because the latter crosses zero in the tail and wrecks a log axis. |
 
-The two current views have a **Current axis** choice. **log \|I\|** (the default) puts the tails beside the peaks but cannot show a sign: a current that crosses zero dips sharply there, and a tail that flows the other way looks like the rest. **signed, log** draws the signed I, anodic up and cathodic down, on a log scale either side of zero, linear only in a thin band at zero (its width, a decade below the smallest step-end current, is stated under the plot). **signed, linear** draws I as it is; the tails flatten beside the peaks.
+The three current views (the two below and the one-step current above) have a **Current axis** choice. **log \|I\|** (the default) puts the tails beside the peaks but cannot show a sign: a current that crosses zero dips sharply there, and a tail that flows the other way looks like the rest. **signed, log** draws the signed I, anodic up and cathodic down, on a log scale either side of zero, linear only in a thin band at zero (its width, a decade below the smallest step-end current, is stated under the plot). **signed, linear** draws I as it is; the tails flatten beside the peaks.
 | **All steps: spectra at each step's end** | The last spectrum of every step, less the first spectrum of the first step: how the film's absorption moved along the staircase. |
 | **All steps: bands vs potential** | ΔA at the end of each step at two wavelengths, the largest fall (the bleach) and the largest rise (the polaron), against the step's measured E. Both wavelengths come from the step that changed most (see Part 2, *Every-step views*). |
 
@@ -602,7 +602,7 @@ pulse is not linear in √t (R² < 0.99), or τ is not ≪ L²/D.
 |---|---|
 | **Relaxed E vs charge** | The equilibrium titration curve: E_relaxed against the running total of q (0 at the rest), with E at the end of each pulse beside it. The gap between the two is the overpotential the pulse needed. |
 | **C per pulse vs potential** | C at the midpoint of each step's relaxed potentials. |
-| **D vs potential (Weppner–Huggins)** | D per pulse at the same midpoint, on a log axis; a ringed pulse is in the table with its reason (often τ not ≪ L²/D on the first pulses). |
+| **D vs potential (Weppner–Huggins)** | D per pulse at the same midpoint, on a log axis by default (the **D axis** choice beside the plot list switches it to linear); a ringed pulse is in the table with its reason (often τ not ≪ L²/D on the first pulses). |
 | **Step potential** | One step's E against time: the pulse, the IR step at switch-off, the relaxation. |
 | **All steps: potential vs run time** | Every step on the run's own clock: the whole titration as one trace. |
 | **All steps: overlaid from each start** | Every step's E − E at its start, in mV, against time from the pulse: pulses that respond alike lie on top of each other. |
@@ -661,6 +661,9 @@ potential, and no ideal-capacitor model fitted.
 | **C′ vs frequency** | C′ = Im[1/(Z − R_s)]/ω, the capacitance behind the series resistance, with −1/(ωZ″) beside it for reference. With any DC path the latter climbs without limit at low frequency, which is why C′ is the one to read. The plateau at low frequency is the film's capacitance; if C′ is still rising at the lowest frequency, the value there is a lower bound and the PITT table's **Z_concerns** says so. |
 | **All sweeps: Nyquist** | Every sweep on one plot, dark (early) to light (late); a sweep failing the check is dotted. |
 
+On the Bode and C′ views an **Axis** choice sets the \|Z\| or C axis to **log** (the
+default) or **linear**. Frequency stays on a log axis.
+
 **Model** draws one model or all four. The table has one row per sweep and model:
 rms misfit, AICc and **dAICc** (its difference from the lowest; under about 2 does
 not tell two models apart), every parameter with its SD, the transmission line's D,
@@ -668,7 +671,7 @@ the self-consistency result and the model's concerns. **Save table (CSV)** write
 
 ### Film
 
-Called **Compare** until 2026-12-09. D, C and R against potential from every technique on one plot (**Plot** picks which):
+Called **Compare** until 2026-12-09. D, C and R against potential from every technique on one plot (**Plot** picks which; D and R are on a log axis by default, and the **Axis** choice beside it switches them to linear):
 
 | | GITT | PITT | Impedance |
 |---|---|---|---|

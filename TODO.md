@@ -151,13 +151,9 @@ The CHANGELOG says what shipped; git log says when.
       it; CV C on Film); 2026-12-11 Fit curves / Footnote boxes on CV and an
       Experiment filter on Fits and Ladder; all pushed 2026-12-11. Then Phase 4
       (optional).**
-- [ ] **Log/linear toggles on the other log-axis plots** (bonus, the user said yes
-      2026-12-09): band_tab, gitt_panel, impedance_panel and the rest of
-      titration_panel. Add one only where a linear (or signed, symmetric-log) axis
-      shows something the log one hides. PITT > Steps' current views are DONE
-      (log |I| / signed, log / signed, linear). Also: the every-step legend names only
-      five steps, which led to misreading which steps cross zero -- consider
-      labelling more.
+- [ ] **The every-step legend names only five steps** (`staircase_draw.MAX_LABELS`),
+      which led to misreading which steps cross zero (2026-12-09). Consider labelling
+      more, or naming the hidden ones in the footnote.
 - [ ] **The `fast-tau-check` branch** (`9daaee6`, built 2026-10-03, not merged). On real
       data it flags 2.5% of biexp fits, nearly all in the first steps of one run, and it
       flags the whole fit though the slow tau may be fine. Merge as is; flag only the

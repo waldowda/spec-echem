@@ -123,3 +123,75 @@ def test_compare_follows_the_typed_r(win):
     after = {p["method"] for p in panel.points if p["quantity"] == "D"}
     assert any("lower bound" in m for m in before)
     assert "PITT" in after
+
+
+# --- log / linear on every log-axis plot (requested 2026-12-13) -------------------
+
+def _pick(combo, key):
+    combo.setCurrentIndex(combo.findData(key))
+
+
+def test_pitt_d_and_one_step_switch_between_log_and_linear(win):
+    panel = win.analysis_tab.titration_panel
+    win.analysis_tab.film_bar.r_spin.setValue(750.0)
+    panel.refresh()
+    _pick(panel.view_combo, "d")
+    panel.redraw()
+    assert panel.d_scale_combo.isVisibleTo(panel)
+    assert not panel.scale_combo.isVisibleTo(panel)
+    assert panel.canvas.ax.get_yscale() == "log"
+    _pick(panel.d_scale_combo, "linear")
+    assert panel.canvas.ax.get_yscale() == "linear"
+    # One step: the current axis's three choices, and signed means signed.
+    _pick(panel.view_combo, "step")
+    # step 0 sits at the starting potential: no current to draw
+    step = next(r.index for r in panel.results if r.k_long is not None and r.index > 0)
+    _pick(panel.step_combo, step)
+    _pick(panel.scale_combo, "log")
+    panel.redraw()
+    assert panel.scale_combo.isVisibleTo(panel)
+    assert not panel.d_scale_combo.isVisibleTo(panel)
+    assert panel.canvas.ax.get_yscale() == "log"
+    assert panel.canvas.ax.get_ylabel().startswith("|I - I_ss|")
+    _pick(panel.scale_combo, "linear")
+    assert panel.canvas.ax.get_yscale() == "linear"
+    assert panel.canvas.ax.get_ylabel().startswith("I - I_ss")
+    _pick(panel.scale_combo, "symlog")
+    assert panel.canvas.ax.get_yscale() == "symlog"
+    # Signed is signed: a return step's current is cathodic, below zero.
+    back = next(r.index for r in panel.results if r.role == "return")
+    _pick(panel.step_combo, back)
+    _pick(panel.scale_combo, "linear")
+    data = next(ln for ln in panel.canvas.ax.get_lines()
+                if ln.get_label().endswith("the hold"))
+    assert min(data.get_ydata()) < 0
+
+
+def test_impedance_bode_and_cprime_switch_the_value_axis_not_frequency(win):
+    panel = _imp(win)
+    _pick(panel.view_combo, "nyquist")
+    panel.redraw()
+    assert not panel.scale_combo.isVisibleTo(panel)
+    for view in ("bode", "cprime"):
+        _pick(panel.view_combo, view)
+        _pick(panel.scale_combo, "log")
+        panel.redraw()
+        assert panel.scale_combo.isVisibleTo(panel)
+        assert panel.canvas.ax.get_yscale() == "log"
+        _pick(panel.scale_combo, "linear")
+        assert panel.canvas.ax.get_yscale() == "linear"
+        assert panel.canvas.ax.get_xscale() == "log"
+
+
+def test_compare_offers_the_axis_only_for_log_quantities(win):
+    panel = win.analysis_tab.compare_panel
+    panel.refresh()
+    _pick(panel.quantity_combo, "C")
+    assert not panel.scale_combo.isVisibleTo(panel)
+    _pick(panel.quantity_combo, "D")
+    _pick(panel.scale_combo, "log")
+    panel.redraw()
+    assert panel.scale_combo.isVisibleTo(panel)
+    assert panel.canvas.ax.get_yscale() == "log"
+    _pick(panel.scale_combo, "linear")
+    assert panel.canvas.ax.get_yscale() == "linear"

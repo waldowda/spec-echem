@@ -62,7 +62,7 @@ def format_params(fit):
     return ", ".join(parts)
 
 
-def paint_fit(canvas, sweep, models, kind, title, footnote="", warn=False):
+def paint_fit(canvas, sweep, models, kind, title, footnote="", warn=False, logz=True):
     """A sweep and its model curves, residuals (% of |Z|, real o, imaginary
     hollow square) in a strip ABOVE. kind: "nyquist" or "bode"."""
     fig = canvas.fig
@@ -107,7 +107,8 @@ def paint_fit(canvas, sweep, models, kind, title, footnote="", warn=False):
         main[0].plot(f, np.abs(z), "ko", ms=3.5, label="data", zorder=5)
         main[1].plot(f, np.degrees(np.angle(z)), "ko", ms=3.5, zorder=5)
         main[0].set_xscale("log")
-        main[0].set_yscale("log")
+        if logz:
+            main[0].set_yscale("log")
         main[0].set_ylabel("|Z| (Ω)")
         main[1].set_ylabel("phase (deg)")
         main[1].set_xlabel("Frequency (Hz)")
@@ -186,6 +187,20 @@ class ImpedancePanel(QWidget):
             "difference under about 2 does not tell two models apart.")
         self.model_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.model_combo)
+        # The frequency axis stays log; this is the |Z| or C axis.
+        self.scale_label = QLabel("Axis:", self)
+        row.addWidget(self.scale_label)
+        self.scale_combo = sd.log_linear_combo(
+            self, "The |Z| (Bode) or C (C') axis; frequency stays on a log axis.\n"
+                  "log: values over decades all show.\n"
+                  "linear: the values as they are; the largest dominate.")
+        self.scale_combo.currentIndexChanged.connect(self.redraw)
+        row.addWidget(self.scale_combo)
+        # Shown only on the views it applies to, from the start: always showing, it
+        # widened the Analysis tab past a laptop screen.
+        scaled = self.view_combo.currentData() in ("bode", "cprime")
+        self.scale_label.setVisible(scaled)
+        self.scale_combo.setVisible(scaled)
         row.addStretch()
         layout.addLayout(row)
 
@@ -285,6 +300,9 @@ class ImpedancePanel(QWidget):
     def redraw(self, *_):
         view = self.view_combo.currentData()
         self.model_combo.setEnabled(view in ("nyquist", "bode"))
+        scaled = view in ("bode", "cprime")
+        self.scale_label.setVisible(scaled)
+        self.scale_combo.setVisible(scaled)
         if not self.results:
             self.canvas.show_message(
                 "This run has no impedance sweeps. They come from a PITT with its "
@@ -328,7 +346,8 @@ class ImpedancePanel(QWidget):
         title = self._title(r)
 
         def draw():
-            paint_fit(self.canvas, sweep, models, kind, title, footnote, warn)
+            paint_fit(self.canvas, sweep, models, kind, title, footnote, warn,
+                      logz=self.scale_combo.currentData() == "log")
 
         def data():
             import pandas as pd
@@ -384,7 +403,8 @@ class ImpedancePanel(QWidget):
         concerns = list(sw.get("concerns") or []) + list(
             (sw.get("low") or {}).get("concerns") or [])
         self.canvas.plot_multi_xy(
-            curves, "Frequency (Hz)", "C (F)", logy=True,
+            curves, "Frequency (Hz)", "C (F)",
+            logy=self.scale_combo.currentData() == "log",
             title=f"{self._title(r)}, Rs = {sw['rs']:.4g} ohm",
             footnote="; ".join(concerns) or "no concerns", footnote_warn=bool(concerns))
         self.canvas.ax.set_xscale("log")

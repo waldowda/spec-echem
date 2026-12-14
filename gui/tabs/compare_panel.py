@@ -57,6 +57,13 @@ class ComparePanel(QWidget):
         sd.fill_grouped_combo(self.quantity_combo, QUANTITY_GROUPS)
         self.quantity_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.quantity_combo)
+        self.scale_label = QLabel("Axis:", self)
+        row.addWidget(self.scale_label)
+        self.scale_combo = sd.log_linear_combo(
+            self, "log: D and R span decades, so every technique shows.\n"
+                  "linear: the values as they are; the largest dominate.")
+        self.scale_combo.currentIndexChanged.connect(self.redraw)
+        row.addWidget(self.scale_combo)
         row.addSpacing(16)
         self.add_btn = QPushButton("Add run…", self)
         self.add_btn.setToolTip(
@@ -178,6 +185,9 @@ class ComparePanel(QWidget):
 
     def redraw(self, *_):
         quantity = self.quantity_combo.currentData()
+        logged = quantity in cc.LOG_QUANTITIES
+        self.scale_label.setVisible(logged)
+        self.scale_combo.setVisible(logged)
         groups = cc.series(self.points, quantity)
         if not groups:
             self.canvas.show_message(
@@ -207,7 +217,8 @@ class ComparePanel(QWidget):
                 "(the CV's reducing sweep)")
         self.canvas.plot_multi_xy(curves, "Potential (V)", cc.QUANTITIES[quantity],
                                   title=f"{quantity}: every technique",
-                                  logy=quantity in cc.LOG_QUANTITIES, footnote=foot,
+                                  logy=logged and self.scale_combo.currentData() == "log",
+                                  footnote=foot,
                                   footnote_warn=False)
 
     # --- runs ----------------------------------------------------------------

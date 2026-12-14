@@ -173,3 +173,19 @@ def test_the_gitt_csv_carries_its_provenance(gitt_win, tmp_path, monkeypatch):
     frame = pd.read_csv(out, comment="#")
     from gui.tabs.gitt_panel import COLUMNS
     assert list(frame.columns) == [n for n, _u in COLUMNS] and len(frame) == 3
+
+
+def test_gitt_d_switches_between_log_and_linear(gitt_win):
+    """Requested 2026-12-13: every log-axis plot has a log / linear choice."""
+    panel = gitt_win.analysis_tab.gitt_panel
+    panel.refresh()
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("c"))
+    panel.redraw()
+    assert not panel.d_scale_combo.isVisibleTo(panel)
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("d"))
+    panel.redraw()
+    assert panel.d_scale_combo.isVisibleTo(panel)
+    if panel.canvas.ax.get_lines():                 # a D needs a valid pulse
+        assert panel.canvas.ax.get_yscale() == "log"
+        panel.d_scale_combo.setCurrentIndex(panel.d_scale_combo.findData("linear"))
+        assert panel.canvas.ax.get_yscale() == "linear"

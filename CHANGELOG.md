@@ -11,6 +11,18 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — Analysis: log / linear on every log-axis plot (2026-12-13)
+- **PITT:** a **D axis** choice for D vs potential. The one-step current view takes
+  the three-way **Current axis** choice (log |I − I_ss|, signed log, signed linear);
+  on the signed axes a return step's current shows below zero.
+- **GITT:** a **D axis** choice for D per pulse.
+- **Impedance:** an **Axis** choice for the |Z| (Bode) and C (C′) views; frequency
+  stays log.
+- **Film:** an **Axis** choice for D and R.
+
+The Ladder, Band and CV plots already had one. Each choice shows only on the views it
+applies to.
+
 ### Changed — Analysis › CV: the DOS says what is not validated (2026-12-13)
 The plot title no longer says "under development". The manual's status note now
 names the three open items instead: no CV shown at quasi-equilibrium (the plot
