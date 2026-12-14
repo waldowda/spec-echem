@@ -8,6 +8,21 @@ The CHANGELOG says what shipped; git log says when.
 
 ## Needs the rig
 
+- [ ] **Autolab CV: how does the staircase sample the current?** (from the 2026-12-11
+      runs). `FHCyclicVoltammetry2` is a 10 mV staircase. If it records the current at
+      the END of each step, a slow scan reads low: at 2 mV/s each step lasts 5 s, about
+      a film's charging time, and the 2 mV/s run read about half the i/v of 20 and
+      50 mV/s. That would also let charging speed shape the peaks. Check in NOVA
+      whether the procedure integrates the current or samples it at the end of the step.
+      If a parameter controls this, expose it like the other CV parameters
+      (`CV_PARAMS`, `_apply_parameters`). Until then, use a 1-2 mV `cv_step_size` for
+      slow CVs.
+- [ ] **Autolab CV starting and stopping at a vertex** (Initial E = Final E = lower
+      limit, e.g. -0.5 V): not yet run. Check it runs `cv_cycles` full cycles and ends
+      at the vertex, since `NrOfStopCrossings` counts crossings of the stop value. The
+      CV's FHWait is 0 (`autolab_wait_s`), so the sweep starts straight from open
+      circuit; expect a reduction transient in the first points.
+
 - [ ] **Real-film runs 2026-12-04 (Reference 600; runs `20261204_*`): what is left.**
       An old film in an aqueous electrolyte, not degassed, Ag/AgCl pseudo-reference.
       PITT (120 s holds, 18 steps), PITT with impedance, two GITTs; the analysis of all
