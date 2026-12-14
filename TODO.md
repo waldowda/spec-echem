@@ -251,6 +251,13 @@ The CHANGELOG says what shipped; git log says when.
       close cost against the click it saves.
 - [ ] **GUI tests still missing:** load-before-connect, dark/ref dropped when the
       wavelength window widens, and the Results segment selector across refreshes.
+- [ ] **CV DOS: normalise by absorbance** (the user, 2026-12-14). An option on
+      Analysis > CV to divide each CV's DOS by the film's absorbance at a chosen
+      wavelength (the pi-pi* band, from the spectrum just before that CV) instead of
+      the film volume from thickness x area. For a film that is slowly dissolving or
+      degrading, each CV is then scaled by the film still there, and the shapes
+      (onset, peak, width) compare across CVs and across films. Say which
+      normalisation was used on the plot and in the CSV.
 - [ ] **Check the Igor .itx export against the GUI's figures** (the user, 2026-12-13):
       the graph Igor builds from an .itx is not that similar to the matplotlib one.
       By design (`spec_echem/igor_export.py` header) it writes the waves and a bare
