@@ -1201,7 +1201,7 @@ is not one. Few enough elements that it cannot follow noise or a jump. The worst
 beyond **5% of \|Z\|** fails: on 2026-12-04 the consistent sweeps' worst points were
 0.5–3.8% and the failing ones 7.6–23%, all at 1–4 Hz on the PITT2 runs at 0.4 V and up.
 
-## Density of states — under development
+## Density of states
 
 On Analysis › **CV** (the Data tab until 2026-12-10). The film size is the film bar's,
 and the line under the plot says which size was used and where it came from
@@ -1218,11 +1218,22 @@ recorded none).
 | **Footnote** | On (default): the text under the plot (scan rate, film size, what the markers mean, any NOT AT EQUILIBRIUM warning). Off: no text under the plot; a warning moves to the line above the plot instead. The exported CSV's header carries all of it either way. |
 | **Add run… / Clear added** | Other runs' CVs on the same plot: a **scan-rate series**. Each curve is labelled with its rate (measured from its spectra, else its recorded rate, and the footnote says which); one color per run, solid oxidizing, dashed reducing. The film bar's size is used for every run, so add only runs on the same film. In a series the model curves are left out; each label still carries its σ or E₀. |
 
-> **Status: under development.** The calculation is implemented and its arithmetic has
-> been checked against the raw CV, but it has **not yet been validated on data known to
-> be at quasi-equilibrium** — the scan-rate series that would establish that has not
-> been run — and it does **not subtract the capacitive baseline**. Treat σ and E₀ as
-> exploratory. The limitations are listed at the end of this section.
+> **Status: not yet validated.** The calculation is implemented and its arithmetic has
+> been checked against the raw CV. Three things stand between it and a trusted DOS:
+>
+> - **No CV has yet been shown to be at quasi-equilibrium.** That takes a scan-rate
+>   series whose i/v curves converge as the scan slows, with the two directions
+>   coming together. The first series on a real film (2026-12-11) did not show this.
+>   Every plot says NOT AT EQUILIBRIUM when its two directions disagree.
+> - **No baseline is subtracted:** neither the capacitive one nor a steady faradaic
+>   current. Dividing by v magnifies a steady current at slow rates. On 2026-12-11 a
+>   reduction current of about −1 µA below 0 V and a side current above +0.45 V
+>   dominated the 2 mV/s curve.
+> - **The energy is relative,** the applied potential negated, not referred to
+>   vacuum (see the end of this section).
+>
+> Treat σ and E₀ as exploratory. The PITT's g(E), each step much closer to
+> equilibrium, is the better comparison.
 
 For a sweep slow enough to be quasi-equilibrium, the current *is* the differential charge:
 

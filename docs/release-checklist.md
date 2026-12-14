@@ -18,7 +18,7 @@ cannot.
       Not merged means it is not in the release; that is a fine answer.
 - [ ] **Label what is fakes-only or experimental** in the GUI and the release notes.
       Candidates: PITT impedance (Gamry only; amplitude rms vs peak unconfirmed), the
-      DOS view (already titled "under development"), the transmission-line and film
+      DOS view (the manual says what is not yet validated; the plot flags NOT AT EQUILIBRIUM), the transmission-line and film
       impedance models (not built). Nothing presented as finished that has not run on
       a rig.
 

@@ -1,6 +1,6 @@
 # spec-echem
 
-**[User manual](docs/manual.md)** — the tabs and controls, plus the mathematics behind the fits, the mean relaxation time, its confidence interval, and the density of states (under development).
+**[User manual](docs/manual.md)** — the tabs and controls, plus the mathematics behind the fits, the mean relaxation time, its confidence interval, and the density of states (not yet validated).
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17221313.svg)](https://doi.org/10.5281/zenodo.17221313)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -55,8 +55,8 @@ This software is currently in **pre-release** (v0.3.1). The API and functionalit
   over absorbance, current or charge, with a residual panel and an adjustable fit window
 - ⏱️ **Kinetics ladder** — mean relaxation time with a 95% confidence interval, plotted against the
   potential each step was doped to; export every fit and parameter as CSV
-- 📊 **Density of states** from the CV — *under development*; not yet validated against a
-  scan-rate series
+- 📊 **Density of states** from the CV and the PITT — not yet validated: no CV has
+  been shown at quasi-equilibrium, no baseline is subtracted, and the energy is relative
 - 🧾 **Provenance** — every run records the build identity, the instrument serial numbers and the
   detector's measured floor, so a data folder says what collected it
 - 📋 **Two logs** — an application log that opens at launch and is kept, and a per-run log that

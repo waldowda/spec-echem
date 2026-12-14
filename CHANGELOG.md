@@ -11,6 +11,12 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — Analysis › CV: the DOS says what is not validated (2026-12-13)
+The plot title no longer says "under development". The manual's status note now
+names the three open items instead: no CV shown at quasi-equilibrium (the plot
+flags each one that is not), no baseline subtracted, and a relative energy axis.
+The README says the same.
+
 ### Fixed — Analysis › CV: a one-cycle CV lost its reducing curve (2026-12-12)
 A CV of one cycle that starts at 0 V returns only from the top vertex to 0 V, short
 of a full sweep, and the DOS dropped that direction without saying so. Now a

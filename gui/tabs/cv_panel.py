@@ -374,7 +374,7 @@ class CvPanel(QWidget):
             "E = −eV  (eV)\nmore negative = more oxidizing",
             units, logy=logy, swap_axes=self.energy_y.isChecked(),
             footnote=footnote, footnote_warn=bool(warnings),
-            title="Density of states  [under development]")
+            title="Density of states")
 
     def _curve_items(self, curve, cv, series, style=None):
         """One sweep direction: its data, labelled with the fit the data supports,
