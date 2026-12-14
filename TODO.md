@@ -251,6 +251,12 @@ The CHANGELOG says what shipped; git log says when.
       close cost against the click it saves.
 - [ ] **GUI tests still missing:** load-before-connect, dark/ref dropped when the
       wavelength window widens, and the Results segment selector across refreshes.
+- [ ] **Check the Igor .itx export against the GUI's figures** (the user, 2026-12-13):
+      the graph Igor builds from an .itx is not that similar to the matplotlib one.
+      By design (`spec_echem/igor_export.py` header) it writes the waves and a bare
+      `Display`, leaving styling to Igor. Decide how close it should come (axis labels
+      and scaling, colours, markers vs lines, log axes, the residual strip above,
+      legend, footnote), then compare a few figure types side by side.
 - [ ] **Igor export:** the `resid.` label sits on the trace; populate the legend as
       matplotlib's does; two segments in one experiment never tried; the 721-trace
       spectra graph is slow (display a subset, an image, or open the .h5). Best settled
