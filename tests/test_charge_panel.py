@@ -378,7 +378,8 @@ def test_a_film_size_is_copied_from_another_run(run, tmp_path, monkeypatch):
     other.mkdir()
     film.add_entry(other, film.new_entry(150.0, 1.0, "measured", note="profilometer"),
                    {})
-    monkeypatch.setattr(cp.QFileDialog, "getExistingDirectory",
+    from qtpy.QtWidgets import QFileDialog
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory",
                         staticmethod(lambda *a, **k: str(other)))
     monkeypatch.setattr(cp.QMessageBox, "information", staticmethod(lambda *a, **k: None))
     panel = _panel(run)

@@ -31,6 +31,7 @@ from spec_echem.gitt import (gitt_duration_bounds, gitt_plan, gitt_planned_charg
 from spec_echem.pitt import pitt_duration_bounds, pitt_plan, pitt_problems
 from spec_echem.experiment import run_duration_bounds
 from gui.tabs.instrument_tab import _next_serial_path
+from gui.widgets import folder_dialog
 from gui.forms import form_layout, fill_width, guard_scroll
 
 POTENTIAL_NOTE = "  (Python mode drives these; External = reference)"
@@ -1011,7 +1012,7 @@ class ParametersTab(QWidget):
 
     def on_browse_root(self):
         start = self.data_root_edit.text() or ""
-        path = QFileDialog.getExistingDirectory(
+        path = folder_dialog.pick_folder(
             self, "Choose where experiment folders are saved (you can create a new folder)", start)
         if path:
             self.data_root_edit.setText(path)

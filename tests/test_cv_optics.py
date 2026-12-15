@@ -130,6 +130,16 @@ def test_the_cv_tab_draws_a_vs_e_and_dadE_a_colour_per_cycle(window, tmp_path):
     assert colours["cycle 1"] != colours["cycle 2"]
     styles = {ln.get_linestyle() for ln in ax.get_lines()}
     assert styles == {"-", "--"}
+    # The direction key is the legend's FIRST row, so the line styles read without
+    # the footnote: "── E ↑  - - E ↓", then one row per cycle.
+    shown = ax.get_legend()
+    assert [t.get_text() for t in shown.get_texts()] == ["E ↓", "cycle 1", "cycle 2",
+                                                         "cycle 3"]
+    panel.canvas.draw()
+    texts = [a for a in shown.findobj()
+             if hasattr(a, "get_text") and a.get_text() == "E ↑"]
+    assert texts, "the key must name the solid sample E ↑"
+    assert shown._loc == 2                                # upper left, every time
 
     combo.setCurrentIndex(combo.findData("dade"))
     assert panel.smooth_spin.isVisibleTo(panel)
@@ -148,8 +158,15 @@ def test_the_cv_tab_draws_a_vs_e_and_dadE_a_colour_per_cycle(window, tmp_path):
     panel.wl_spin.setValue(650.0)
     assert not panel.wl_auto.isChecked()
     assert "650 nm" in panel.canvas.ax.get_title()
+    assert panel._export_name() == "cv_dade_650nm"   # two bands never share a file
+    # A bleach's A falls with E, filling the upper left: the legend moves right.
+    panel.wl_auto.setChecked(True)
+    combo.setCurrentIndex(combo.findData("a_e"))
+    assert panel.wl_spin.value() == 500.0
+    assert panel.canvas.ax.get_legend()._loc == 1         # upper right
     # back to the DOS: its own controls again
     combo.setCurrentIndex(combo.findData("dos"))
+    assert panel._export_name() == "cv_dos"               # the DOS has no wavelength
     assert panel.dos_row.isVisibleTo(panel) and not panel.optics_row.isVisibleTo(panel)
 
 
@@ -195,9 +212,23 @@ def test_the_results_tab_colours_each_cv_cycle(window, tmp_path):
     lines = r.echem_canvas.ax.get_lines()
     assert [ln.get_label() for ln in lines] == ["cycle 1", "cycle 2", "cycle 3"]
     assert len({ln.get_color() for ln in lines}) == 3
+    assert r.echem_canvas.ax.get_legend()._loc == 2       # upper left
     r.wl_auto.setChecked(False)
     r.analysis_wl.setValue(800.0)
     r._plot_kinetics("CV", window.results["CV"])
     names = [ln.get_label() for ln in r.canvas.ax.get_lines()
              if not ln.get_label().startswith("_")]
     assert names == ["800 nm, cycle 1", "800 nm, cycle 2", "800 nm, cycle 3"]
+
+
+def test_the_legend_goes_to_the_emptiest_corner():
+    """A polaron rises with E (upper left free), a bleach falls (upper right free),
+    a bleach's dA/dE dips (the lower corners free). 2026-12-14."""
+    pytest.importorskip("qtpy")
+    from gui.widgets.plot_canvas import _emptiest_corner
+    e = np.linspace(-0.5, 0.8, 200)
+    rise = 1 / (1 + np.exp(-(e - 0.2) / 0.05))
+    assert _emptiest_corner([(e, rise)]) == "upper left"
+    assert _emptiest_corner([(e, 1 - rise)]) == "upper right"
+    assert _emptiest_corner([(e, -np.exp(-((e - 0.15) / 0.1) ** 2))]) == "lower left"
+    assert _emptiest_corner([]) == "upper left"

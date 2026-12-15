@@ -15,11 +15,12 @@ import pathlib
 
 from qtpy.QtCore import Qt
 from qtpy.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
-                            QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+                            QFormLayout, QHBoxLayout, QLabel,
                             QLineEdit, QMessageBox, QPushButton, QVBoxLayout,
                             QWidget)
 
 from spec_echem import film as film_store
+from gui.widgets import folder_dialog
 
 # One film size per run, shared by every view; said wherever it is edited.
 FILM_USES = ("Sets every per-volume number for this run: carrier and charge "
@@ -213,7 +214,7 @@ class FilmBar(QWidget):
         folder = self._folder()
         if folder is None:
             return
-        source = QFileDialog.getExistingDirectory(
+        source = folder_dialog.pick_folder(
             self, "Run whose film size to copy", str(pathlib.Path(folder).parent))
         if not source:
             return

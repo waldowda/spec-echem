@@ -11,6 +11,16 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Fixed — a folder could not be chosen on the first try on macOS (2026-12-14)
+- The first folder dialog of a session on the Mac sometimes returned nothing, and
+  only a second open worked; the log caught it returning ''. Every folder picker
+  (Load Run, Add run, copy a film size, the data folder) now goes through
+  `gui/widgets/folder_dialog.py`, which uses Qt's own dialog on macOS. Windows
+  keeps its native dialog.
+- Load Run and Add run open where the last run came from, remembered between
+  sessions (the run's parent folder, in the user's Qt settings; tests use a
+  throwaway store via `tests/conftest.py`).
+
 ### Added — a CV's absorbance and dA/dE against potential; a colour per cycle (2026-12-14)
 - **Analysis › CV › Plot** now offers **Absorbance vs potential** and **dA/dE vs
   potential (optical DOS)** beside the density of states. Choose the band (polaron
@@ -20,6 +30,14 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 - **A colour per cycle** (dark = first) on those views, on the Data tab's I vs E
   plot, and on a CV's absorbance vs time. A cycle ends where the trace passes back
   through its starting potential, moving the way it first moved.
+- **The legend's first row is the sweep-direction key**, "── E ↑  - - E ↓", on one
+  row, so solid vs dashed reads without the footnote and a 3-cycle legend stays at
+  four rows. The legend sits in the emptiest corner (a polaron's A leaves the upper
+  left free, a bleach's the upper right); on the Data tab's I vs E it is fixed at
+  the upper left.
+- **Exports of A vs E and dA/dE carry the wavelength** in the file name
+  (`cv_a_e_770nm`, `cv_dade_495nm`), so two bands saved from one run no longer
+  overwrite each other.
 
 ### Added — Analysis: log / linear on every log-axis plot (2026-12-13)
 - **PITT:** a **D axis** choice for D vs potential. The one-step current view takes

@@ -16,6 +16,7 @@ from qtpy.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLab
                             QTableWidgetItem, QVBoxLayout, QWidget)
 
 from spec_echem import cross_check as cc
+from gui.widgets import folder_dialog
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
 from gui.styles import METHOD_MARKERS as MARKERS, RING
@@ -227,8 +228,10 @@ class ComparePanel(QWidget):
         start = str(getattr(self.win, "run_folder", "") or "")
         if start:
             start = str(pathlib.Path(start).parent)
-        folder = QFileDialog.getExistingDirectory(self, "Add a run folder", start)
+        folder = folder_dialog.pick_folder(self, "Add a run folder",
+                                           start or folder_dialog.last_run_parent())
         if folder:
+            folder_dialog.remember_run(folder)
             self.add_run(folder)
 
     def add_run(self, folder):

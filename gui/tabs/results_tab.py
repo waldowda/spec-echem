@@ -14,7 +14,7 @@ from qtpy.QtCore import Qt, QUrl
 from qtpy.QtGui import QDesktopServices
 from qtpy.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGroupBox, QFormLayout, QLabel,
-    QComboBox, QDoubleSpinBox, QPushButton, QFileDialog, QSplitter, QMessageBox,
+    QComboBox, QDoubleSpinBox, QPushButton, QSplitter, QMessageBox,
     QScrollArea,
     QProgressDialog, QApplication, QCheckBox,
 )
@@ -30,6 +30,7 @@ from spec_echem.data import (
 )
 from spec_echem.experiment import Segment
 from spec_echem.gamry_data import read_cv, read_chrono
+from gui.widgets import folder_dialog
 from gui.widgets.plot_canvas import MplCanvas
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.segment_labels import (prepare_segment_combo, segment_display,
@@ -652,8 +653,11 @@ class ResultsTab(QWidget):
                 "A sequence is running — wait for it to finish before loading a past run.")
             return
 
-        start = str(self.win.run_folder) if self.win.run_folder else self._default_start_dir()
-        folder = QFileDialog.getExistingDirectory(self, "Open a previous run folder", start)
+        # No run loaded yet: open where the last one came from (remembered between
+        # sessions, 2026-12-14), else the data root.
+        start = (str(self.win.run_folder) if self.win.run_folder
+                 else folder_dialog.last_run_parent() or self._default_start_dir())
+        folder = folder_dialog.pick_folder(self, "Open a previous run folder", start)
         # Seen 2026-12-11 on the Mac: the first Open of a session sometimes did
         # nothing and the second worked. Every other way out of here says why, so
         # an empty answer from the dialog is the one left; this records it.
@@ -661,6 +665,7 @@ class ResultsTab(QWidget):
                     folder, start)
         if not folder:
             return
+        folder_dialog.remember_run(folder)
 
         segs, source = self._discover(folder)
         if not segs:

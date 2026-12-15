@@ -1444,7 +1444,9 @@ Also on Analysis › **CV**, from **Plot**:
 | **dA/dE vs potential (optical DOS)** | The slope of that curve. Only what the film absorbs counts, so the double-layer charging and side currents in i/v are not in it. Where its shape matches the electrical DOS, both are believable; where they part, the difference is current that does not dope the film. A bleach falls as E rises, so its dA/dE is negative. |
 
 Every cycle is drawn, each in its own colour (dark = first), solid oxidizing and
-dashed reducing. A cycle ends where the trace comes back through its starting
+dashed reducing. The legend's first row is the key to the line style,
+"── E ↑  - - E ↓", so it reads without the footnote; the legend sits in whichever
+corner the data leaves emptiest. A cycle ends where the trace comes back through its starting
 potential moving the way it first moved, as the potentiostat software counts them,
 so a CV that starts at 0 V and ends there has a partial first sweep inside cycle 1.
 

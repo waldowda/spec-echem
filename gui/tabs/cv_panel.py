@@ -20,7 +20,7 @@ import pathlib
 import textwrap
 
 import numpy as np
-from qtpy.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
+from qtpy.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox,
                             QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget)
 
 from spec_echem import cv_optics, cv_run
@@ -28,6 +28,7 @@ from spec_echem.analysis import (density_of_states, dos_equilibrium_check,
                                  fit_exponential_tail, fit_gaussian_dos)
 from spec_echem.data import DATA_TYPE_CV, DATA_TYPE_PITT, h5_path
 from spec_echem.pitt import ROLE_FORWARD, ROLE_RETURN
+from gui.widgets import folder_dialog
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
 from gui.styles import MODEL_COLORS
@@ -214,7 +215,7 @@ class CvPanel(QWidget):
         export.setToolTip(EXPORT_TIP)
         export.clicked.connect(
             lambda: open_figure_dialog(self, self.canvas, self.win,
-                                       "cv_" + self.view_combo.currentData(),
+                                       self._export_name(),
                                        "Export " + self.view_combo.currentText(),
                                        context=lambda: list(self._notes)))
         buttons.addWidget(export)
@@ -533,6 +534,15 @@ class CvPanel(QWidget):
             out.append((xs, ys, label, style))
         return out
 
+    def _export_name(self):
+        """The export's file name. The optics views carry their wavelength, so two
+        bands saved from one run do not overwrite each other (requested 2026-12-14)."""
+        view = self.view_combo.currentData()
+        name = "cv_" + view
+        if view in ("a_e", "dade"):
+            name += f"_{self.wl_spin.value():.0f}nm"
+        return name
+
     def _draw_optics(self):
         """A(E) or dA/dE for the loaded run's CV at one band, a colour per cycle,
         solid oxidizing and dashed reducing (as on the DOS)."""
@@ -613,7 +623,8 @@ class CvPanel(QWidget):
         self.canvas.plot_multi_xy(
             items, "Potential (V)",
             "Absorbance" if view == "a_e" else "dA/dE (V⁻¹)",
-            title=f"{title}, {wl:.0f} nm",
+            title=f"{title}, {wl:.0f} nm", direction_key=True,
+            legend_loc="emptiest",
             footnote=" · ".join(notes) if self.footnote_check.isChecked() else "")
 
     # --- runs ----------------------------------------------------------------
@@ -622,8 +633,10 @@ class CvPanel(QWidget):
         start = str(getattr(self.win, "run_folder", "") or "")
         if start:
             start = str(pathlib.Path(start).parent)
-        folder = QFileDialog.getExistingDirectory(self, "Add a run folder", start)
+        folder = folder_dialog.pick_folder(self, "Add a run folder",
+                                           start or folder_dialog.last_run_parent())
         if folder:
+            folder_dialog.remember_run(folder)
             self.add_run(folder)
 
     def add_run(self, folder):

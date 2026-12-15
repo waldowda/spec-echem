@@ -58,6 +58,54 @@ class _HandlerPairWithComma:
             handlebox.add_artist(artist)
         return dash
 
+
+class DirectionKey:
+    """Legend handle for the sweep-direction key: "── E ↑  - - E ↓" on ONE row.
+
+    Requested 2026-12-14: which sweep was solid and which dashed could only be read
+    from the footnote. One row, first in the legend, keeps a 3-cycle legend at four
+    rows. The handle draws the solid sample, "E ↑" and the dashed sample, and widens
+    its own box so the entry's label ("E ↓") lands after them.
+    """
+
+    def legend_artist(self, legend, orig_handle, fontsize, handlebox):
+        from matplotlib.lines import Line2D
+        from matplotlib.text import Text
+        w, y = handlebox.width, handlebox.height / 2.0
+        kw = {"color": "0.35", "linewidth": 1.2}
+        solid = Line2D([0, w], [y, y], linestyle="-", **kw)
+        up = Text(w + 0.4 * fontsize, y, "E ↑", fontsize=fontsize, color="black",
+                  ha="left", va="center")
+        x0 = w + 3.4 * fontsize
+        dashed = Line2D([x0, x0 + w], [y, y], linestyle="--", **kw)
+        for artist in (solid, up, dashed):
+            handlebox.add_artist(artist)
+        handlebox.width = x0 + w
+        return dashed
+
+
+def _emptiest_corner(curves, width=0.3, height=0.3):
+    """The axes corner holding the fewest data points, for a legend.
+
+    Requested 2026-12-14 for absorbance against E: a polaron rises with E and leaves
+    the upper left empty, a bleach falls and fills it, so no fixed corner suits
+    both. Ties go in reading order, upper left first.
+    """
+    xs = np.concatenate([np.ravel(x) for x, _ in curves]) if curves else np.array([])
+    ys = np.concatenate([np.ravel(y) for _, y in curves]) if curves else np.array([])
+    ok = np.isfinite(xs) & np.isfinite(ys)
+    xs, ys = xs[ok], ys[ok]
+    if xs.size == 0:
+        return "upper left"
+    fx = (xs - xs.min()) / ((np.ptp(xs)) or 1.0)
+    fy = (ys - ys.min()) / ((np.ptp(ys)) or 1.0)
+    left, right = fx <= width, fx >= 1 - width
+    top, bottom = fy >= 1 - height, fy <= height
+    counts = [("upper left", left & top), ("upper right", right & top),
+              ("lower left", left & bottom), ("lower right", right & bottom)]
+    return min(counts, key=lambda kv: int(kv[1].sum()))[0]
+
+
 def _legend_corner(y):
     """Whichever RIGHT-hand corner the data is not in.
 
@@ -611,7 +659,10 @@ class MplCanvas(FigureCanvasQTAgg):
                 lo = max(int(idx[0]) - 1, 0)       # joined to the cycle before
                 self.ax.plot(v[lo:idx[-1] + 1], i[lo:idx[-1] + 1], lw=1.0,
                              color=colour, label=f"cycle {c}")
-            self.ax.legend(fontsize=7, loc="best", framealpha=0.9)
+            # Upper left (requested 2026-12-14): on a CV that corner is the
+            # quiet one -- little current at low E -- and a fixed place reads faster
+            # than one that moves between runs.
+            self.ax.legend(fontsize=7, loc="upper left", framealpha=0.9)
         self._decorate(title)
         self.draw_idle()
 
@@ -992,8 +1043,14 @@ class MplCanvas(FigureCanvasQTAgg):
 
     @_records
     def plot_multi_xy(self, curves, xlabel, ylabel, title=None, logy=False,
-                      swap_axes=False, footnote="", footnote_warn=False, symlog=None):
+                      swap_axes=False, footnote="", footnote_warn=False, symlog=None,
+                      direction_key=False, legend_loc="best"):
         """Several (x, y, label) curves that do NOT share an x axis.
+
+        direction_key puts "── E ↑  - - E ↓" first in the legend, for plots whose
+        line style means sweep direction (solid oxidizing, dashed reducing).
+        legend_loc is passed to matplotlib, or "emptiest" for the corner holding the
+        fewest points (ties to the upper left).
 
         plot_series takes one x for every series, which is right for a ladder. A CV's
         forward and reverse sweeps sample different potentials, so each needs its own.
@@ -1059,7 +1116,18 @@ class MplCanvas(FigureCanvasQTAgg):
         if len(curves) > 1:
             # 7pt and inside the axes: a "small" legend carrying wrapped notes was
             # wider than the canvas.
-            self.ax.legend(fontsize=7, loc="best", framealpha=0.9)
+            handles, labels = self.ax.get_legend_handles_labels()
+            handler_map = None
+            if direction_key:
+                key = DirectionKey()
+                handles, labels = [key] + handles, ["E ↓"] + labels
+                handler_map = {DirectionKey: key}
+            if legend_loc == "emptiest":
+                legend_loc = _emptiest_corner(
+                    [(np.asarray(c[1] if swap_axes else c[0], float),
+                      np.asarray(c[0] if swap_axes else c[1], float)) for c in curves])
+            self.ax.legend(handles, labels, fontsize=7, loc=legend_loc, framealpha=0.9,
+                           handler_map=handler_map)
         self._decorate(title)
         if footnote:
             # Always under the plot, never on an axis label: a transpose would put a
