@@ -11,6 +11,11 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Fixed — a typed wavelength's footnote named a band (2026-12-14)
+- On **A vs E** and **dA/dE**, a typed wavelength is footnoted as "495 nm (typed)".
+  It used to take the Band box's name ("polaron (chosen)" at 495 nm), but that box
+  only steers the automatic pick. Auto picks still name their band.
+
 ### Fixed — a folder could not be chosen on the first try on macOS (2026-12-14)
 - The first folder dialog of a session on the Mac sometimes returned nothing, and
   only a second open worked; the log caught it returning ''. Every folder picker

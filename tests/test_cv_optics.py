@@ -159,6 +159,9 @@ def test_the_cv_tab_draws_a_vs_e_and_dadE_a_colour_per_cycle(window, tmp_path):
     assert not panel.wl_auto.isChecked()
     assert "650 nm" in panel.canvas.ax.get_title()
     assert panel._export_name() == "cv_dade_650nm"   # two bands never share a file
+    # A typed wavelength names no band: the Band box only steers the auto pick.
+    assert panel._notes[0] == "650 nm (typed)"
+    assert not any("π–π*" in n or "polaron" in n for n in panel._notes)
     # A bleach's A falls with E, filling the upper left: the legend moves right.
     panel.wl_auto.setChecked(True)
     combo.setCurrentIndex(combo.findData("a_e"))

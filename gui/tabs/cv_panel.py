@@ -603,10 +603,12 @@ class CvPanel(QWidget):
                           {"color": colors[c["cycle"] - 1],
                            "linestyle": "-" if c["direction"] == "oxidizing" else "--"}))
         name = "polaron" if band == "polaron" else "π–π*"
-        notes = [f"{wl:.0f} nm, {name} ("
-                 + ("auto: largest " + ("rise" if band == "polaron" else "fall")
-                    + " between the lowest- and highest-potential spectra"
-                    if self.wl_auto.isChecked() else "chosen") + ")",
+        # A typed wavelength is reported as typed, with no band: the Band box only
+        # steers the auto pick, and 495 nm read "polaron (chosen)" (2026-12-14).
+        notes = [f"{wl:.0f} nm, {name} (auto: largest "
+                 + ("rise" if band == "polaron" else "fall")
+                 + " between the lowest- and highest-potential spectra)"
+                 if self.wl_auto.isChecked() else f"{wl:.0f} nm (typed)",
                  "solid oxidizing, dashed reducing",
                  "colour: cycle, dark = first",
                  f"each spectrum's E from the path swept at {cv['rate'] * 1000:.1f} "
