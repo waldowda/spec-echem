@@ -241,6 +241,12 @@ the selected fit is.
   (off, a NOT AT EQUILIBRIUM warning moves above the plot), and an **Experiment**
   filter (All / Doping ladder / PITT / GITT) shared by Fits and Ladder, shown only
   when a run has more than one experiment; the pre-dedope stays under every choice.
+- Added 2026-12-14 (the user): **Absorbance vs potential** and **dA/dE vs potential
+  (optical DOS)** on the CV tab's Plot combo, one band at a time (auto or typed
+  wavelength), a colour per cycle (also on I vs E and the CV's A vs t). The legend's
+  first row is the direction key "── E ↑  - - E ↓", in the emptiest corner; exports
+  carry the wavelength (`cv_a_e_770nm`); a typed wavelength is footnoted without a
+  band. These views draw the loaded run only.
 
 **Phase 4 (later, optional):** Band Fits as a Ladder sub-tab; a run overview (what
 the run contains, its film, its concerns) as the first thing the Analysis tab shows.
