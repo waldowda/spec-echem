@@ -396,8 +396,8 @@ electrochemistry. Narrow the plotted **Wavelength range** for a closer look (thi
 plot, not the data). **Save Plots** exports images; **Open Data Folder** opens the run folder;
 **Load Run…** reopens a previous run from disk. The folder dialog opens in the folder
 the last run came from, remembered between sessions (the data root if there is none yet);
-once a run is loaded, it opens in that run. On macOS it is Qt's own dialog, plainer than the
-Finder's: the native one sometimes returned nothing on the first open of a session. Each
+once a run is loaded, it opens in that run. On macOS the first open of a session has
+sometimes returned nothing; if **Open** does nothing, open it again. Each
 Load Run writes what the dialog returned to the app log
 (`{data_root}/logs/spec-echem.log`): if **Open** ever does nothing, that line says whether
 the dialog handed back a folder.

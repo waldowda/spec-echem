@@ -7,15 +7,16 @@ instrument nicknames reworded for the public repo. Open work lives in
 the record of what was closed. Section names that older docs and commit messages point
 to ("Live CV plot shows points…", "Figure output", the PITT history) are here.
 
-## Closed 2026-12-14 — the macOS Load Run first-try bug
+## 2026-12-14 — the macOS Load Run first-try bug (mitigated; open in TODO)
 
 Seen 2026-12-11 and not reproduced until 2026-12-14, when the dialog log added on the
 11th caught it: the first Load Run of a session logged `the folder dialog returned ''`
 and the second returned the folder. The app was never dropping a folder; the macOS
 native panel, as Qt drives it, handed back nothing. Every folder picker now goes
-through `gui/widgets/folder_dialog.py` (Qt's own dialog on macOS, native on Windows,
-where the fault was never seen), and Load Run / Add run open where the last run came
-from (`32c1e73`). Same day: the CV A vs E / dA/dE legend key, corner and export names
+through `gui/widgets/folder_dialog.py`, and Load Run / Add run open where the last
+run came from (`32c1e73`). That commit also put Qt's own dialog on macOS; the user
+reverted it the same evening (the native panel is far more useful), so the fault
+is only made less likely, by sparing the long navigation of the failure caught. Same day: the CV A vs E / dA/dE legend key, corner and export names
 (`32c1e73`), and the typed-wavelength footnote (`a97c96b`).
 
 ## Closed 2026-12-04 — PITT impedance on the Randles dummy, items 1-3

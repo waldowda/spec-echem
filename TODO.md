@@ -182,6 +182,12 @@ The CHANGELOG says what shipped; git log says when.
 
 ## Code, no rig needed
 
+- [ ] **macOS: the first Load Run of a session sometimes returns nothing** (seen
+      2026-12-11 and 2026-12-14; the log shows `the folder dialog returned ''`). The
+      native panel, not the app. Qt's own dialog fixed it but was rejected (the native
+      one is far more useful); now the dialog opens where the last run came from.
+      Watch the app log; if it recurs, try a narrower fix that keeps the native panel.
+
 - [ ] **PITT, impedance and GITT analysis: what is left** (PITT D, the impedance
       models, the KK check and the Compare tab built 2026-12-05; prototypes in
       `private-notes/gitt-prototype/`; film size for the 2026-12-04 runs: 125 nm,

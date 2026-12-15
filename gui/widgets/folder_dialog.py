@@ -3,11 +3,12 @@ remembered between sessions.
 
 Seen on the Mac 2026-12-11 and caught in the log 2026-12-14: the first folder
 dialog of a session returned '' -- a folder could not be selected until the
-dialog was closed and opened again. That is the macOS native panel as Qt drives
-it, not the app, so on macOS Qt's own dialog is used. Windows keeps its native
-one; the fault has never been seen there.
+dialog was closed and opened again. Qt's own dialog was tried on macOS the same
+day and REVERTED at the user's request: the native panel is far more useful.
+The dialog now opens where the last run came from, which removes the long
+navigation of the failure the log caught; results_tab logs every answer, so a
+recurrence will show.
 """
-import sys
 from pathlib import Path
 
 from qtpy.QtCore import QSettings
@@ -23,10 +24,9 @@ def _option(name):
 
 def pick_folder(parent, title, start=""):
     """The chosen folder as a string, or '' if the dialog was cancelled."""
-    options = _option("ShowDirsOnly")
-    if sys.platform == "darwin":
-        options = options | _option("DontUseNativeDialog")
-    return QFileDialog.getExistingDirectory(parent, title, start, options)
+    # The platform's own dialog everywhere: never DontUseNativeDialog (see above).
+    return QFileDialog.getExistingDirectory(parent, title, start,
+                                            _option("ShowDirsOnly"))
 
 
 def _settings():

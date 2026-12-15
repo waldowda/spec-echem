@@ -1,6 +1,6 @@
-"""The shared folder picker (2026-12-14): Qt's own dialog on macOS, where the
-native panel's first open of a session returned nothing, and the last run folder
-remembered between sessions."""
+"""The shared folder picker (2026-12-14): the platform's own dialog everywhere
+(Qt's dialog on macOS was tried and reverted at the user's request), and the
+last run folder remembered between sessions."""
 import os
 
 import pytest
@@ -27,15 +27,14 @@ def _has(options, name):
                 else (options & flag).value)
 
 
-@pytest.mark.parametrize("platform, native", [("darwin", False), ("win32", True)])
-def test_macos_uses_qts_own_dialog_and_windows_keeps_the_native_one(
-        monkeypatch, platform, native):
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_every_platform_keeps_its_native_dialog(monkeypatch, platform):
     from gui.widgets import folder_dialog
     seen = _capture(monkeypatch, "/x")
-    monkeypatch.setattr(folder_dialog.sys, "platform", platform)
+    monkeypatch.setattr("sys.platform", platform)
     assert folder_dialog.pick_folder(None, "t", "/start") == "/x"
     assert seen["start"] == "/start"
-    assert _has(seen["options"], "DontUseNativeDialog") is (not native)
+    assert not _has(seen["options"], "DontUseNativeDialog")
     assert _has(seen["options"], "ShowDirsOnly")
 
 

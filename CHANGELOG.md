@@ -16,12 +16,13 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
   It used to take the Band box's name ("polaron (chosen)" at 495 nm), but that box
   only steers the automatic pick. Auto picks still name their band.
 
-### Fixed — a folder could not be chosen on the first try on macOS (2026-12-14)
+### Changed — folder dialogs open where the last run came from (2026-12-14)
 - The first folder dialog of a session on the Mac sometimes returned nothing, and
   only a second open worked; the log caught it returning ''. Every folder picker
   (Load Run, Add run, copy a film size, the data folder) now goes through
-  `gui/widgets/folder_dialog.py`, which uses Qt's own dialog on macOS. Windows
-  keeps its native dialog.
+  `gui/widgets/folder_dialog.py`. Qt's own dialog was tried on macOS and reverted
+  the same day at the user's request (the native one is far more useful), so every
+  platform keeps its native dialog and the bug is mitigated, not fixed.
 - Load Run and Add run open where the last run came from, remembered between
   sessions (the run's parent folder, in the user's Qt settings; tests use a
   throwaway store via `tests/conftest.py`).
