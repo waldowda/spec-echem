@@ -11,6 +11,11 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Added — a Cursor box on the Data tab (2026-12-15)
+- **Cursor (read x, y)**, the hover readout the Analysis tabs have, on the Kinetics
+  trace and the electrochemistry plot. Never on the spectra view, where a click picks
+  the wavelength. Off by default; never in an export.
+
 ### Fixed — a typed wavelength's footnote named a band (2026-12-14)
 - On **A vs E** and **dA/dE**, a typed wavelength is footnoted as "495 nm (typed)".
   It used to take the Band box's name ("polaron (chosen)" at 495 nm), but that box

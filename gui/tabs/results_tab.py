@@ -149,6 +149,16 @@ class ResultsTab(QWidget):
             "cursor out of an exported figure; the wavelength is still followed.")
         self.show_wl_line.toggled.connect(self.on_segment_changed)
         view_row.addWidget(self.show_wl_line)
+        # Requested 2026-12-15: the hover readout the Analysis tabs have, on the
+        # Kinetics trace and the electrochemistry plot. Never on the spectra view,
+        # where a click picks the wavelength. Off by default; never in an export.
+        self.cursor_check = QCheckBox("Cursor (read x, y)")
+        self.cursor_check.setToolTip(
+            "Read x and y off the Kinetics trace and the electrochemistry plot as\n"
+            "the mouse moves; snaps to the nearest data point. Not on the spectra\n"
+            "view, and never in an exported figure.")
+        self.cursor_check.toggled.connect(self._sync_cursor)
+        view_row.addWidget(self.cursor_check)
 
         view_row.addStretch()
         ctrl_form.addRow("Optical view:", view_row)
@@ -325,7 +335,19 @@ class ResultsTab(QWidget):
         # The line is only drawn on the spectra view.
         if getattr(self, "show_wl_line", None) is not None:
             self.show_wl_line.setVisible(view == "spectra")
+        self._sync_cursor()
         return view
+
+    def _sync_cursor(self, *_):
+        """The readout on the electrochemistry plot, and on the upper plot only in
+        the Kinetics view."""
+        check = getattr(self, "cursor_check", None)
+        if check is None or not hasattr(self, "echem_canvas"):
+            return
+        on = check.isChecked()
+        view = self.view_combo.currentData()
+        self.canvas.set_readout(on and view == "kinetics")
+        self.echem_canvas.set_readout(on)
 
     def on_segment_changed(self, *_):
         view = self._sync_view_controls()

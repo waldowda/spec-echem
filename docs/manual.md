@@ -291,6 +291,11 @@ of the sweep. Typing a number or clicking the spectrum turns auto off; a click a
 carries the wavelength to the Analysis tab. The CV's density of states, an Optical view
 here until 2026-12-10, is on Analysis › **CV**.
 
+**Cursor (read x, y)** reads values off the plots as the mouse moves, snapping to the
+nearest data point: the electrochemistry plot always, and the upper plot in the Kinetics
+view. Never on the spectra view, where a click picks the wavelength, and never in an
+exported figure. Off by default.
+
 ## 5. Analysis
 
 Fitting, after a run. Since 2026-12-09 each sub-tab holds one figure (two on Fits,

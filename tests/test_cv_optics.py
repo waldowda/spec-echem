@@ -235,3 +235,23 @@ def test_the_legend_goes_to_the_emptiest_corner():
     assert _emptiest_corner([(e, 1 - rise)]) == "upper right"
     assert _emptiest_corner([(e, -np.exp(-((e - 0.15) / 0.1) ** 2))]) == "lower left"
     assert _emptiest_corner([]) == "upper left"
+
+
+def test_the_data_tab_cursor_reads_kinetics_and_echem_never_spectra(window, tmp_path):
+    """Requested 2026-12-15: one Cursor box on the Data tab. The spectra view keeps
+    its click-to-pick wavelength, so the readout is never on it."""
+    pytest.importorskip("qtpy")
+    _optics_window(window, tmp_path)
+    r = window.results_tab
+    combo = r.view_combo
+    assert not r.cursor_check.isChecked()                 # off by default
+    assert not r.canvas.readout_on() and not r.echem_canvas.readout_on()
+    combo.setCurrentIndex(combo.findData("spectra"))
+    r.cursor_check.setChecked(True)
+    assert r.echem_canvas.readout_on() and not r.canvas.readout_on()
+    combo.setCurrentIndex(combo.findData("kinetics"))
+    assert r.canvas.readout_on() and r.echem_canvas.readout_on()
+    combo.setCurrentIndex(combo.findData("spectra"))
+    assert not r.canvas.readout_on()
+    r.cursor_check.setChecked(False)
+    assert not r.canvas.readout_on() and not r.echem_canvas.readout_on()
