@@ -138,11 +138,10 @@ Each group shows an **estimate** under its settings: how many steps, and how lon
 run can take. Read it before Start. Anything that would stop the run is shown in red
 right there, so a bad setting is caught before the cell is switched on.
 
-**Analysis:** a PITT's charge per step, dQ/dE, g(E) and its impedance sweeps are on
-the Analysis tab's **PITT** tab, and a GITT's on its **GITT** tab (§5). Not built yet: the fit
-of each step's current (diffusion time and D), the impedance film models, and the
-comparison between PITT, impedance and CV. Those wait on a real film. All the data
-are in the `.h5` files.
+**Analysis:** a PITT's charge per step, dQ/dE, g(E), D and its impedance sweeps
+(with the film models) are on the Analysis tab's **PITT** tab, and a GITT's on its
+**GITT** tab (§5). The **Film** tab puts PITT, GITT, impedance and CV on one plot. All
+the data are in the `.h5` files.
 
 #### PITT — potential staircase
 
@@ -658,7 +657,7 @@ sweep is fitted with four models:
 |---|---|---|
 | **CPE alone** | Rs + CPE | A film that passes no DC current on the sweep's time scale: the low-doping steps of the 2026-12-04 film. |
 | **CPE Randles** | Rs + CPE ∥ Rct | An interfacial arc: that film at 0.4 and 0.6 V, Rct falling as doping rose. |
-| **CPE + transmission line** | Rs + CPE ∥ (Rct + Z_TL) | The film's ion resistance and capacitance spread through its thickness, giving D = L²/(R_ion·C). Only meaningful once the sweep reaches the film's capacitance, below about 1/(2π·L²/D) — a few mHz for D ≈ 3×10⁻¹² cm²/s and 125 nm. |
+| **CPE + transmission line** | Rs + CPE ∥ (Rct + Z_TL) | The film's ion resistance and capacitance spread through its thickness, giving D = L²/(R_ion·C). Only meaningful once the sweep reaches the film's capacitance, below about 1/(2π·L²/D) — about 2 mHz for, say, D = 10⁻¹² cm²/s and 100 nm. |
 | **Randles (ideal Cdl)** | Rs + Cdl ∥ Rct | For reference: it missed every sweep of the first real film by 10–20%. |
 
 A **CPE** (constant-phase element) is a capacitor whose phase is not quite −90°:

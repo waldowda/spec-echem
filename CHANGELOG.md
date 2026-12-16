@@ -37,7 +37,8 @@ data on either rig, and the Gamry Interface 1010E beyond its trigger runs.
 - The spec-echem readers moved there from `rajgiriUW/OECT_processing` on 2026-11-10.
   `docs/data-format.md` checked against real PITT and GITT files: it now documents
   `cutoff_unresolved` and the Autolab GITT's 0 A start, and no longer says the GITT
-  analysis is unbuilt.
+  analysis is unbuilt. The manual no longer lists the PITT D, the impedance film
+  models and the cross-technique comparison as unbuilt.
 
 ### Fixed — Autolab GITT: no current before the trigger; a cell left on says so (2026-12-16)
 - **The first pulse waited on nothing.** While spectrum 0 waits for its trigger,

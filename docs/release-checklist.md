@@ -98,8 +98,10 @@ already cover several cells of this table; tick those from their logs.
       paths (the standing pre-commit pattern). (2026-12-16: files clean; the only
       name is the author's own, in the credits and in six older commit messages.)
 - [x] No tracked file or folder name encodes a sample.
-- [ ] Read the CHANGELOG and the manual for meaning, not just words: methods and
-      evidence only, nothing about what a sample is or means.
+- [x] Read the CHANGELOG and the manual for meaning, not just words: methods and
+      evidence only, nothing about what a sample is or means. (2026-12-16: no sample
+      identity; real-film numbers appear only as evidence for a method or a fix. A
+      diffusion example that read like a measured value was made generic.)
 
 ## 8. Documentation
 
