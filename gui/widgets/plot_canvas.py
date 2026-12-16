@@ -1310,7 +1310,10 @@ class MplCanvas(FigureCanvasQTAgg):
         colored by elapsed time (viridis), with a colorbar so the time evolution
         is legible. title is shown above the plot (the segment label).
         """
-        self._ylabel = "Absorbance"
+        # Both labels: setting only y left the x label of whatever this canvas drew
+        # last, so a spectrum exported after a kinetics view read "Time (s)" under
+        # a wavelength axis (2026-12-15).
+        self._xlabel, self._ylabel = "Wavelength (nm)", "Absorbance"
         self._new_axes()
         wl = absorb_df.index.values
         times = [float(c) for c in absorb_df.columns]

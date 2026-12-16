@@ -854,6 +854,51 @@ def test_directions_that_disagree_are_called_out_as_non_equilibrium():
     assert dos_equilibrium_check(close)[0], "50 mV apart is ordinary hysteresis"
 
 
+def test_a_sweep_still_rising_at_the_vertex_is_compared_by_its_real_peak():
+    """2026-12-15, 2 mV/s CV on a real film: the oxidizing sweep's largest g was the
+    side current at the 1.5 V vertex, and the check reported "784 mV apart" against
+    the reducing peak when the waves were ~250 mV apart. The edge is not a peak."""
+    e = np.linspace(-1.5, 0.0, 200)
+    wave = lambda c: 3e21 * np.exp(-((e - c) ** 2) / (2 * 0.08 ** 2))
+    side = 9e21 * np.exp((-e - 1.5) / 0.05)          # climbs to the vertex at -1.5
+    curves = [{"direction": "oxidizing (forward)", "energy_ev": e,
+               "dos": wave(-0.97) + side + 1e19},
+              {"direction": "reducing (reverse)", "energy_ev": e,
+               "dos": wave(-0.72) + 1e19}]
+    ok, msg = dos_equilibrium_check(curves)
+    assert not ok, msg
+    import re
+    apart = int(re.search(r"(\d+) mV apart", msg).group(1))
+    assert 240 <= apart <= 260, msg                     # grid step is 7.5 mV
+
+
+def test_a_sweep_with_no_peak_in_the_window_gives_a_lower_bound():
+    """A forward sweep that only rises (a real film at 20 mV/s, 2026-12-15) has its
+    peak past the vertex: the separation is reported as AT LEAST the distance from
+    the edge -- still a concern, never silence, since this is the case the check
+    exists for."""
+    e = np.linspace(-1.4, 0.5, 200)
+    curves = [{"direction": "oxidizing (forward)", "energy_ev": e,
+               "dos": 1e20 * np.exp(-(e + 0.4) / 0.3)},
+              {"direction": "reducing (reverse)", "energy_ev": e,
+               "dos": 1e20 * np.exp(-((e + 0.52) ** 2) / (2 * 0.17 ** 2))}]
+    ok, msg = dos_equilibrium_check(curves)
+    assert not ok and "not keeping up" in msg
+    assert "oxidizing sweep has no peak inside the window" in msg
+    import re
+    bound = int(re.search(r"at least (\d+) mV", msg).group(1))
+    assert 870 <= bound <= 890, msg                    # edge -1.4 to peak -0.52
+
+
+def test_two_sweeps_with_no_peak_in_the_window_cannot_be_compared():
+    e = np.linspace(-1.4, 0.5, 200)
+    rising = 1e20 * np.exp(-(e + 0.4) / 0.3)
+    ok, msg = dos_equilibrium_check(
+        [{"direction": "oxidizing (forward)", "energy_ev": e, "dos": rising},
+         {"direction": "reducing (reverse)", "energy_ev": e, "dos": rising[::-1]}])
+    assert ok and msg == ""
+
+
 def test_one_direction_alone_cannot_be_checked():
     """No control, so no verdict -- and silence is the honest answer, not a pass
     dressed up as evidence."""

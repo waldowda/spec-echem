@@ -643,3 +643,19 @@ def test_a_typed_wavelength_is_recorded_as_typed(app, tmp_path):
     wl = tab._fit_wl["Doping 0"]
     assert abs(wl - 600.0) < 20 and f"wavelength: {wl:.1f} nm (typed)" in ctx, ctx
     assert "model: exp" in ctx
+
+
+def test_spectra_read_wavelength_after_a_time_plot_on_the_same_canvas(app):
+    """2026-12-15: show_absorbance set only the y label, so on a canvas that had
+    just drawn a time trace the exported spectra read "Time (s)" under a
+    wavelength axis."""
+    canvas = MplCanvas()
+    canvas.show_chrono(pd.DataFrame({"Corrected time (s)": [0.0, 1.0, 2.0],
+                                     "WE(1).Current (A)": [1e-6, 2e-6, 3e-6]}))
+    assert canvas.ax.get_xlabel() == "Time (s)"
+    frame = pd.DataFrame(np.arange(12.0).reshape(4, 3),
+                         index=[400.0, 500.0, 600.0, 700.0],
+                         columns=[0.0, 1.0, 2.5])
+    canvas.show_absorbance(frame)
+    assert canvas.ax.get_xlabel() == "Wavelength (nm)"
+    assert canvas.ax.get_ylabel() == "Absorbance"

@@ -1512,6 +1512,19 @@ def fit_exponential_tail(energy, dos):
     }
 
 
+def _interior_peak(g):
+    """Index of the highest point that is the maximum of its own neighbourhood
+    (±5% of the points) and lies at least that far from either end; None if no
+    point qualifies -- e.g. a curve still rising at the window's edge."""
+    n = len(g)
+    w = max(2, n // 20)
+    best = None
+    for i in range(w, n - w):
+        if g[i] >= g[i - w:i + w + 1].max() and (best is None or g[i] > g[best]):
+            best = i
+    return best
+
+
 def dos_equilibrium_check(curves):
     """Do the two sweep directions agree enough for g(E) to mean anything?
 
@@ -1529,6 +1542,15 @@ def dos_equilibrium_check(curves):
 
     Returns (ok, message). A pass is not proof of equilibrium — only a scan-rate
     series showing i/v collapsing onto one curve is that — but a failure is decisive.
+
+    Each direction's peak is its highest INTERIOR maximum, never a point at the
+    window's edge: a sweep still climbing at the vertex (side current) has its
+    largest g there, and comparing that against the other direction's real peak
+    reported "784 mV apart" on a 2 mV/s CV whose waves were ~250 mV apart
+    (2026-12-15). A direction with no interior peak has its peak somewhere past the
+    edge, so the separation is a LOWER BOUND ("at least"), measured from the edge --
+    the still-rising sweep is the very case this check exists for. Two directions
+    with no interior peak give nothing to compare.
     """
     peaks = {}
     for curve in curves:
@@ -1537,15 +1559,28 @@ def dos_equilibrium_check(curves):
         good = np.isfinite(g) & np.isfinite(e) & (g > 0)
         if good.sum() < 3:
             continue
-        peaks[curve["direction"]] = float(e[good][int(np.argmax(g[good]))])
+        peak = _interior_peak(g[good])
+        inside = peak is not None
+        if not inside:
+            peak = int(np.argmax(g[good]))                 # the edge it rises to
+        peaks[curve["direction"]] = (float(e[good][peak]), inside)
     if len(peaks) < 2:
         return True, ""
 
-    (_, a), (_, b) = sorted(peaks.items())
+    (_, (a, a_in)), (_, (b, b_in)) = sorted(peaks.items())
+    if not (a_in or b_in):
+        return True, ""
     separation = abs(a - b)
     if separation <= 0.15:
         return True, ""
+    if a_in and b_in:
+        apart = f"the two directions peak {separation * 1000:.0f} mV apart"
+    else:
+        rising = [d for d, (_, inside) in peaks.items() if not inside][0].split()[0]
+        apart = (f"the {rising} sweep has no peak inside the window -- it is still "
+                 f"rising at the edge, at least {separation * 1000:.0f} mV from the "
+                 f"other direction's peak")
     return False, (
-        f"the two directions peak {separation * 1000:.0f} mV apart, so the film is not "
+        f"{apart}, so the film is not "
         f"keeping up with the sweep — g = i/(v·e·V) assumes it does, and neither curve "
         f"is a density of states until a slower scan brings them together")

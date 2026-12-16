@@ -11,6 +11,15 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Fixed — the CV DOS equilibrium check and the spectra x-axis (2026-12-15)
+- **The CV DOS "peak N mV apart" concern took the window's edge for a peak.** A
+  sweep still rising at the vertex (side current) has its largest value there; on a
+  real 2 mV/s CV that gave "784 mV apart" for waves ~260 mV apart. Each direction's
+  peak is now its highest interior maximum. A sweep with no peak inside the window
+  is reported as "at least N mV" from the edge, so the concern stays.
+- **The spectra plot's x-axis read "Time (s)"** when the same canvas had last drawn a
+  time trace, in the app and in exports. It now always reads wavelength.
+
 ### Changed — Abort keeps what the segment recorded (2026-12-15)
 - **Abort** used to discard the whole segment it interrupted, so a CV lost its
   finished cycles with the one in progress. Now everything recorded up to the abort
