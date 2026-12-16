@@ -526,6 +526,10 @@ def acquire_pitt(spec, pot, plan, settings, trigger=True, abort_event=None,
             spec.set_trigger_mode(0)           # also when the pulse guard cut it
         if result is None:
             return record                      # aborted before anything ran
+        if kind == "gitt" and hasattr(pot, "gitt_begin"):
+            # A Python-timed GITT (the Autolab) sat at 0 A until now: spectrum 0 is
+            # back, so the trigger works, and the first pulse may start.
+            pot.gitt_begin()
         k = 0
         step = plan[0]
         step_start = anchor = clock()

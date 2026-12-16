@@ -879,6 +879,17 @@ def _set_cell(inst, on):
     inst.Ei.CellOnOff = EI.EICellOnOff.On if on else EI.EICellOnOff.Off
 
 
+def _cell_reads_off(inst):
+    """True if Ei.CellOnOff reads Off, False if it reads anything else, None if it
+    cannot be read. Whether the SDK reports the relay's real state or only echoes
+    the last write is unconfirmed on the rig (2026-12-16)."""
+    try:
+        from EcoChemie.Autolab.Sdk import EI
+        return inst.Ei.CellOnOff == EI.EICellOnOff.Off
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _kept_on_abort(name, segment, read, fallback=None, fallback_note=""):
     """The echem recorded before an Abort, or None -- logged either way.
 
@@ -1425,10 +1436,27 @@ class AutolabPotentiostat(Potentiostat):
     # that probe drives these same methods, so its verdict is this code's verdict.
     supports_pitt = True
 
+    def _refuse_if_cell_left_on(self, what):
+        """A staircase that could not switch the cell off must not let the next one
+        start on top of it (2026-11-15 review). Cleared once Ei reads the cell Off,
+        i.e. after it was switched off in NOVA or at the instrument."""
+        if not getattr(self, "_cell_left_on", False):
+            return
+        if _cell_reads_off(self._inst):
+            self._cell_left_on = False
+            get_run_logger().info("Autolab: the cell now reads OFF; %s may start.", what)
+            return
+        raise RuntimeError(
+            f"Autolab: the last PITT/GITT could not switch the cell off, and it does "
+            f"not read off now, so this {what} will not start. Switch the cell off in "
+            f"NOVA or at the instrument, then start again (if it still refuses, "
+            f"Disconnect and Connect).")
+
     def pitt_prepare(self, potential):
         """Mode, range and the first setpoint, with the cell still OPEN."""
         if self._inst is None:
             raise RuntimeError("Autolab not open: call open() before a PITT.")
+        self._refuse_if_cell_left_on("PITT")
         self._ei_mode = True
         self._aborted = False
         self._overloaded = False
@@ -1513,22 +1541,34 @@ class AutolabPotentiostat(Potentiostat):
         """Cell off. Called from acquire_pitt()'s finally, so it runs on every exit."""
         if self._inst is None:
             return
+        zero_failed = None
         if self._gitt is not None:
             # 0 A first: if the cell-off below fails, the galvanostat is at least
             # not left driving a pulse.
             try:
                 self._inst.Ei.Setpoint = 0.0
             except Exception as exc:  # noqa: BLE001
+                zero_failed = exc
                 get_run_logger().warning("Autolab: could not write 0 A: %s", exc)
         try:
             _set_cell(self._inst, False)
         except Exception as exc:  # noqa: BLE001
             # Stay galvanostatic at 0 A: switching to potentiostatic with the cell
             # still on would put the last Setpoint, read as volts, on the film.
+            if self._gitt is None:
+                state = ("The cell is still ON, held at the last step's potential.")
+            elif zero_failed is None:
+                state = ("The cell is still ON, galvanostatic at 0 A (that write "
+                         "succeeded), so no current should flow.")
+            else:
+                state = (f"The 0 A write ALSO failed ({zero_failed}): CURRENT MAY STILL "
+                         f"BE FLOWING through the film at the last pulse setpoint.")
             get_run_logger().error(
-                "Autolab: could not switch the cell OFF (%s). Switch it off in NOVA "
-                "or at the instrument.", exc)
+                "Autolab: could not switch the cell OFF (%s). %s Switch it off in "
+                "NOVA or at the instrument NOW. The next PITT or GITT will not start "
+                "until the cell reads off.", exc, state)
             self._device_lost = True
+            self._cell_left_on = True
             return
         if self._gitt is not None:
             # Back to potentiostatic, cell already off, so nothing after a GITT
@@ -1556,6 +1596,7 @@ class AutolabPotentiostat(Potentiostat):
         """Galvanostatic mode, the range for the pulse, the first setpoint: cell OPEN."""
         if self._inst is None:
             raise RuntimeError("Autolab not open: call open() before a GITT.")
+        self._refuse_if_cell_left_on("GITT")
         self._ei_mode = True
         self._aborted = False
         self._overloaded = False
@@ -1567,11 +1608,23 @@ class AutolabPotentiostat(Potentiostat):
         ei = self._inst.Ei
         _set_ei_mode(ei, potentiostatic=False)
         _set_current_range(ei, rng)
-        back = self._gitt_start(step, t0=None)
+        # The cell opens at 0 A and the first pulse waits for gitt_begin(), called
+        # once spectrum 0 has come back (decided 2026-12-16). Until then nothing reads
+        # E -- the loop is inside the spectrometer's wait -- so a pulse started at
+        # cell-on ran unguarded, its whole length and more if the trigger never
+        # arrived. Now a missing trigger costs a cell at 0 A, never a current.
+        self._gitt_write_current(0.0)
+        self._gitt.update(step=step, t0=None, on=False, pending=step)
         get_run_logger().info(
-            "Autolab GITT: galvanostatic, range %s, first step %+.4g A (read back "
-            "%+.4g A) for %g s; cell still open.", rng, step.current, back,
-            step.pulse_s)
+            "Autolab GITT: galvanostatic, range %s; the cell opens at 0 A and the "
+            "first step's %+.4g A for %g s starts once spectrum 0 proves the trigger;"
+            " cell still open.", rng, step.current, step.pulse_s)
+
+    def gitt_begin(self):
+        """Spectrum 0 is back, so the trigger works: start the first step's pulse."""
+        step = self._gitt.pop("pending", None) if self._gitt else None
+        if step is not None:
+            self._gitt_start(step, t0=time.perf_counter())
 
     def gitt_next(self, step):
         """The next titration step: its pulse current, the cell LEFT ON."""
@@ -1581,7 +1634,7 @@ class AutolabPotentiostat(Potentiostat):
         """Write the step's opening current. A step with no pulse opens at 0 A."""
         amps = step.current if step.pulse_s > 0 else 0.0
         back = self._gitt_write_current(amps)
-        # t0 None: the pulse starts when fire() switches the cell on.
+        # t0 None would time the pulse from cell-on; every caller now passes one.
         self._gitt.update(step=step, t0=t0, on=step.pulse_s > 0)
         return back
 

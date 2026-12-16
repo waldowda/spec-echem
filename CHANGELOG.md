@@ -11,6 +11,20 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Fixed — Autolab GITT: no current before the trigger; a cell left on says so (2026-12-16)
+- **The first pulse waited on nothing.** While spectrum 0 waits for its trigger,
+  nothing reads E, so a first pulse started at cell-on ran its whole length (and
+  ~1 s more if the trigger never came) with no potential window. The cell now opens
+  at **0 A**, and the first pulse starts once spectrum 0 is back. A missing trigger
+  costs a cell at 0 A and the "No trigger" warning, never a current. Spectrum 0 is
+  now a 0 A spectrum, and the first pulse starts at its step's t = 0.
+- **A failed cell-off now says whether current may still flow**: at 0 A (that write
+  succeeded) or, if the 0 A write also failed, "CURRENT MAY STILL BE FLOWING".
+  The next PITT or GITT on that connection refuses to start until `Ei` reads the
+  cell off (switch it off in NOVA or at the instrument; or Disconnect and Connect).
+  Whether `Ei.CellOnOff` reads the relay or echoes the last write is unchecked on
+  the rig.
+
 ### Changed — every CV plot: a fixed colour per cycle, reducing dashed (2026-12-16)
 - **Cycle N is the same colour in every run and on every CV plot** (I vs E, the
   CV's absorbance vs time, A vs E, dA/dE): black, purple, green, ochre, pink,

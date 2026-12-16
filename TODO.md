@@ -162,10 +162,6 @@ The CHANGELOG says what shipped; git log says when.
 - [ ] **The every-step legend names only five steps** (`staircase_draw.MAX_LABELS`),
       which led to misreading which steps cross zero (2026-12-09). Consider labelling
       more, or naming the hidden ones in the footnote.
-- [ ] **The `fast-tau-check` branch** (`9daaee6`, built 2026-10-03, not merged). On real
-      data it flags 2.5% of biexp fits, nearly all in the first steps of one run, and it
-      flags the whole fit though the slow tau may be fine. Merge as is; flag only the
-      fast component; or drop it.
 - [ ] **A hold before the CV** — on hold (2026-10-07: the doped start was a setup slip).
       Keep or drop.
 - [ ] **Move the current-range control to tab 1**, one control beside the instrument
@@ -224,20 +220,16 @@ The CHANGELOG says what shipped; git log says when.
       it before and after ReadZ, `docs/bench-2026-10-26.md`). Left:
   - [ ] On the rig (Autolab, dummy): a GITT whose trigger edge reaches nothing, without
         touching the cable: set `autolab_dio_mask` to an unused pin (e.g. `0x02`; pin 1
-        is the trigger). Confirm the pulse is cut ~1 s past its end, cell off, with the
-        "No spectrum came back" error. Put the mask back to `0x01` after.
+        is the trigger). Since 2026-12-16 expect the cell at 0 A with NO pulse (read
+        the current), the "No trigger after 10 s" warning, and the cell off at Abort.
+        Put the mask back to `0x01` after.
   - Not fixing for now: Abort can call `Abort()` on an earlier CV's finished Autolab
     procedure (SDK effect unknown). A Gamry GITT `pulse_s` under half a period rounds
     to no pulse.
-- [ ] **Second review of the fixes (2026-11-15)** — 6 of 8 FIXED with tests (see the
-      CHANGELOG). Left, needing a decision:
-  - Autolab GITT: while spectrum 0 waits for its trigger nothing reads E, so a first
-    pulse runs its whole length (+ ~1 s) with no potential window. Options: (a) start
-    every Autolab GITT with a short 0 A rest, so the trigger is proven before current
-    flows; (b) cut at the no-trigger warning when no spectrum has ever arrived.
-  - Autolab cell-off failure after a failed 0 A write: say plainly that current may
-    still flow, and have the next PITT/GITT prepare refuse while `Ei` reads the cell
-    on (check on the rig that the SDK reads the cell state).
+- [ ] **Second review of the fixes (2026-11-15)** — 8 of 8 FIXED with tests (the last
+      two 2026-12-16, see the CHANGELOG). Left, on the rig:
+  - Autolab: does `Ei.CellOnOff` read the relay's real state or echo the last write?
+    The refusal after a failed cell-off clears only when it reads Off.
   - On the rig (Gamry, dummy): does `CiivCurve` record a t = 0 point? The applied
     pulse `min(seen, n_pulse) * period` is +/-1 period until checked.
 - [ ] **Charge plots in "Export all figures"** (it writes the fit traces and the Kinetics

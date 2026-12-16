@@ -368,8 +368,11 @@ step's end is always at 0 A — never hold mid-pulse.
   `[0 A]`, so the INSTRUMENT times the pulse. Its StopAt on E ends a pulse;
   `ChronoCurve`'s does not. The DAC is zeroed before cell-on. The range is chosen as
   3 x |I|, not `gamry_current_range`.
-- **Autolab:** Ei GALVANOSTATIC, so `Setpoint` is in amps. The first `pitt_sample()`
-  at or after `pulse_s` writes 0 A (Python timing, ±1 tick). `pitt_end()` restores
+- **Autolab:** Ei GALVANOSTATIC, so `Setpoint` is in amps. The cell opens at 0 A and
+  the first pulse starts at `gitt_begin()`, once spectrum 0 is back (2026-12-16:
+  nothing reads E during that wait). The first `pitt_sample()`
+  at or after `pulse_s` writes 0 A (Python timing, ±1 tick). A failed cell-off sets
+  `_cell_left_on`; the next PITT/GITT refuses until `Ei.CellOnOff` reads Off. `pitt_end()` restores
   potentiostatic. The E window is Python's only. The range comes from the pulse
   (`gitt_autolab_range`).
 - **The E window ENDS THE RUN** (`e_limit`), as does the driver's `gitt_e_stopped()`.
@@ -525,7 +528,7 @@ Fitting after a run: `spec_echem/analysis.py` holds the maths (no Qt, no hardwar
   is gone — `set_layout_engine` (3.6+) crashed the GUI at startup there.
 
 ### Known gaps (see TODO.md)
-- **`gui/` coverage — no longer the gap it was.** 1391 tests total (1390 pass, 1 skip; counted 2026-12-16);
+- **`gui/` coverage — no longer the gap it was.** 1395 tests total (1394 pass, 1 skip; counted 2026-12-16);
   `tests/test_gui_layout.py` alone holds 244 and `tests/test_dark_save.py` another 3, both
   headless via `QT_QPA_PLATFORM=offscreen`. This line read "165 total, exactly 4 touch `gui/`"
   until 2026-09-24, which was badly stale — recount before quoting it. The reason the coverage

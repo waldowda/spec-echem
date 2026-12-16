@@ -2919,14 +2919,25 @@ def test_the_gitt_range_carries_the_pulse_with_headroom():
     assert potentiostat.gitt_autolab_range(s) == "CR12_10uA"
 
 
-def test_the_autolab_gitt_starts_galvanostatic_with_the_pulse_set_and_the_cell_open(
+def test_the_autolab_gitt_opens_at_zero_amps_and_pulses_only_after_spectrum_0(
         gitt_autolab):
+    """Decided 2026-12-16: nothing reads E while spectrum 0 waits for its trigger, so
+    the first pulse waits for gitt_begin() (spectrum 0 back). Cell-on is at 0 A."""
     from spec_echem.gitt import gitt_plan
     p, inst, modes, ranges = gitt_autolab
     p.gitt_prepare(gitt_plan(p.settings)[0])
     assert modes == ["gstat"] and ranges == ["CR11_100uA"]
+    assert inst.Ei.Setpoint == 0.0 and inst.Ei.Cell is False
+    p.fire()
+    time.sleep(0.06)                                  # past the pulse length
+    p.pitt_sample()
+    assert inst.Ei.Setpoint == 0.0                    # no pulse before the trigger
+    p.gitt_begin()
     assert inst.Ei.Setpoint == pytest.approx(10e-6)
-    assert inst.Ei.Cell is False
+    time.sleep(0.06)
+    p.gitt_begin()                                    # once only: no second pulse
+    p.pitt_sample()
+    assert inst.Ei.Setpoint == 0.0
 
 
 def test_a_rest_step_opens_at_zero_amps(gitt_autolab):
@@ -2942,6 +2953,7 @@ def test_the_first_sample_after_the_pulse_writes_zero_amps(gitt_autolab):
     p, inst, _modes, _ranges = gitt_autolab
     p.gitt_prepare(gitt_plan(p.settings)[0])
     p.fire()
+    p.gitt_begin()
     p.pitt_sample()
     assert inst.Ei.Setpoint == pytest.approx(10e-6)        # still pulsing
     time.sleep(0.06)
@@ -2979,6 +2991,83 @@ def test_a_failed_cell_off_leaves_the_autolab_at_zero_amps_not_potentiostatic(
     assert p.device_lost()
 
 
+def _cell_off_fails(p, inst, monkeypatch, zero_fails):
+    """Run a GITT's pitt_end with the cell-off (and maybe the 0 A write) failing;
+    -> the error lines logged."""
+    import logging
+    from spec_echem.gitt import gitt_plan
+    p.gitt_prepare(gitt_plan(p.settings)[0])
+    p.fire()
+    p.gitt_begin()
+
+    def fails(inst_, on):
+        raise RuntimeError("no reply")
+
+    monkeypatch.setattr(potentiostat, "_set_cell", fails)
+    if zero_fails:
+        class NoZero:
+            def __init__(self, ei):
+                self.__dict__["_ei"] = ei
+            def __getattr__(self, name):
+                return getattr(self._ei, name)
+            def __setattr__(self, name, value):
+                if name == "Setpoint" and value == 0.0:
+                    raise RuntimeError("write refused")
+                setattr(self._ei, name, value)
+        inst.Ei = NoZero(inst.Ei)
+    lines = []
+
+    class Grab(logging.Handler):
+        def emit(self, record):
+            lines.append(record.getMessage())
+
+    log = potentiostat.get_run_logger()
+    h = Grab(level=logging.ERROR)
+    log.addHandler(h)
+    try:
+        p.pitt_end()
+    finally:
+        log.removeHandler(h)
+    return lines
+
+
+def test_a_failed_cell_off_says_plainly_whether_current_may_flow(gitt_autolab,
+                                                                 monkeypatch):
+    p, inst, _modes, _ranges = gitt_autolab
+    held = _cell_off_fails(p, inst, monkeypatch, zero_fails=False)
+    assert any("0 A (that write succeeded)" in m for m in held)
+    assert not any("CURRENT MAY STILL BE FLOWING" in m for m in held)
+
+
+def test_a_failed_cell_off_after_a_failed_zero_says_current_may_flow(gitt_autolab,
+                                                                     monkeypatch):
+    p, inst, _modes, _ranges = gitt_autolab
+    lines = _cell_off_fails(p, inst, monkeypatch, zero_fails=True)
+    assert any("CURRENT MAY STILL BE FLOWING" in m for m in lines)
+
+
+def test_the_next_staircase_refuses_until_the_cell_reads_off(gitt_autolab,
+                                                            monkeypatch):
+    """2026-11-15 review: after a failed cell-off, a PITT or GITT must not start on
+    top of a cell that may still be on. It may once Ei reads the cell off."""
+    from spec_echem.gitt import gitt_plan
+    p, inst, _modes, _ranges = gitt_autolab
+    _cell_off_fails(p, inst, monkeypatch, zero_fails=False)
+    reads = {"off": False}
+    monkeypatch.setattr(potentiostat, "_cell_reads_off", lambda i: reads["off"])
+    with pytest.raises(RuntimeError, match="will not start"):
+        p.gitt_prepare(gitt_plan(p.settings)[0])
+    with pytest.raises(RuntimeError, match="will not start"):
+        p.pitt_prepare(0.1)
+    monkeypatch.setattr(potentiostat, "_cell_reads_off", lambda i: None)  # unreadable
+    with pytest.raises(RuntimeError, match="will not start"):
+        p.pitt_prepare(0.1)
+    reads["off"] = True                              # switched off in NOVA
+    monkeypatch.setattr(potentiostat, "_cell_reads_off", lambda i: reads["off"])
+    p.pitt_prepare(0.1)                              # allowed again
+    assert not p._cell_left_on
+
+
 def test_a_spectrometer_that_never_returns_cannot_hold_the_pulse_on(gitt_autolab):
     """Python ends an Autolab pulse, so a wait on the spectrometer (no trigger edge,
     a stalled detector) would leave the galvanostat pulsing with nobody checking E.
@@ -2989,9 +3078,11 @@ def test_a_spectrometer_that_never_returns_cannot_hold_the_pulse_on(gitt_autolab
     p, inst, modes, _ranges = gitt_autolab
 
     class NeverReturns(FakeSpectrometer):
+        """Spectrum 0 comes back (the trigger works), then the detector stalls."""
         def measure(self, abort_event=None, on_armed=None):
             if on_armed is not None:
                 on_armed()
+                return super().measure(None, None)
             while not abort_event.is_set():
                 time.sleep(0.001)
             return None
@@ -3005,12 +3096,42 @@ def test_a_spectrometer_that_never_returns_cannot_hold_the_pulse_on(gitt_autolab
     assert modes == ["gstat", "pstat"]
 
 
+def test_a_trigger_that_never_arrives_leaves_the_autolab_at_zero_amps(gitt_autolab):
+    """Spectrum 0 never comes back: the cell sits at 0 A, never pulsing, until Abort
+    (the no-trigger warning tells the user). 2026-12-16, option (a)."""
+    import threading
+    from spec_echem.acquisition import acquire_pitt
+    from spec_echem.fakes import FakeSpectrometer
+    from spec_echem.gitt import gitt_plan
+    p, inst, modes, _ranges = gitt_autolab
+    written = []
+    real = p._gitt_write_current
+    p._gitt_write_current = lambda a: (written.append(a), real(a))[1]
+
+    class NoTrigger(FakeSpectrometer):
+        def measure(self, abort_event=None, on_armed=None):
+            if on_armed is not None:
+                on_armed()
+            while not abort_event.is_set():
+                time.sleep(0.001)
+            return None
+
+    abort = threading.Event()
+    threading.Timer(0.3, abort.set).start()          # several pulse lengths
+    record = acquire_pitt(NoTrigger(), p, gitt_plan(p.settings), p.settings,
+                          kind="gitt", abort_event=abort)
+    assert not record.steps
+    assert written and all(a == 0.0 for a in written)
+    assert inst.Ei.Cell is False and modes == ["gstat", "pstat"]
+
+
 def test_unreadable_samples_during_a_pulse_stop_the_gitt(gitt_autolab, monkeypatch):
     from spec_echem.gitt import gitt_plan
     p, inst, _modes, _ranges = gitt_autolab
     p.settings["gitt_pulse_s"] = 30.0
     p.gitt_prepare(gitt_plan(p.settings)[0])
     p.fire()
+    p.gitt_begin()
     monkeypatch.setattr(potentiostat, "sample_ei", lambda inst_: False)
     for _ in range(potentiostat.AUTOLAB_GITT_MAX_BAD_SAMPLES - 1):
         assert math.isnan(p.pitt_sample()[1])        # one or two are normal
@@ -3041,6 +3162,7 @@ def test_a_streak_of_bad_samples_does_not_carry_into_the_next_staircase(
     p.settings["gitt_pulse_s"] = 30.0
     p.gitt_prepare(gitt_plan(p.settings)[0])
     p.fire()
+    p.gitt_begin()
     monkeypatch.setattr(potentiostat, "sample_ei", lambda inst_: False)
     assert math.isnan(p.pitt_sample()[1])            # the first, not the tenth
 
@@ -3074,7 +3196,8 @@ def test_a_whole_gitt_runs_on_the_autolab_driver(gitt_autolab):
     record = acquire_pitt(FakeSpectrometer(), p, gitt_plan(p.settings), p.settings,
                           kind="gitt")
     assert record.completed and len(record.steps) == 2
-    assert written == pytest.approx([10e-6, 0.0, 10e-6, 0.0])
+    # 0 A at prepare, then each step's pulse and its 0 A.
+    assert written == pytest.approx([0.0, 10e-6, 0.0, 10e-6, 0.0])
     assert sorted(p.gitt_pulse_actual()) == [0, 1]
     assert inst.Ei.Cell is False and modes[-1] == "pstat"
 

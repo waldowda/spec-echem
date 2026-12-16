@@ -1940,3 +1940,15 @@ DIGOUT0 handshake confirmed. Remaining items:
 
 *(Its two open items moved to **Now — backlog** on 2026-10-03.)*
 
+
+## 2026-12-16 — v0.4.0 scope decisions
+
+- **`gui-dev` frozen for v0.4.0**: fixes only until the tag. The Parameters-tab
+  reorganization (experiment tabs, a block sequence, several CVs per run) is v0.5.0.
+- **The `fast-tau-check` branch dropped.** Parked 2026-10-03 (flag a biexp whose fast
+  tau is under the sampling interval; 2.5% of real biexp fits). The same check went into
+  `gui-dev` on 2026-11-14 (`5309dd7`), after a maths check found such a fit read 3 s
+  data as 0.31 s; it marks the fit NEEDS REVIEW and keeps the numbers.
+- **Autolab GITT first pulse: 0 A until spectrum 0 is back** (option (a)), so the
+  trigger is proven before current flows. Built the same day (fakes), with the
+  cell-off failure message and the refusal to start on a cell left on.

@@ -13,9 +13,10 @@ cannot.
 
 ## 1. Decide the scope
 
-- [ ] **Freeze `gui-dev`.** Only fixes from here until the tag.
-- [ ] **The `fast-tau-check` branch:** merge, flag only the fast component, or drop.
-      Not merged means it is not in the release; that is a fine answer.
+- [x] **Freeze `gui-dev`.** Only fixes from here until the tag. (Frozen 2026-12-16.)
+- [x] **The `fast-tau-check` branch:** dropped 2026-12-16. The same check went into
+      `gui-dev` on 2026-11-14 (`5309dd7`: a fast tau under the sampling interval marks
+      the fit NEEDS REVIEW, numbers kept); the branch was redundant.
 - [ ] **Label what is fakes-only or experimental** in the GUI and the release notes.
       Candidates: PITT impedance (Gamry only; amplitude rms vs peak unconfirmed), the
       DOS view (the manual says what is not yet validated; the plot flags NOT AT EQUILIBRIUM), the transmission-line and film
@@ -26,16 +27,18 @@ cannot.
 
 From the v0.4.0 reviews in `TODO.md`:
 
-- [ ] **Autolab GITT, first pulse with no E window.** While spectrum 0 waits for its
-      trigger nothing reads E, so a first pulse runs its whole length (+ ~1 s)
-      unguarded. Suggested: start every Autolab GITT with a short 0 A rest, so the
-      trigger is proven before current flows.
-- [ ] **Autolab cell-off failure after a failed 0 A write:** say plainly that current
-      may still flow, and have the next PITT/GITT refuse to prepare while `Ei` reads
-      the cell on.
+- [x] **Autolab GITT, first pulse with no E window.** While spectrum 0 waits for its
+      trigger nothing reads E, so a first pulse ran its whole length (+ ~1 s)
+      unguarded. **Fixed 2026-12-16 (fakes):** the cell opens at 0 A and the first
+      pulse starts only once spectrum 0 is back (`gitt_begin`).
+- [x] **Autolab cell-off failure after a failed 0 A write:** the error now says
+      whether current may still flow, and the next PITT/GITT refuses to start until
+      `Ei` reads the cell off (fixed 2026-12-16, fakes). On the rig: does
+      `Ei.CellOnOff` read the relay's state or echo the last write?
 - [ ] **Autolab GITT with a trigger that reaches nothing** (dummy, `autolab_dio_mask`
-      on an unused pin): the pulse is cut ~1 s past its end, cell off, with the "No
-      spectrum came back" error. Put the mask back after.
+      on an unused pin): since 2026-12-16 the cell should sit at 0 A with NO pulse,
+      the "No trigger after 10 s" warning should appear, and Abort should switch the
+      cell off. Put the mask back after.
 - [ ] **The 3 test failures in the Win11 base env.** Get their names and output; fix
       or show they are environment-only.
 - [ ] **Gamry `CiivCurve` t = 0 point** (dummy): settles whether the applied pulse

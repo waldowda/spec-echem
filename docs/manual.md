@@ -235,7 +235,11 @@ thickness** above.
   drift was not charge loss. As is standard for GITT, the tab takes E at the end
   of the relaxation, reports the drift and flags it, and corrects nothing for it;
   a longer relaxation is the remedy.
-- **Rest before the first pulse** — at 0 A, to record where the film starts.
+- **Rest before the first pulse** — at 0 A, to record where the film starts. On the
+  Autolab the cell always opens at 0 A, rest or not, and the first pulse waits until
+  the first spectrum has come back: that proves the trigger works before any current
+  flows. If the trigger never arrives, the cell sits at 0 A and the run log says
+  "No trigger after 10 s"; Abort.
 - **End a relaxation early once dE/dt is below …** (off by default) — like the PITT
   cutoff: it saves time on a film that settles quickly. dE/dt is a straight-line fit
   over the window you set, starting 1 s after the pulse ends.
