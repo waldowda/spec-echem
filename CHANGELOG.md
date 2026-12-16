@@ -4,12 +4,40 @@ All notable changes to spec-echem are recorded here.
 
 This project is **pre-release** — the API is not stable, and minor versions may change it.
 The output file format is the exception: it is treated as fixed, because downstream analysis
-([`OECT_processing`](https://github.com/rajgiriUW/OECT_processing)) depends on the exact column
+([`specechem_processing`](https://github.com/rajgiriUW/specechem_processing)) depends on the exact column
 names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md).
 
 ---
 
 ## [Unreleased]
+
+**v0.4.0 in brief** (since v0.3.1): titrations with spectra on both rigs (PITT and
+GITT, each step saved as the run goes), an impedance sweep inside the PITT (Reference
+600 only for now), HDF5 output (PITT and GITT are HDF5 only; the text formats are
+unchanged), and an Analysis tab organized by experiment: Fits, Ladder, PITT, GITT, CV
+(density of states, A and dA/dE against potential, scan-rate series) and Film, with
+export on every plot. Abort now keeps what a segment recorded.
+
+**Not yet validated on hardware or on real data:** the density of states (no CV yet
+shown at quasi-equilibrium; no baseline subtracted; the energy axis is relative), the
+impedance film models and the PITT diffusion coefficient, the AC amplitude's units (rms
+or peak), the Autolab GITT's 0 A start and cell-off check (2026-12-16), Abort keeping
+data on either rig, and the Gamry Interface 1010E beyond its trigger runs.
+
+### Added — Save and Load on the Test (sample) tab (2026-12-16)
+- **A Test scan can be saved and loaded**, as the dark and reference can: for a film's
+  spectrum before a set of experiments and after, to look for degradation. Save writes
+  `test_spectra/{date}_test_NNN.txt` under the data root: wavelength, counts,
+  absorbance, dark and reference, tab-separated (NaN where there was no dark or
+  reference). Load shows the scan with the absorbance it was saved with, and never
+  changes the current dark or reference; a counts-only file takes its absorbance from
+  the current ones.
+
+### Changed — docs: the downstream reader is `rajgiriUW/specechem_processing` (2026-12-16)
+- The spec-echem readers moved there from `rajgiriUW/OECT_processing` on 2026-11-10.
+  `docs/data-format.md` checked against real PITT and GITT files: it now documents
+  `cutoff_unresolved` and the Autolab GITT's 0 A start, and no longer says the GITT
+  analysis is unbuilt.
 
 ### Fixed — Autolab GITT: no current before the trigger; a cell left on says so (2026-12-16)
 - **The first pulse waited on nothing.** While spectrum 0 waits for its trigger,

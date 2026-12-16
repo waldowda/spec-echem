@@ -82,9 +82,10 @@ already cover several cells of this table; tick those from their logs.
 
 ## 6. Data format and downstream
 
-- [ ] `docs/data-format.md` matches what the writers produce (HDF5 §4–§8: PITT,
+- [x] `docs/data-format.md` matches what the writers produce (HDF5 §4–§8: PITT,
       GITT, impedance, film file). Compare one real `_pitt.h5` and `_gitt.h5`
-      against it.
+      against it. (2026-12-16: five real files, both rigs; `cutoff_unresolved` and the
+      Autolab GITT 0 A start added, a stale "analysis not built" removed.)
 - [ ] One real-film run read cleanly by the downstream readers
       (`rajgiriUW/specechem_processing`). Tell that maintainer before the tag if
       anything they read has changed.
@@ -92,10 +93,11 @@ already cover several cells of this table; tick those from their logs.
 
 ## 7. Public-repo vet (the whole release, not just the last commit)
 
-- [ ] Grep every file tracked on `gui-dev`, and `git log main..gui-dev` messages,
+- [x] Grep every file tracked on `gui-dev`, and `git log main..gui-dev` messages,
       for sample identity, people, institutions, serial numbers and usernames in
-      paths (the standing pre-commit pattern).
-- [ ] No tracked file or folder name encodes a sample.
+      paths (the standing pre-commit pattern). (2026-12-16: files clean; the only
+      name is the author's own, in the credits and in six older commit messages.)
+- [x] No tracked file or folder name encodes a sample.
 - [ ] Read the CHANGELOG and the manual for meaning, not just words: methods and
       evidence only, nothing about what a sample is or means.
 

@@ -40,7 +40,7 @@ under it. The run folder's name is on the Parameters tab.
 | **Scan averages** | Spectra averaged per recorded point. Total time per point is integration × averages — this is what sets your real cadence. |
 | **Dark** | Detector response with the light blocked. Subtracted from everything. |
 | **Reference** | Full-intensity spectrum through a blank. The denominator of the absorbance. |
-| **Test (sample)** | A single non-destructive spectrum. Use it after swapping the sample — it does **not** overwrite the reference. |
+| **Test (sample)** | A single non-destructive spectrum. Use it after swapping the sample — it does **not** overwrite the reference. **Save** writes it (wavelength, counts, absorbance, and the dark and reference it was measured against) to `test_spectra/` under the data root; **Load** shows a saved one, e.g. a film before and after a set of experiments. |
 | **Linearity check** | Ramps the integration time and finds where the detector stops responding linearly. Recommends a working exposure. |
 
 **Order matters.** Dark and reference are taken with a blank in the beam. Once the sample

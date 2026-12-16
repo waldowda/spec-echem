@@ -454,6 +454,19 @@ class InstrumentTab(QWidget):
         self.test_btn.setToolTip(
             "Measure what's in the beam now. Does NOT overwrite the dark or reference.")
         absorb_btns.addWidget(self.test_btn)
+        # Save / Load: keep a film's spectrum from before a set of experiments to set
+        # beside one from after (degradation). The file carries the counts, the
+        # absorbance and the dark + reference it was computed against.
+        self.save_test_btn = QPushButton("Save")
+        self.save_test_btn.clicked.connect(self.on_save_test)
+        self.save_test_btn.setToolTip(
+            "Save this scan: wavelength, counts, absorbance, and the dark and reference")
+        self.load_test_btn = QPushButton("Load")
+        self.load_test_btn.clicked.connect(self.on_load_test)
+        self.load_test_btn.setToolTip(
+            "Show a saved Test scan. Does NOT change the dark or reference.")
+        absorb_btns.addWidget(self.save_test_btn)
+        absorb_btns.addWidget(self.load_test_btn)
         absorb_btns.addSpacing(12)
         absorb_btns.addWidget(QLabel("View:"))
         self.view_counts_radio = QRadioButton("Counts")
@@ -758,7 +771,7 @@ class InstrumentTab(QWidget):
         # spectrometer's wavelength axis. Left ungated, Load "succeeded" with no axis
         # and the plot then reported a nonsense "0 px window".
         for w in (self.apply_btn, self.collect_dark_btn, self.collect_ref_btn,
-                  self.load_dark_btn, self.load_ref_btn,
+                  self.load_dark_btn, self.load_ref_btn, self.load_test_btn,
                   self.timing_btn, self.wl_apply_btn, self.wl_reset_btn,
                   self.test_btn,
                   self.lin_run_btn, self.lin_find_sat_btn):
@@ -788,12 +801,15 @@ class InstrumentTab(QWidget):
         # BEFORE a dark/ref exist (optics alignment) and AFTER the sample swap. It's the
         # absorbance VIEW that needs a dark and a reference.
         ready = self.win.spec is not None and self.win.dark is not None and self.win.ref is not None
+        # A loaded Test file brings its own absorbance, so it can be viewed without one.
+        ready = ready or self._last_test_abs is not None
         self.view_abs_radio.setEnabled(ready)
         if not ready and self.view_abs_radio.isChecked():
             self.view_counts_radio.setChecked(True)   # fall back rather than show nothing
         # Can only save a dark/ref once one has been collected or loaded.
         self.save_dark_btn.setEnabled(self.win.dark is not None)
         self.save_ref_btn.setEnabled(self.win.ref is not None)
+        self.save_test_btn.setEnabled(self._last_test_spectrum is not None)
         self._update_suggest_enabled()
 
     def _update_suggest_enabled(self):
@@ -1317,6 +1333,79 @@ class InstrumentTab(QWidget):
         self._last_test_abs = self._absorbance_of(self._last_test_spectrum)
         self._update_absorbance_enabled()
         self._render_test_view()
+
+    TEST_COLUMNS = "wavelength_nm\tcounts\tabsorbance\tdark\treference"
+
+    def on_save_test(self):
+        """Write the last Test scan to {data root}/test_spectra/. Five tab-separated
+        columns (TEST_COLUMNS); absorbance, dark or reference is NaN where there was
+        none, so the file always says what the scan was measured against."""
+        spectrum = self._last_test_spectrum
+        if spectrum is None:
+            self.test_label.setText("Test: nothing to save (press Measure first)")
+            return
+        tests_dir = Path(self._data_root()) / "test_spectra"
+        tests_dir.mkdir(parents=True, exist_ok=True)
+        default_path = str(_next_serial_path(
+            tests_dir, datetime.now().strftime("%Y%m%d"), "test"))
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Test Spectrum", default_path, "Text files (*.txt)")
+        if not path:
+            return
+        n = len(spectrum)
+
+        def col(arr):
+            return (np.asarray(arr, dtype=float) if arr is not None and len(arr) == n
+                    else np.full(n, np.nan))
+
+        wl = self.win.wavelengths
+        table = np.column_stack([col(wl), col(spectrum), col(self._last_test_abs),
+                                 col(self.win.dark), col(self.win.ref)])
+        header = (f"Test (sample) spectrum, saved {datetime.now():%Y-%m-%d %H:%M:%S}"
+                  f"; sample: {self._sample_name() or '-'}\n{self.TEST_COLUMNS}")
+        try:
+            np.savetxt(path, table, delimiter="\t", header=header)
+            self.test_label.setText(f"Test: saved ({Path(path).name})")
+        except Exception as exc:  # noqa: BLE001
+            self.test_label.setText(f"Test: save failed ({exc})")
+
+    def on_load_test(self):
+        """Show a saved Test scan in place of the last one. The dark and reference are
+        left alone: the file's absorbance (against ITS dark and reference) is shown as
+        saved; a counts-only file gets its absorbance from the current dark/ref."""
+        if self.win.spec is None:
+            self.test_label.setText("Test: connect the spectrometer first.")
+            return
+        start = str(Path(self._data_root()) / "test_spectra")
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Load Test Spectrum", start, "Text files (*.txt *.csv)")
+        if not path:
+            return
+        try:
+            data = np.loadtxt(path)
+            if data.ndim == 1:
+                counts, absorb = data, None
+            else:
+                counts = data[:, 1]
+                absorb = data[:, 2] if data.shape[1] >= 3 else None
+                if absorb is not None and np.all(np.isnan(absorb)):
+                    absorb = None
+            fitted = self._reconcile_loaded(counts)
+            if fitted is None:
+                self.test_label.setText(
+                    f"Test: loaded {len(counts)} px doesn't fit the current window — "
+                    "reset to full range or load a matching file.")
+                return
+            self._last_test_spectrum = np.asarray(fitted)
+            self._last_test_abs = (self._reconcile_loaded(absorb) if absorb is not None
+                                   else self._absorbance_of(self._last_test_spectrum))
+            self._update_absorbance_enabled()
+            self._render_test_view()
+            self.test_label.setText(
+                f"Test: loaded {Path(path).name} ({len(fitted)} px) — "
+                "the dark and reference are unchanged.")
+        except Exception as exc:  # noqa: BLE001
+            self.test_label.setText(f"Test: load failed ({exc})")
 
     def _absorbance_of(self, spectrum):
         """A = -log10((sample - dark) / (ref - dark)), or None if dark/ref aren't usable."""

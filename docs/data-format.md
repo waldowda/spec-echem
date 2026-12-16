@@ -1,7 +1,8 @@
 # Output File Format — DO NOT CHANGE
 
 This file is the authoritative specification for every data file spec-echem writes.
-Downstream analysis tools (`rajgiriUW/OECT_processing`) depend on these formats. **Do not
+Downstream analysis tools (`rajgiriUW/specechem_processing`, which took over the readers
+from `rajgiriUW/OECT_processing` on 2026-11-10) depend on these formats. **Do not
 change column names, order, separator, or filename conventions without explicit instruction.**
 
 All files are **tab-separated**, written under the run folder:
@@ -348,6 +349,9 @@ cannot count towards the cutoff. They ARE saved, like every other sample. Each s
 largest |I| of any sample) and `settle_fallback` (true when the potential had not settled
 by the minimum hold, after which every sample counted). With the setting off, or in a
 file written before it existed, `peak_current_A` is the largest of all samples.
+`cutoff_unresolved` (present when a current cutoff was set) is true when the cutoff was
+below one count of the current range, so the step could not be judged settled whatever
+the cell did; a `max_hold` step with it true says nothing about equilibrium.
 
 **A step's echem runs past `hold_s` when the GUI drew it** (since 2026-10-17). In the
 GUI each step is drawn as it ends, and the staircase holds that setpoint until the drawing
@@ -435,9 +439,14 @@ each step is one curve of `[I] × n` then `[0 A]`, sampled on its own clock. So
 potential also ends a pulse inside the instrument. On the Autolab, Python times it: the
 first sample at or after `pulse_s` writes 0 A. So the pulse is up to one sample tick
 long, and `pulse_s_applied` records it. The Autolab's window check is Python's only.
+Since 2026-12-16 the Autolab cell opens at 0 A and the first step (a pulse, or the
+optional rest) begins only once spectrum 0 is back, so a slow trigger cannot lengthen a
+pulse; that step's `echem/time` starts there. Before then the first pulse began at
+cell-on.
 
 **Not stored, by design:** ΔQ per pulse, the relaxed potentials, the IR drop and D_ion.
-All are derived from the echem, and the analysis is not built yet.
+All are derived from the echem: the Analysis tab's GITT tab computes them
+(`spec_echem.gitt_analysis`).
 
 **The relaxations are not exactly at zero current.** The Autolab reads a small current
 at a 0 A setpoint, about 1.6e-4 of the range's full scale (measured), and Start warns

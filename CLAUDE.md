@@ -166,18 +166,21 @@ N = `run_number`. **Note: parentheses in filenames are literal** — `spectra(0)
 
 **The authoritative spec is [`docs/data-format.md`](docs/data-format.md)** — spectra files
 (8 columns), the Phase 2.5 echem `.txt` files (`CV.txt` / `steps(N).txt` / etc.), the native
-`.dta` outputs, and the absorbance pipeline. Downstream analysis tools (`rajgiriUW/OECT_processing`) depend on these
+`.dta` outputs, and the absorbance pipeline. Downstream analysis tools (`rajgiriUW/specechem_processing`) depend on these
 formats; do not change column names, order, separator, or filename conventions without explicit
 instruction.
 
 Files are tab-separated, saved under `{data_root}/{added_path}/`
 (e.g. `C:\Users\<user>\Documents\specechem_data\20260705_film1\`).
 
-**Downstream analysis repo:** `rajgiriUW/OECT_processing` (github.com/rajgiriUW/OECT_processing).
-The `oect_processing/specechem/read_files.py` module reads spec-echem
+**Downstream analysis repo:** `rajgiriUW/specechem_processing`
+(github.com/rajgiriUW/specechem_processing). The spec-echem readers moved there from
+`rajgiriUW/OECT_processing` on 2026-11-10; its `read_files.py` reads spec-echem
 output files and explicitly depends on the `spectra(N).txt` / `dedopingspectra(N).txt` naming.
+`uvvis_h5` reads the §4 HDF5 files; it is handed one path and does not look for
+`_pitt.h5` / `_gitt.h5`.
 
-**Known bug in OECT_processing (not spec-echem):** Two commits May 26–27 2026 accidentally
+**Known bug, reported against OECT_processing before the move (not spec-echem):** Two commits May 26–27 2026 accidentally
 changed `read_files.py` to read `Potential`/`Vf` from spectra files instead of the Gamry steps
 files (`WE(1).Potential (V)`). The 8-column spec-echem format is correct — no changes needed.
 Fix: in `read_files.py` lines ~76–85, revert `specfiles[0]` back to `stepfiles[0]`. Report it upstream.
@@ -356,7 +359,7 @@ loop, cell held on throughout), `data.write_pitt_h5` (HDF5 only, a group per ste
   every Analysis Export button must skip the charge/titration/gitt panels' buttons,
   or the real dialog opens and the suite hangs.
 
-### GITT (data type 6) — built 2026-10-29, fakes only so far
+### GITT (data type 6) — built 2026-10-29; run on real films on both rigs (2026-11-20, 2026-12-04)
 
 The probe results it rests on (both Gamrys, the Autolab, impedance too):
 [`docs/bench-2026-10-26.md`](docs/bench-2026-10-26.md).
@@ -377,7 +380,7 @@ step's end is always at 0 A — never hold mid-pulse.
   (`gitt_autolab_range`).
 - **The E window ENDS THE RUN** (`e_limit`), as does the driver's `gitt_e_stopped()`.
 
-### ER-EIS: an impedance sweep inside a PITT — built 2026-11-12, fakes only; Gamry only for now
+### ER-EIS: an impedance sweep inside a PITT — built 2026-11-12; run on a real film on the Reference 600 (2026-12-04); Gamry only for now
 
 A box on the PITT (`pitt_eis_enabled`), not a staircase or file of its own (folded in
 the same day; data type 7 is unused). `spec_echem/ereis.py` says which steps sweep
@@ -528,8 +531,8 @@ Fitting after a run: `spec_echem/analysis.py` holds the maths (no Qt, no hardwar
   is gone — `set_layout_engine` (3.6+) crashed the GUI at startup there.
 
 ### Known gaps (see TODO.md)
-- **`gui/` coverage — no longer the gap it was.** 1395 tests total (1394 pass, 1 skip; counted 2026-12-16);
-  `tests/test_gui_layout.py` alone holds 244 and `tests/test_dark_save.py` another 3, both
+- **`gui/` coverage — no longer the gap it was.** 1400 tests total (1399 pass, 1 skip; counted 2026-12-16);
+  `tests/test_gui_layout.py` alone holds 249 and `tests/test_dark_save.py` another 3, both
   headless via `QT_QPA_PLATFORM=offscreen`. This line read "165 total, exactly 4 touch `gui/`"
   until 2026-09-24, which was badly stale — recount before quoting it. The reason the coverage
   was built still stands: every bug in the 0.2.0 cycle lived in GUI wiring and the core suite

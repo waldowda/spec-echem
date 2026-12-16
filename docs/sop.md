@@ -326,7 +326,11 @@ Switch between **Counts** and **Absorbance** to view the stored scan either way 
 dark and a reference). **Suggest range from this** reads the noise floor of a blank test-absorbance
 and proposes a wavelength window.
 
-Both dark and reference can be saved and reloaded with **Save** / **Load**.
+Both dark and reference can be saved and reloaded with **Save** / **Load**. So can a Test scan:
+**Save** writes it to `test_spectra/` under the data root, with its wavelength, counts, absorbance,
+and the dark and reference it was measured against. Save the film's spectrum before a set of
+experiments and again after to look for degradation. **Load** shows a saved scan with its own
+absorbance and leaves the current dark and reference alone.
 
 ### 3.6 Instrument Tab — Bench Defaults
 
@@ -495,8 +499,8 @@ environment, and everything you did, timestamped.
 `dedoping(N).txt`, `prededoping(N).txt` (time, corrected time, potential, current, index), plus
 native `.DTA` files in a `dta/` subfolder if you enabled them.
 
-> This format is fixed — downstream analysis (`rajgiriUW/OECT_processing`)
-> ([`OECT_processing`](https://github.com/rajgiriUW/OECT_processing)) depends on the exact column
+> This format is fixed — downstream analysis
+> ([`rajgiriUW/specechem_processing`](https://github.com/rajgiriUW/specechem_processing)) depends on the exact column
 > names and filenames. See [`docs/data-format.md`](data-format.md). Don't change them.
 
 ---

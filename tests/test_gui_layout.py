@@ -4618,3 +4618,115 @@ def test_load_run_starts_in_the_data_root_with_the_tilde_expanded(window):
     window.parameters_tab._widgets["data_root"].setText("~/specechem_data")
     start = window.results_tab._default_start_dir()
     assert "~" not in start and start == str(Path.home() / "specechem_data")
+
+
+# --- Test (sample): Save / Load, for a before-and-after look at a film ---------
+
+def _connected_with_dark_ref(window, tmp_path):
+    import numpy as np
+    tab = window.instrument_tab
+    tab.simulated_check.setChecked(True)
+    tab.on_connect()
+    window.parameters_tab._widgets["data_root"].setText(str(tmp_path))
+    n = len(window.wavelengths)
+    window.dark = np.full(n, 100.0)
+    window.ref = np.full(n, 10100.0)
+    return tab
+
+
+def test_test_save_writes_counts_absorbance_dark_and_reference(window, tmp_path, monkeypatch):
+    import numpy as np
+    from qtpy.QtWidgets import QFileDialog
+    tab = _connected_with_dark_ref(window, tmp_path)
+    assert not tab.save_test_btn.isEnabled()          # nothing measured yet
+    tab.on_measure_test()
+    assert tab.save_test_btn.isEnabled()
+    seen = {}
+
+    def fake_save(parent, title, default, filt):
+        seen["default"] = default
+        return str(tmp_path / "before.txt"), filt
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", fake_save)
+    tab.on_save_test()
+
+    assert seen["default"].endswith("_test_001.txt")
+    assert "test_spectra" in seen["default"]
+    text = (tmp_path / "before.txt").read_text()
+    assert "wavelength_nm\tcounts\tabsorbance\tdark\treference" in text
+    data = np.loadtxt(tmp_path / "before.txt")
+    assert data.shape == (len(window.wavelengths), 5)
+    np.testing.assert_allclose(data[:, 0], window.wavelengths)
+    np.testing.assert_allclose(data[:, 1], tab._last_test_spectrum)
+    np.testing.assert_allclose(data[:, 2], tab._last_test_abs)
+    np.testing.assert_allclose(data[:, 3], window.dark)
+    np.testing.assert_allclose(data[:, 4], window.ref)
+
+
+def test_test_save_without_dark_or_reference_leaves_those_columns_nan(window, tmp_path, monkeypatch):
+    import numpy as np
+    from qtpy.QtWidgets import QFileDialog
+    tab = _connected_with_dark_ref(window, tmp_path)
+    window.dark = window.ref = None
+    tab.on_measure_test()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                        lambda *a: (str(tmp_path / "raw.txt"), ""))
+    tab.on_save_test()
+    data = np.loadtxt(tmp_path / "raw.txt")
+    assert np.all(np.isfinite(data[:, 1]))
+    assert np.all(np.isnan(data[:, 2:]))
+
+
+def test_test_load_shows_the_saved_scan_and_leaves_dark_and_reference_alone(window, tmp_path, monkeypatch):
+    """The before/after use: the saved absorbance is shown AS SAVED (against its own
+    dark and reference), even with no dark or reference loaded now."""
+    import numpy as np
+    from qtpy.QtWidgets import QFileDialog
+    tab = _connected_with_dark_ref(window, tmp_path)
+    tab.on_measure_test()
+    saved_counts = tab._last_test_spectrum.copy()
+    saved_abs = tab._last_test_abs.copy()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                        lambda *a: (str(tmp_path / "before.txt"), ""))
+    tab.on_save_test()
+
+    window.dark = window.ref = None                 # a later session: no calibration yet
+    tab._last_test_spectrum = saved_counts * 0.5    # a different scan on screen
+    tab._last_test_abs = None
+    tab._update_absorbance_enabled()
+    monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                        lambda *a: (str(tmp_path / "before.txt"), ""))
+    tab.on_load_test()
+
+    assert "before.txt" in tab.test_label.text()    # says it is a file, not the beam
+    np.testing.assert_allclose(tab._last_test_spectrum, saved_counts)
+    np.testing.assert_allclose(tab._last_test_abs, saved_abs)
+    assert window.dark is None and window.ref is None
+    assert tab.view_abs_radio.isEnabled()            # its own absorbance can be viewed
+
+
+def test_test_load_of_a_counts_only_file_uses_the_current_dark_and_reference(window, tmp_path, monkeypatch):
+    import numpy as np
+    from qtpy.QtWidgets import QFileDialog
+    tab = _connected_with_dark_ref(window, tmp_path)
+    counts = np.full(len(window.wavelengths), 1100.0)   # T = 0.1 -> A = 1
+    np.savetxt(tmp_path / "counts.txt", counts)
+    dark_before = window.dark.copy()
+    monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                        lambda *a: (str(tmp_path / "counts.txt"), ""))
+    tab.on_load_test()
+    np.testing.assert_allclose(tab._last_test_abs, 1.0)
+    np.testing.assert_allclose(window.dark, dark_before)
+
+
+def test_test_load_refuses_a_file_from_another_window(window, tmp_path, monkeypatch):
+    import numpy as np
+    from qtpy.QtWidgets import QFileDialog
+    tab = _connected_with_dark_ref(window, tmp_path)
+    tab.on_measure_test()
+    before = tab._last_test_spectrum.copy()
+    np.savetxt(tmp_path / "short.txt", np.ones(17))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                        lambda *a: (str(tmp_path / "short.txt"), ""))
+    tab.on_load_test()
+    assert "doesn't fit" in tab.test_label.text()
+    np.testing.assert_allclose(tab._last_test_spectrum, before)

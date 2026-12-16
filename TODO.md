@@ -94,7 +94,7 @@ The CHANGELOG says what shipped; git log says when.
       phase does), so the charge before the first sample is measured, not estimated.
       Probe the achievable rate on a dummy first. Gamry runs log no cell-ON-to-first-
       sample time, so their `Q_head_max_mC` column is empty.
-- [ ] **Check one real-film run downstream in `OECT_processing`.** Real-film runs exist
+- [ ] **Check one real-film run downstream in `specechem_processing`** (the readers moved there from `OECT_processing` 2026-11-10). Real-film runs exist
       since 2026-10-07 (CVs) and 2026-11-05 (doping ladders); that the output analyses
       cleanly there has not been recorded.
 - [ ] **Figure export: open an exported CSV beside its plot** on real data (only ever
@@ -168,7 +168,7 @@ The CHANGELOG says what shipped; git log says when.
       choice (two dropdowns cost two runs on 2026-09-25). And: a range per segment TYPE?
 - [ ] **Past Gamry data** from Python-mode runs before 2026-09-25 (range never set): does
       anything need re-taking?
-- [ ] **When to stop writing the ascii.** Tell the `OECT_processing` maintainer first.
+- [ ] **When to stop writing the ascii.** Tell the `specechem_processing` maintainer first.
 - [ ] **Lock the auto wavelength across a ladder?** It drifts with potential on the
       reference run (details in private notes).
 - [ ] **Probe fallback when no peak survives:** say "no band found" rather than the
