@@ -396,7 +396,9 @@ completed segment's absorbance, the live echem curve (Python mode), and a status
 
 Pick any completed segment from **Segment** to see its absorbance and, in Python mode, its
 electrochemistry. Narrow the plotted **Wavelength range** for a closer look (this only affects the
-plot, not the data). **Save Plots** exports images; **Open Data Folder** opens the run folder;
+plot, not the data). Tick **Cursor (read x, y)** to read values off the electrochemistry plot
+and the Kinetics trace by hovering; it never appears on the spectra view or in an export.
+**Save Plots** exports images; **Open Data Folder** opens the run folder;
 **Load Run…** reopens a previous run from disk. The folder dialog opens in the folder
 the last run came from, remembered between sessions (the data root if there is none yet);
 once a run is loaded, it opens in that run. On macOS the first open of a session has

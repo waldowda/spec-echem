@@ -7,6 +7,23 @@ instrument nicknames reworded for the public repo. Open work lives in
 the record of what was closed. Section names that older docs and commit messages point
 to ("Live CV plot shows points…", "Figure output", the PITT history) are here.
 
+## 2026-12-15 — Abort keeps the data; two plotting fixes from real data
+
+- **Abort keeps what the segment recorded** (`3b71936`). The user aborted a slow CV
+  expecting its finished cycles to be saved; Abort used to discard the whole segment.
+  Now the spectra, echem and HDF5 up to the abort are written, the HDF5 group is marked
+  `ended = "aborted"`, and the run ends. The echem comes from the instrument's record,
+  else the live plot's copy (Gamry) or the per-spectrum readings (Autolab). Unproven on
+  hardware: the dummy-cell check per rig is in TODO.
+- **Data tab Cursor box** (`30156d4`): hover readout on the echem plot and the Kinetics
+  trace, never on the spectra view.
+- **CV DOS equilibrium check** (`89a635e`). It compared each sweep's largest g, which on a
+  sweep still rising at the vertex is the window's edge: a 2 mV/s CV with waves ~260 mV
+  apart was reported as 784 mV apart. It now uses each sweep's highest interior peak,
+  and reports "at least N mV" when one sweep has no peak inside the window.
+- **Spectra x-axis label** (`89a635e`): after a time trace on the same canvas, the
+  spectra plot and its exports read "Time (s)" under a wavelength axis.
+
 ## 2026-12-14 — the macOS Load Run first-try bug (mitigated; open in TODO)
 
 Seen 2026-12-11 and not reproduced until 2026-12-14, when the dialog log added on the

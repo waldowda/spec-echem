@@ -766,7 +766,7 @@ made it (see *Where things are recorded*).
 | CV DOS g(E) | i/(v·e·V), v measured from the data | `analysis.density_of_states` | *Density of states* |
 | DOS σ and centre | Gaussian + constant; also with the kT smearing fitted out | `analysis.fit_gaussian_dos` | *How it is plotted, and why* |
 | Tail energy E₀ | a straight line in log g against E, with its R² | `analysis.fit_exponential_tail` | *The equilibrium check* |
-| Sweep separation | the two directions' peak positions, flagged past 150 mV | `analysis.dos_equilibrium_check` | *The equilibrium check* |
+| Sweep separation | the two directions' highest interior peaks, flagged past 150 mV; a lower bound when one sweep has no peak in the window | `analysis.dos_equilibrium_check` | *The equilibrium check* |
 
 The film volume is V = area × thickness throughout, from the run's film record (§5).
 
@@ -1339,6 +1339,16 @@ film on the electrode has no diffusion to the surface.) The
 tab computes the separation and, past **150 mV**, prints a red warning under the plot.
 On a run well past that limit, every σ and E₀ on the figure describes a transient
 rather than a density of states.
+
+**Each direction's peak is its highest maximum inside the window**, never a point at
+the window's edge. A sweep that runs into side current near the vertex has its largest
+g there; comparing that with the other direction's real peak once reported "784 mV
+apart" for waves about 260 mV apart (fixed 2026-12-15). When one sweep has no peak
+inside the window at all, it is still rising at the edge, and the warning says so: the
+two directions are **at least** the distance from that edge to the other peak apart.
+When neither sweep has a peak inside the window there is nothing to compare, and no
+warning is printed. Figures exported before 2026-12-15 may carry the old, larger
+number; export them again.
 
 The curves are still drawn and the fits still reported — they are the best available
 estimate and the decision is yours — but the warning is the thing to act on. The fix is

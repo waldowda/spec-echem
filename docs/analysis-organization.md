@@ -247,6 +247,9 @@ the selected fit is.
   first row is the direction key "── E ↑  - - E ↓", in the emptiest corner; exports
   carry the wavelength (`cv_a_e_770nm`); a typed wavelength is footnoted without a
   band. These views draw the loaded run only.
+- Fixed 2026-12-15: the DOS **equilibrium check** compares each direction's highest
+  interior peak, never the window's edge, and says "at least N mV" when one sweep has
+  no peak in the window (it had read a vertex's side current as a peak).
 
 **Phase 4 (later, optional):** Band Fits as a Ladder sub-tab; a run overview (what
 the run contains, its film, its concerns) as the first thing the Analysis tab shows.
