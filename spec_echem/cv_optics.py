@@ -55,6 +55,39 @@ def cv_cycles(potential, tol_fraction=0.02):
     return out
 
 
+def cv_rising(potential, min_fraction=0.05):
+    """True where a CV is sweeping up (oxidizing), False where down, per sample.
+
+    Each sweep from cv_sweeps takes its direction from its two ends. A sweep shorter
+    than min_fraction of the span is a wobble at a vertex, not a sweep, so it takes
+    the direction of the real sweep AFTER it (it belongs to the turn); otherwise a
+    jittery vertex would flicker the line style.
+    """
+    v = np.asarray(potential, dtype=float)
+    sweeps = cv_sweeps(v)
+    if not sweeps:
+        return np.ones(v.size, dtype=bool)
+    span = float(np.nanmax(v) - np.nanmin(v))
+    dirs = [bool(v[s][-1] > v[s][0]) for s in sweeps]
+    real = [abs(v[s][-1] - v[s][0]) >= min_fraction * span for s in sweeps]
+    if not any(real):
+        real = [True] * len(sweeps)
+    out = np.full(v.size, -1, dtype=int)
+    carry = dirs[max(k for k, r in enumerate(real) if r)]
+    for s, up, r in reversed(list(zip(sweeps, dirs, real))):
+        if r:
+            carry = up
+        out[s.start + 1:s.stop] = carry
+    # Gaps (a step too short for cv_sweeps, often the first one after a vertex) move
+    # the way the sweep after them does.
+    if out[-1] < 0:
+        out[-1] = int(carry if v.size == 1 else dirs[-1])
+    for k in range(v.size - 2, -1, -1):
+        if out[k] < 0:
+            out[k] = out[k + 1]
+    return out.astype(bool)
+
+
 def spectra_potential(potential, spectra_times, rate):
     """The potential at each spectrum, by path length (see the module docstring).
 

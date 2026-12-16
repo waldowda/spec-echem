@@ -11,6 +11,17 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — every CV plot: a fixed colour per cycle, reducing dashed (2026-12-16)
+- **Cycle N is the same colour in every run and on every CV plot** (I vs E, the
+  CV's absorbance vs time, A vs E, dA/dE): black, purple, green, ochre, pink,
+  repeating from cycle 6 (`gui.styles.CYCLE_COLORS`). The colours had been spread
+  over each run's own cycle count, so cycle 2 of a 3-cycle and a 6-cycle run
+  differed. Five colours keep every pair apart for colour-blind readers; a sixth
+  did not. A one-cycle CV is now black, not blue.
+- **Reducing sweeps are dashed on I vs E and the absorbance vs time trace too**, as
+  on A vs E (`cv_optics.cv_rising`, a wobble at a vertex does not flicker the
+  style). The legend names each cycle once, on a solid line.
+
 ### Fixed — the CV DOS equilibrium check and the spectra x-axis (2026-12-15)
 - **The CV DOS "peak N mV apart" concern took the window's edge for a peak.** A
   sweep still rising at the vertex (side current) has its largest value there; on a

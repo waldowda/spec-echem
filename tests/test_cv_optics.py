@@ -127,7 +127,10 @@ def test_the_cv_tab_draws_a_vs_e_and_dadE_a_colour_per_cycle(window, tmp_path):
               if not ln.get_label().startswith("_")]
     assert legend == ["cycle 1", "cycle 2", "cycle 3"]   # the last one partial
     colours = {ln.get_label().lstrip("_"): ln.get_color() for ln in ax.get_lines()}
-    assert colours["cycle 1"] != colours["cycle 2"]
+    from matplotlib.colors import to_hex
+    from gui.styles import CYCLE_COLORS
+    assert {k: to_hex(v) for k, v in colours.items()} == {
+        f"cycle {c}": CYCLE_COLORS[c - 1] for c in (1, 2, 3)}   # fixed per cycle
     styles = {ln.get_linestyle() for ln in ax.get_lines()}
     assert styles == {"-", "--"}
     # The direction key is the legend's FIRST row, so the line styles read without
@@ -204,24 +207,75 @@ def app_qt():
 
 
 def test_the_results_tab_colours_each_cv_cycle(window, tmp_path):
-    """I vs E and the CV's absorbance vs time: a colour per cycle (2026-12-14)."""
+    """I vs E and the CV's absorbance vs time: each cycle number its FIXED colour,
+    reducing dashed (2026-12-14; fixed colours and dashes 2026-12-16)."""
     pytest.importorskip("qtpy")
+    from matplotlib.colors import to_hex
     from spec_echem.gamry_data import read_cv
     from spec_echem.data import echem_txt_path, DATA_TYPE_CV
+    from gui.styles import CYCLE_COLORS
     _optics_window(window, tmp_path)
     r = window.results_tab
     df = read_cv(echem_txt_path(tmp_path / "run", DATA_TYPE_CV, 0))
     r.echem_canvas.show_cv(df)
+
+    def by_cycle(ax):
+        out = {}
+        for ln in ax.get_lines():
+            out.setdefault(to_hex(ln.get_color()), set()).add(ln.get_linestyle())
+        return out
+
     lines = r.echem_canvas.ax.get_lines()
-    assert [ln.get_label() for ln in lines] == ["cycle 1", "cycle 2", "cycle 3"]
-    assert len({ln.get_color() for ln in lines}) == 3
+    assert [ln.get_label() for ln in lines
+            if not ln.get_label().startswith("_")] == ["cycle 1", "cycle 2", "cycle 3"]
+    named = {ln.get_label(): to_hex(ln.get_color()) for ln in lines
+             if not ln.get_label().startswith("_")}
+    assert named == {f"cycle {c}": CYCLE_COLORS[c - 1] for c in (1, 2, 3)}
+    assert all(ln.get_linestyle() == "-" for ln in lines
+               if not ln.get_label().startswith("_"))   # the legend shows colour only
+    styles = by_cycle(r.echem_canvas.ax)
+    assert styles[CYCLE_COLORS[0]] == {"-", "--"}         # cycle 1 swept both ways
     assert r.echem_canvas.ax.get_legend()._loc == 2       # upper left
+    # Fewer cycles: cycle 2 keeps cycle 2's colour (viridis over n moved it).
+    cut = df.iloc[:int(len(df) * 0.55)]
+    r.echem_canvas.show_cv(cut)
+    named2 = {ln.get_label(): to_hex(ln.get_color())
+              for ln in r.echem_canvas.ax.get_lines()
+              if not ln.get_label().startswith("_")}
+    assert named2["cycle 2"] == CYCLE_COLORS[1] and "cycle 3" not in named2
     r.wl_auto.setChecked(False)
     r.analysis_wl.setValue(800.0)
     r._plot_kinetics("CV", window.results["CV"])
     names = [ln.get_label() for ln in r.canvas.ax.get_lines()
              if not ln.get_label().startswith("_")]
     assert names == ["800 nm, cycle 1", "800 nm, cycle 2", "800 nm, cycle 3"]
+    kin = by_cycle(r.canvas.ax)
+    assert kin[CYCLE_COLORS[0]] == {"-", "--"} and kin[CYCLE_COLORS[1]] == {"-", "--"}
+
+
+def test_cycle_colours_repeat_past_the_list():
+    pytest.importorskip("qtpy")
+    from gui.styles import CYCLE_COLORS, cycle_color
+    n = len(CYCLE_COLORS)
+    assert [cycle_color(c) for c in range(1, n + 1)] == list(CYCLE_COLORS)
+    assert cycle_color(n + 1) == cycle_color(1) and cycle_color(n + 2) == cycle_color(2)
+
+
+def test_cv_rising_marks_each_sweep_and_ignores_vertex_jitter():
+    from spec_echem.cv_optics import cv_rising
+    up = np.linspace(0.0, 1.0, 101)
+    down = up[::-1]
+    v = np.concatenate([up, down[1:], up[1:51]])
+    r = cv_rising(v)
+    assert r[:100].all() and not r[102:200].any() and r[202:].all()
+    # A 10 mV wobble near the top vertex is a pause, not a sweep: the style holds
+    # dashed through it instead of flickering back to solid.
+    wob = np.concatenate([np.linspace(0.995, 0.985, 5), np.linspace(0.987, 0.995, 5)])
+    j = np.concatenate([up, down[1:2], wob, np.linspace(0.98, 0.0, 99)])
+    rj = cv_rising(j)
+    assert rj[:100].all() and not rj[102:].any()
+    # A CV that starts by reducing starts dashed.
+    assert not cv_rising(np.concatenate([down, up[1:]]))[:100].any()
 
 
 def test_the_legend_goes_to_the_emptiest_corner():

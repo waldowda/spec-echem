@@ -31,8 +31,7 @@ from spec_echem.pitt import ROLE_FORWARD, ROLE_RETURN
 from gui.widgets import folder_dialog
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
-from gui.styles import MODEL_COLORS
-from gui.tabs import staircase_draw as sd
+from gui.styles import CV_LINESTYLE, MODEL_COLORS, cycle_color
 
 # A scan-rate series: one color per run, the direction by line style (solid
 # oxidizing, dashed reducing). Not red or blue, which mean direction elsewhere.
@@ -582,7 +581,6 @@ class CvPanel(QWidget):
             self.wl_spin.blockSignals(True)
             self.wl_spin.setValue(wl)
             self.wl_spin.blockSignals(False)
-        colors = sd.step_colors(res["n_cycles"])
         key = "a" if view == "a_e" else "dadE"
         items = []
         mine = [c for c in res["curves"] if c["band"] == band]
@@ -600,8 +598,8 @@ class CvPanel(QWidget):
             if keyed[c["cycle"]] != k:
                 label = "_" + label
             items.append((c["e"], c[key], label,
-                          {"color": colors[c["cycle"] - 1],
-                           "linestyle": "-" if c["direction"] == "oxidizing" else "--"}))
+                          {"color": cycle_color(c["cycle"]),
+                           "linestyle": CV_LINESTYLE[c["direction"]]}))
         name = "polaron" if band == "polaron" else "π–π*"
         # A typed wavelength is reported as typed, with no band: the Band box only
         # steers the auto pick, and 495 nm read "polaron (chosen)" (2026-12-14).
@@ -610,7 +608,7 @@ class CvPanel(QWidget):
                  + " between the lowest- and highest-potential spectra)"
                  if self.wl_auto.isChecked() else f"{wl:.0f} nm (typed)",
                  "solid oxidizing, dashed reducing",
-                 "colour: cycle, dark = first",
+                 "colour: cycle (fixed per cycle number)",
                  f"each spectrum's E from the path swept at {cv['rate'] * 1000:.1f} "
                  f"mV/s ({cv['rate_source']})"]
         if view == "dade":

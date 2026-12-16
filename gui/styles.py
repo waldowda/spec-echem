@@ -47,3 +47,20 @@ METHOD_MARKERS = {"GITT": "o", "PITT": "s", "impedance": "^", "CV": "D"}
 # worst all-pairs dE 8.9 deutan, 16.3 normal vision).
 MODEL_COLORS = {"cpe": "#7b3fb5", "cpe_randles": "#a6761d", "cpe_tl": "#14956a",
                 "randles": "#5c5c5c"}
+
+# A CV's cycles: cycle N is the same color in every run and on every CV plot (I vs E,
+# A vs E, dA/dE, the kinetics trace), so cycles can be matched by eye across runs
+# (requested 2026-12-16; viridis spread over the run's own cycle count gave cycle 2 a
+# different shade in a 3-cycle and a 6-cycle run). Past five the list repeats.
+# Not red or blue (direction), not orange (the ring). Black, purple, green, ochre,
+# pink: worst all-pairs dE 8.9 deutan, 16.3 normal vision; no sixth color
+# found that kept every pair apart.
+CYCLE_COLORS = ("#222222", "#7b3fb5", "#14956a", "#a6761d", "#e377c2")
+
+# A CV sweep's direction, on every CV plot: oxidizing solid, reducing dashed.
+CV_LINESTYLE = {"oxidizing": "-", "reducing": "--"}
+
+
+def cycle_color(cycle):
+    """The color of CV cycle `cycle` (1, 2, ...); repeats after len(CYCLE_COLORS)."""
+    return CYCLE_COLORS[(int(cycle) - 1) % len(CYCLE_COLORS)]

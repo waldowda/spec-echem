@@ -482,17 +482,34 @@ class ResultsTab(QWidget):
         self._plotted_wl = chosen
         trace = absorb_df.values[row, :]
         series, styles = {f"{chosen:.0f} nm": trace}, None
-        cycles = self._cv_cycles_at(label, t)
-        if cycles is not None and cycles.max() > 1:
-            # A colour per cycle (requested 2026-12-14): a film fading cycle by
-            # cycle shows at a glance. Each cycle is its own series, NaN elsewhere.
-            from gui.tabs.staircase_draw import step_colors
-            n = int(cycles.max())
+        at = self._cv_cycles_at(label, t)
+        cycles, rising = at if at is not None else (None, None)
+        if cycles is not None:
+            # Each cycle its fixed color, each sweep its line style -- oxidizing
+            # solid, reducing dashed -- as on every CV plot (requested 2026-12-16).
+            # Each (cycle, direction) run is its own series, NaN elsewhere, joined to
+            # the spectrum before it; the legend names each cycle once.
+            from gui.styles import CV_LINESTYLE, cycle_color
             series, styles = {}, {}
-            for c, colour in zip(range(1, n + 1), step_colors(n)):
+            key = cycles * 2 + rising.astype(int)
+            starts = np.r_[0, np.nonzero(np.diff(key))[0] + 1]
+            stops = np.r_[starts[1:], key.size]
+            labelled = set()
+            for k, (a, b) in enumerate(zip(starts, stops)):
+                c, up = int(cycles[a]), bool(rising[a])
+                has_up = bool(np.any(rising[cycles == c]))
                 name = f"{chosen:.0f} nm, cycle {c}"
-                series[name] = np.where(cycles == c, trace, np.nan)
-                styles[name] = {"color": colour}
+                if c in labelled or not (up or not has_up):
+                    name = f"_{name}, part {k}"
+                else:
+                    labelled.add(c)
+                y = np.full(trace.shape, np.nan)
+                lo = max(int(a) - 1, 0)
+                y[lo:b] = trace[lo:b]
+                series[name] = y
+                styles[name] = {"color": cycle_color(c),
+                                "linestyle": CV_LINESTYLE["oxidizing" if up
+                                                          else "reducing"]}
         self.canvas.plot_series(
             t, series,
             "Time (s)", "Absorbance", styles=styles,
@@ -500,7 +517,8 @@ class ResultsTab(QWidget):
                   f"{self._probe_text(chosen)}")
 
     def _cv_cycles_at(self, label, times):
-        """Each spectrum's CV cycle, or None when the segment is not a CV or its
+        """Each spectrum's CV cycle and whether its sweep rises (oxidizing), as
+        (cycles, rising), or None when the segment is not a CV or its
         echem cannot be read. Spectra are placed by the path swept, as on
         Analysis > CV."""
         seg = self.win.segments_by_label.get(label)
@@ -508,7 +526,7 @@ class ResultsTab(QWidget):
         if seg is None or seg.data_type != DATA_TYPE_CV or folder is None:
             return None
         from spec_echem import cv_run
-        from spec_echem.cv_optics import cv_cycles, spectra_potential
+        from spec_echem.cv_optics import cv_cycles, cv_rising, spectra_potential
         try:
             span = float(np.nanmax(times) - np.nanmin(times))
             cv = cv_run.load_cv(folder, duration_s=span,
@@ -518,7 +536,7 @@ class ResultsTab(QWidget):
         if cv is None or cv["rate"] is None:
             return None
         _e, nearest = spectra_potential(cv["potential"], times, cv["rate"])
-        return cv_cycles(cv["potential"])[nearest]
+        return cv_cycles(cv["potential"])[nearest], cv_rising(cv["potential"])[nearest]
 
     def _plot_echem(self, label):
         """Show the segment's electrochemistry (I-vs-E for CV, I-vs-t for chrono).

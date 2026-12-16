@@ -285,7 +285,7 @@ segment:
 | View | Shows |
 |---|---|
 | **Spectra (all times)** | Every spectrum in the segment, colored by elapsed time. Click the plot to set the analysis wavelength — a red line marks it. |
-| **Kinetics (one wavelength)** | Absorbance against time at one wavelength. On a CV of more than one cycle, each cycle has its own colour (dark = first), as on the I vs E plot beside it. |
+| **Kinetics (one wavelength)** | Absorbance against time at one wavelength. On a CV each cycle has its own fixed colour and the reducing sweeps are dashed, as on the I vs E plot beside it. |
 
 The **wavelength** box always shows the wavelength in use, as a number. With **auto**
 ticked (the default) it follows the polaron band for each segment, so the number changes
@@ -1461,8 +1461,10 @@ Also on Analysis › **CV**, from **Plot**:
 | **Absorbance vs potential** | One band's absorbance against the potential it was measured at: the optical twin of the I vs E plot. The gap between the oxidizing and reducing sweeps is how far the film lags the sweep. |
 | **dA/dE vs potential (optical DOS)** | The slope of that curve. Only what the film absorbs counts, so the double-layer charging and side currents in i/v are not in it. Where its shape matches the electrical DOS, both are believable; where they part, the difference is current that does not dope the film. A bleach falls as E rises, so its dA/dE is negative. |
 
-Every cycle is drawn, each in its own colour (dark = first), solid oxidizing and
-dashed reducing. The legend's first row is the key to the line style,
+Every cycle is drawn, solid oxidizing and dashed reducing. Each cycle number has
+one fixed colour on every CV plot (I vs E, A vs t, A vs E, dA/dE) and in every run,
+so cycle 2 of one run can be matched by eye to cycle 2 of another: black, purple,
+green, ochre, pink, then the list repeats from cycle 6. The legend's first row is the key to the line style,
 "── E ↑  - - E ↓", so it reads without the footnote; the legend sits in whichever
 corner the data leaves emptiest. A cycle ends where the trace comes back through its starting
 potential moving the way it first moved, as the potentiostat software counts them,

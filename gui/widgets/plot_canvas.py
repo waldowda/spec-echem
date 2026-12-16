@@ -641,24 +641,39 @@ class MplCanvas(FigureCanvasQTAgg):
 
     @_records
     def show_cv(self, df, title=None):
-        """Cyclic voltammogram: current vs potential (I vs E), a colour per cycle
-        (dark = first; requested 2026-12-14) so a film fading cycle by cycle shows."""
-        from spec_echem.cv_optics import cv_cycles
-        from gui.tabs.staircase_draw import step_colors
+        """Cyclic voltammogram: current vs potential (I vs E). Each cycle has its fixed
+        color (gui.styles.cycle_color, the same cycle number the same color in every
+        run) and each sweep its line style, oxidizing solid, reducing dashed
+        (requested 2026-12-16), as on Analysis > CV."""
+        from spec_echem.cv_optics import cv_cycles, cv_rising
+        from gui.styles import CV_LINESTYLE, cycle_color
         self._xlabel, self._ylabel = "Potential (V)", "Current (A)"
         self._new_axes()
         v = df[POTENTIAL_COL].values
         i = df[CURRENT_COL].values
         cycles = cv_cycles(v)
+        rising = cv_rising(v)
         n = int(cycles.max()) if cycles.size else 1
-        if n <= 1:
-            self.ax.plot(v, i, lw=1.0, color="#1f77b4")
-        else:
-            for c, colour in zip(range(1, n + 1), step_colors(n)):
-                idx = np.nonzero(cycles == c)[0]
-                lo = max(int(idx[0]) - 1, 0)       # joined to the cycle before
-                self.ax.plot(v[lo:idx[-1] + 1], i[lo:idx[-1] + 1], lw=1.0,
-                             color=colour, label=f"cycle {c}")
+        # Runs of one (cycle, direction), each joined to the sample before it.
+        key = cycles * 2 + rising.astype(int)
+        starts = np.r_[0, np.nonzero(np.diff(key))[0] + 1]
+        stops = np.r_[starts[1:], key.size]
+        labelled = set()
+        for a, b in zip(starts, stops):
+            c = int(cycles[a])
+            up = bool(rising[a])
+            # One legend entry per cycle, on a solid sweep where the cycle has one,
+            # so the legend shows color and the line style keeps meaning direction.
+            has_up = bool(np.any(rising[cycles == c]))
+            label = "_nolegend_"
+            if n > 1 and c not in labelled and (up or not has_up):
+                label = f"cycle {c}"
+                labelled.add(c)
+            lo = max(int(a) - 1, 0)
+            self.ax.plot(v[lo:b], i[lo:b], lw=1.0, color=cycle_color(c),
+                         linestyle=CV_LINESTYLE["oxidizing" if up else "reducing"],
+                         label=label)
+        if n > 1:
             # Upper left (requested 2026-12-14): on a CV that corner is the
             # quiet one -- little current at low E -- and a fixed place reads faster
             # than one that moves between runs.

@@ -291,6 +291,25 @@ The CHANGELOG says what shipped; git log says when.
 
 ## Later — wanted, not scheduled
 
+- **v0.5.0: reorganize the Parameters tab into an experiment sequence (planned
+  2026-12-16; NOT before v0.4.0 is cut).** Today it is one long page.
+  - A tab per experiment type (CV, dope/dedope ladder, PITT, GITT).
+  - An ordered sequence of blocks above the tabs, e.g. CV → ladder and/or PITT/GITT →
+    CV at the end, so the before/after CVs are on the same film in one run. A single
+    experiment is a sequence of one. "Pre-dedope before this" is a box on any block,
+    not a block of its own.
+  - Several CVs in one run: the CV tab is a table, parameters as columns (E start,
+    vertices, rate, cycles, step), one row per CV, each its own segment.
+  - Spectra settings are prefilled per row from the run's; the INTERVAL can differ per
+    row (1 s on a slow CV, not 0.1 s). Integration time stays run-wide: the dark and
+    reference are only valid at the one they were taken at.
+  - Files: H5 only for the new features (text output is on its way out; the
+    downstream reader gets the export converter). More CVs = more groups in
+    `{folder}_cv.h5`, each with its own parameters; a run-level sequence table
+    (order, type, file, group, start time) in the metadata.
+  - Stage it: CVs + ladder + pre-dedope in any order first; PITT/GITT in a sequence
+    after (their own loop and file make them the larger change).
+
 - **Autolab impedance (ER-EIS): parked (2026-11-12), blocked on hardware.** Gamry-only
   ER-EIS is TEMPORARY: once this is fixed, add an Autolab driver for the PITT's
   impedance sweep (the loop and the file are not Gamry-specific; Start refuses the box
