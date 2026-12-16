@@ -4,11 +4,51 @@ A short, human-readable snapshot of where the project is and what's next, so the
 isn't lost between sessions. Task-level detail lives in [`TODO.md`](TODO.md); design context
 in [`CLAUDE.md`](CLAUDE.md); output formats in [`docs/data-format.md`](docs/data-format.md).
 
-_Last updated: 2026-11-06_
+_Last updated: 2026-12-16_
 
 ---
 
-## First real-sample sessions with students, and what they asked for (2026-11-05/06) — newest
+## v0.4.0: what it holds and what stands between it and the tag (2026-12-16) — newest
+
+**`gui-dev` is frozen for v0.4.0** (fixes only). It is ~340 commits past v0.3.1 (2026-09-18).
+The gates are in [`docs/release-checklist.md`](docs/release-checklist.md).
+
+**What v0.4.0 adds** (detail in the CHANGELOG):
+- **Two titrations, on both rigs.** The PITT (a potential staircase; fixed holds or an
+  opt-in cutoff; return leg; end dedope) and the GITT (current pulses with 0 A relaxations,
+  ended by a potential window). Steps are saved as the run goes; an error or Abort keeps
+  every finished step. The Autolab GITT holds 0 A until spectrum 0 proves the trigger.
+- **Impedance inside the PITT** (Reference 600 only; the PGSTAT302N's FRA module is under
+  repair).
+- **HDF5 output** beside the text files by default; the titrations are HDF5 only. The text
+  format is unchanged. **Abort keeps what a segment recorded** (2026-12-15).
+- **The Analysis tab reorganized by experiment:** Fits; Ladder (Kinetics, Charge,
+  Modulation, Band); PITT (Steps, Impedance); GITT; CV (DOS, a scan-rate series, absorbance
+  and dA/dE against potential); Film (all techniques on one plot); a film bar holding the
+  film size. Results became the **Data** tab (a viewer). Export on every plot.
+- **Real-film runs on both rigs** since 2026-11-20 (CVs, ladders, PITT, PITT with
+  impedance, GITT); the 2026-12-15 runs found two fixes (the CV
+  DOS equilibrium check read a vertex as a peak; the spectra axis label).
+
+**Left before the tag:**
+- **Rig days:** 2026-12-17 on the Reference 600 and 2026-12-18 on the PGSTAT302N, on a
+  1 kΩ + 1000 µF dummy. Still to run (the logs since 11-20 cover the rest): the Reference
+  600's CV + ladder and a clean PITT with return leg; the PGSTAT302N's PITT with return
+  leg and its GITT reaching the window; Abort-keeps-data on both; the GITT dummy checks.
+- **Both Win11 boxes:** re-clone (history rewritten 2026-11-15), the suite in each env, and
+  the 3 base-env failures (names not yet known).
+- **The analysis tabs at the rig PC's screen size;** one export checked against its plot.
+- **Docs and vet:** the data-format spec against a real `_pitt.h5` and `_gitt.h5`; the
+  whole-release public-repo grep; the manual PDF; the CHANGELOG summary with a "not yet
+  validated on hardware" list.
+
+**After the tag:** v0.5.0 reorganizes the Parameters tab into an experiment sequence (a
+tab per experiment, an ordered list of blocks, several CVs per run); plan in TODO.
+
+Sections below are the project's history, newest first. "Where we are" and "What's next"
+near the end date from July 2026.
+
+## First real-sample sessions with students, and what they asked for (2026-11-05/06)
 
 The code ran a full doping/dedoping ladder on a real film with its first users
 (2026-11-05). Their requests, built and pushed on 2026-11-06 (1069 tests):
@@ -579,7 +619,7 @@ milestone, not a blocker, and it did not hold up the release.
 
 ---
 
-## Where we are
+## Where we are (July 2026; superseded by the v0.4.0 section at the top)
 
 **Phase 2.5 — Python-mode echem data capture — is DONE, hardware-validated, and merged to
 `gui-dev`.**
@@ -610,7 +650,7 @@ through `run()` and the poll loop. The two-thread / acq_data-polling / build-run
 we chased first were all red herrings. (This is also why the current per-segment-thread
 machinery is now suspect — see follow-up #1.)
 
-## What's next (priority order)
+## What's next (priority order, July 2026)
 
 1. **Two-thread simplification check.** Now that the bug was a lifetime issue, is the
    dedicated-per-segment-thread + fresh-session-per-segment + acq_data-in-loop machinery still

@@ -10,13 +10,13 @@ A Python package **and PyQt5 GUI** for synchronized spectroelectrochemistry expe
 
 - **External mode** — you start a `.GSequence` in Gamry Framework; the app collects triggered spectra (Phase 1, the proven default).
 - **Python mode** — the app drives the Gamry directly via `EchemToolkitPy` and fires the trigger itself.
-- **Autolab mode** — the app drives a Metrohm Autolab through its own SDK, running NOVA procedures with the parameters written from your settings.
+- **Autolab mode** — the app drives a Metrohm Autolab through its own SDK: a CV runs as a NOVA procedure with the parameters written from your settings; holds, the PITT and the GITT are driven sample by sample from Python (`Ei` mode).
 
 Launch the GUI with `python -m gui`. The original Jupyter-notebook workflow also remains in `notebooks/`.
 
 ## ⚠️ Pre-Release Notice
 
-This software is currently in **pre-release** (v0.3.1). The API and functionality are subject to change. Use in production environments at your own risk. See [`CHANGELOG.md`](CHANGELOG.md) for what changed.
+This software is currently in **pre-release** (v0.4.0). The API and functionality are subject to change. Use in production environments at your own risk. See [`CHANGELOG.md`](CHANGELOG.md) for what changed.
 
 ## Overview
 
@@ -25,8 +25,9 @@ This software is currently in **pre-release** (v0.3.1). The API and functionalit
 - **Avantes spectrometer** control for UV-Vis spectroscopy (~380-1100 nm)
 - **Gamry or Metrohm Autolab potentiostat** triggering for synchronized data acquisition
 - Hardware triggering via Avantes trigger input for precise temporal correlation
-- Automated data collection and storage
-- Fitting and kinetics analysis of the collected run, inside the application
+- Automated data collection and storage, in HDF5 alongside the original text files
+- Potential-step (PITT) and current-pulse (GITT) titrations, with an impedance sweep inside the PITT
+- Fitting, kinetics, charge, titration and density-of-states analysis of the collected run, inside the application
 
 ## Features
 
@@ -62,6 +63,33 @@ This software is currently in **pre-release** (v0.3.1). The API and functionalit
 - 📋 **Two logs** — an application log that opens at launch and is kept, and a per-run log that
   travels inside the data folder
 
+**Titrations, HDF5 and the analysis (v0.4.0):**
+
+- 🪜 **PITT** — a potential staircase with spectra, on both rigs: fixed holds or an opt-in
+  current cutoff, an optional return leg and end dedope. Each step is saved as the run goes,
+  so an error or Abort never costs the steps already done
+- ⚡ **GITT** — current pulses, each followed by a relaxation at 0 A with the cell left on,
+  on both rigs, ended by a potential window
+- 🌀 **Impedance inside the PITT** — a frequency sweep at each step's potential after its
+  hold (Reference 600 only for now; the Autolab's FRA module is under repair)
+- 💾 **HDF5 output** — one file per experiment type, every segment a group, written beside
+  the text files by default; PITT and GITT are HDF5 only. The text format is unchanged
+- ⏹️ **Abort keeps the data** — an aborted segment writes what it recorded, marked aborted
+- 📉 **Analysis tab, organized by experiment** — Fits; Ladder (Kinetics, Charge, Modulation,
+  Band); PITT (Steps, Impedance); GITT; CV (density of states, absorbance and dA/dE against
+  potential, a scan-rate series); Film (all techniques on one plot). A film bar at the top
+  holds the film size every density uses
+- 📈 **Export on every plot** — PNG, PDF, SVG or TIFF at a fixed size, with an optional
+  footnote saying how the numbers were made, plus the plotted data as CSV
+- 🔎 **Concerns, not verdicts** — a fit or a step that fails a physical check is shown,
+  ringed and marked NEEDS REVIEW with its reason, never hidden
+
+**Not yet validated on hardware or on real data** (so treat the numbers with care):
+the density of states (no CV yet shown at quasi-equilibrium; no baseline subtracted;
+the energy axis is relative), the impedance film models and the PITT diffusion
+coefficient, the AC amplitude's units (rms or peak), and the Gamry Interface 1010E
+beyond the runs listed below.
+
 ## System Requirements
 
 ### Hardware
@@ -73,6 +101,7 @@ This software is currently in **pre-release** (v0.3.1). The API and functionalit
 | Spectrometer | **Avantes AvaSpec-VRS2048CL-EVO** | 2048 pixels; optical configuration 300–1100 nm, 50 µm slit |
 | Spectrometer | **Avantes AvaSpec-ULS2048L** | 2048 pixels; a much slower detector — minimum integration time 1.05 ms against 0.009 ms |
 | Potentiostat | **Gamry Reference 600** | DIGOUT0 wired to the Avantes hardware trigger input |
+| Potentiostat | **Gamry Interface 1010E** | Same connector and pin; ran a CV, a doping ladder and a PITT (2026-10-17). Shows a ~3.4 Hz, ~100 nA component on the current that the Reference 600 does not |
 | Potentiostat | **Metrohm Autolab PGSTAT302N** | DIO P1.A wired to the Avantes trigger input; driven from Python through the Autolab SDK |
 | Light source | Halogen + neutral-density filter | An Avantes AvaLight source is also in use; integration times differ substantially between the two |
 
@@ -95,7 +124,8 @@ This software is currently in **pre-release** (v0.3.1). The API and functionalit
   the thing to confirm before counting on a different box. In **External** mode the requirement is the
   same and simpler: anything that can run a `.GSequence` and raise a digital output.
 
-  **Only the Reference 600 has actually been tested.**
+  **Only the Reference 600 and the Interface 1010E have actually been run.** With both on
+  one PC, Connect asks which one to drive; the trigger cable goes on that one.
 
 To see what's attached to your own rig: `python examples/identify_hardware.py`. (The Avantes SDK does
 not report a model string — pair the serial number it prints with the label on the unit. The Gamry's
@@ -125,11 +155,14 @@ not report a model string — pair the serial number it prints with the label on
    | You want… | Python | Example env | Why |
    |---|---|---|---|
    | Spectrometer only, or **External** Gamry mode | **64-bit** | `SpecEchem` (3.13) | `avaspec` is 64-bit |
+   | **Autolab** | **64-bit** | `SpecEchem` (3.13) | the Autolab SDK runs at 64-bit |
    | **Python** Gamry control (`EchemToolkitPy`) | **32-bit** | `SpecEchem32` (3.7.x) | `EchemToolkitPy` is 32-bit only |
 
-   `EchemToolkitPy` is 32-bit-only until Gamry ships 64-bit support (targeted ~Sept 2026). Run the GUI in the
+   `EchemToolkitPy` is 32-bit-only until Gamry ships 64-bit support (not yet released). Run the GUI in the
    32-bit env when you want the app to drive the Gamry from Python; in a 64-bit env, Python mode is
-   automatically disabled and the app falls back to External mode. Vendor packages (`avaspec`,
+   automatically disabled and the app falls back to External mode. **A greyed-out Python radio
+   means the wrong env, not a dead instrument** — hover it for the import error. In the 32-bit env
+   pin `h5py` at 2.10.0 (the last 32-bit Windows wheel). Vendor packages (`avaspec`,
    `EchemToolkitPy`) are not pip-installable — they ship with the Avantes SDK / Gamry Framework.
 
 4. **If `avaspec` will not import (fresh installs)**
@@ -202,6 +235,13 @@ spec-echem/
 │   ├── acquisition.py      # Triggered spectrum acquisition for one segment
 │   ├── experiment.py       # Segment list + the acquire → absorbance → write pipeline
 │   ├── data.py             # Spectra + echem writers/readers (the fixed output format)
+│   ├── pitt.py, gitt.py    # The two titrations: plans, step-end rules, cadence
+│   ├── ereis.py            # Which PITT steps get an impedance sweep
+│   ├── analysis.py         # Fits, the kinetics ladder, the density of states
+│   ├── charge.py           # Charge per step, with its uncertainty
+│   ├── pitt_analysis.py, gitt_analysis.py, impedance.py, cv_optics.py
+│   │                       # Titration, impedance and CV-optics analysis
+│   ├── film.py             # The film-size file beside each run
 │   ├── linearity.py        # Integration-time linearity fit and recommendation
 │   ├── spectral_range.py   # Wavelength-window recommendation
 │   ├── settings.py         # Experiment settings dict
@@ -209,15 +249,15 @@ spec-echem/
 │   ├── build_info.py       # __version__ + build_id() — single source of the version
 │   └── fakes.py            # Hardware fakes — the whole suite runs with no instruments
 ├── gui/                     # PyQt5 GUI — python -m gui
-│   ├── main_window.py      # 4 tabs, shared state
+│   ├── main_window.py      # 5 tabs, shared state
 │   ├── workers.py          # Acquisition thread
-│   └── tabs/               # instrument / parameters / run / results
+│   └── tabs/               # instrument / parameters / run / data / analysis (+ its panels)
 ├── config/                  # Bench defaults (defaults.ini tracked, bench.ini per-rig)
 ├── notebooks/               # Legacy Jupyter workflow (still functional)
 ├── gamry/                   # .GSequence files with digital-output triggers
-├── docs/                    # sop.md, data-format.md, inspect-run.md
+├── docs/                    # manual.md, sop.md, data-format.md, bench notes
 ├── examples/                # Bench/validation scripts (trigger timing, co-acquisition)
-├── tests/                   # 173 tests — no hardware required
+├── tests/                   # ~1400 tests — no hardware required
 └── data/                    # Sample data
 ```
 
@@ -305,13 +345,22 @@ tab-separated. Per run folder (`‹Save location›\‹Data folder name›\`):
   (time, corrected time, `WE(1).Potential (V)`, `WE(1).Current (A)`, index). Native Gamry `.dta`
   files are also written to a `dta/` subfolder.
 
+- **HDF5** (default `h5+ascii`: written beside the text files) — `{folder}_cv.h5`,
+  `{folder}_doping.h5` and so on, one group per segment with spectra and echem together;
+  `{folder}_pitt.h5` and `{folder}_gitt.h5` (one group per step, HDF5 only, impedance inside
+  the swept PITT steps). Specified in [`docs/data-format.md`](docs/data-format.md) §4–§8.
+- **Run metadata and log** — `{folder}_metadata.json` (every setting and the build) and
+  `{folder}_log.log`; `{folder}_film.json` holds the film size and its history.
+
 The potential is recorded in the **step** files (not the spectra files). These names and the column
 layout are relied on by downstream analysis
-([`rajgiriUW/OECT_processing`](https://github.com/rajgiriUW/OECT_processing)), so **do not change them without
-coordination.**
+([`rajgiriUW/specechem_processing`](https://github.com/rajgiriUW/specechem_processing)), so **do not change
+them without coordination.**
 
 ## Documentation
 
+- **[`docs/manual.md`](docs/manual.md)** — every tab and control, and the mathematics behind
+  each analysis (also as a PDF beside it).
 - **[`docs/sop.md`](docs/sop.md) — start here.** The full standard operating procedure: installation,
   trigger wiring, and a step-by-step run through the GUI. The legacy notebook workflow is an appendix.
 - [`docs/data-format.md`](docs/data-format.md) — the authoritative output file format
@@ -337,7 +386,7 @@ If you use this software in your research, please cite:
   title        = {spec-echem: Synchronized Spectroelectrochemistry with Avantes and Gamry},
   year         = {2026},
   publisher    = {GitHub},
-  version      = {0.3.1},
+  version      = {0.4.0},
   doi          = {10.5281/zenodo.17221313},
   url          = {https://github.com/waldowda/spec-echem}
 }
@@ -371,13 +420,23 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - [x] Provenance in every run: build identity, instrument identities, detector floor
 - [x] Application log that opens at launch, alongside the per-run log
 
+### Done in v0.4.0
+- [x] PITT and GITT titrations with spectra, on both potentiostats
+- [x] An impedance sweep inside the PITT (Reference 600)
+- [x] HDF5 output, saved step by step for the titrations; an export for the downstream reader
+- [x] Analysis organized by experiment: charge, titration, impedance, CV density of states
+      and optical DOS, all techniques on one plot
+- [x] Figure export (PNG, PDF, SVG, TIFF) with the plotted data as CSV
+- [x] Automated tests for the GUI layer (~1400 tests in all, no hardware needed)
+
 ### Planned
+- [ ] v0.5.0: the Parameters tab as an experiment sequence — a tab per experiment, an
+      ordered list of blocks (e.g. CV, ladder or titration, CV again), several CVs per run
 - [ ] 64-bit Gamry toolkit support, so one environment serves the spectrometer and the potentiostat
-- [ ] Figure export (SVG/PDF) from the plots
-- [ ] Data export to common formats (HDF5, Igor Text) — CSV of the fit results is done
+- [ ] Impedance on the Autolab, once its FRA module is repaired
+- [ ] Retire the text output in favour of HDF5, after the downstream reader is ready
 - [ ] Document the trigger cable build (connector, pinout, shielding) so it can be rebuilt
 - [ ] Eliminate global variables dependency
-- [ ] Automated tests for the GUI layer
 - [ ] Ocean Optics spectrometer support — the driver seams exist; the open question is trigger
       semantics, since its read call blocks rather than arming and returning
 
