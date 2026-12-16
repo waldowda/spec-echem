@@ -123,7 +123,8 @@ build_segments(settings) -> [Segment(label, data_type, run_number,
 run_one_segment(spec, segment, dark, ref, wavelengths, data_root, added_path,
                 abort_event=None, potentiostat=None)
     # -> (absorbance_df, path)  |  (absorbance_df, None) if segment.save is False
-    #    None if aborted (a partial segment is never written)
+    #    None only if aborted before the first spectrum; an abort after that
+    #    WRITES what was recorded, the h5 group marked ended="aborted" (2026-12-15)
 ```
 
 - `acquire_segment()` (`acquisition.py`) does the triggered collection. `measure()` must fire
@@ -524,7 +525,7 @@ Fitting after a run: `spec_echem/analysis.py` holds the maths (no Qt, no hardwar
   is gone — `set_layout_engine` (3.6+) crashed the GUI at startup there.
 
 ### Known gaps (see TODO.md)
-- **`gui/` coverage — no longer the gap it was.** 1379 tests total (1378 pass, 1 skip; counted 2026-12-15);
+- **`gui/` coverage — no longer the gap it was.** 1385 tests total (1384 pass, 1 skip; counted 2026-12-15);
   `tests/test_gui_layout.py` alone holds 244 and `tests/test_dark_save.py` another 3, both
   headless via `QT_QPA_PLATFORM=offscreen`. This line read "165 total, exactly 4 touch `gui/`"
   until 2026-09-24, which was badly stale — recount before quoting it. The reason the coverage

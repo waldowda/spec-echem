@@ -8,6 +8,14 @@ The CHANGELOG says what shipped; git log says when.
 
 ## Needs the rig
 
+- [ ] **Abort keeps the data: check each driver on a dummy cell** (built 2026-12-15 on
+      the simulated instruments). Start a 3-cycle CV, Abort in cycle 2, and check that
+      the run log says "echem kept up to the abort: N points from the recorded trace",
+      that the echem .txt and the h5 hold cycle 1 and part of cycle 2, and that the cell
+      went off at once. Gamry (Reference 600) and Autolab (PGSTAT302N, procedure mode
+      for the CV; Ei mode on a doping hold). If the log says it fell back to the live
+      plot's copy or the per-spectrum readings, note which.
+
 - [ ] **Autolab CV: how does the staircase sample the current?** (from the 2026-12-11
       runs). `FHCyclicVoltammetry2` is a 10 mV staircase. If it records the current at
       the END of each step, a slow scan reads low: at 2 mV/s each step lasts 5 s, about

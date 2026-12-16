@@ -175,6 +175,8 @@ its address.
 /{cycle}/  attrs: run_number, label, num_points, delta_time, trigger,
                   potential_set       what was asked for   (absent for a CV)
                   potential_measured  median of the trace  (absent without echem)
+                  ended = "aborted"   only on a segment cut short by Abort: its
+                                      data runs up to the abort (since 2026-12-15)
 
     counts_vs_time      uint16 or float32 (n_wl, n_t)  units="counts"
     absorbance_vs_time  float32           (n_wl, n_t)  units="-log10(T)"

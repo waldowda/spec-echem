@@ -499,12 +499,33 @@ def test_finish_builds_echem_data_rebased_to_zero(autolab):
     assert inst.Ei.Cell is False                  # cell off after the segment
 
 
-def test_an_aborted_segment_keeps_no_data(autolab):
+def test_an_aborted_segment_keeps_what_was_recorded(autolab):
+    """2026-12-15: an abort keeps the recorder's points up to then (the fake
+    publishes half a run on Abort), so a CV's finished cycles are not lost."""
     p, inst = autolab(points=10)
     p.prepare(_cv_segment())
     p.fire()
+    p.stop()
     p.finish(aborted=True)
-    assert p.last_data() is None
+    data = p.last_data()
+    assert data is not None and len(data.current) == 5
+    assert data.time[0] == 0.0                    # rebased like a finished run
+
+
+def test_an_abort_with_an_empty_recorder_falls_back_to_the_live_readings(
+        autolab, monkeypatch):
+    p, inst = autolab(points=10)
+    p.prepare(_cv_segment())
+    p.fire()
+    inst.Ei.true_potential, inst.Ei.true_current = 0.1, 2e-6
+    p.pump()
+    p.pump()
+    # the recorder gives nothing back after the stop
+    monkeypatch.setattr(potentiostat, "echem_from_signals", lambda *a, **k: None)
+    p.finish(aborted=True)
+    data = p.last_data()
+    assert data is not None and len(data.current) >= 1
+    assert data.current[-1] == pytest.approx(2e-6)
 
 
 def test_an_overload_is_reported_even_though_the_run_completes(autolab, caplog):
@@ -881,7 +902,7 @@ def test_the_abort_button_stops_a_running_procedure_and_kills_the_cell(autolab):
     assert p._proc.IsMeasuring is False           # the procedure was told to stop
     p.finish(aborted=True)
     assert inst.Ei.Cell is False                  # and the cell did not stay live
-    assert p.last_data() is None                  # a partial segment keeps no data
+    assert p.last_data() is not None              # what was recorded is kept
 
 
 def test_abort_while_waiting_out_the_pulse_delay_sends_no_edge(autolab):
@@ -1272,15 +1293,53 @@ def test_the_data_comes_from_what_python_sampled(ei_autolab):
     assert inst.Ei.Cell is False                       # and the cell is off
 
 
-def test_an_aborted_ei_segment_keeps_no_data(ei_autolab):
+def test_an_aborted_ei_segment_keeps_its_samples(ei_autolab):
     p, inst = ei_autolab()
     p.prepare(_doping_segment())
     p.fire()
     inst.Ei.true_potential, inst.Ei.true_current = 0.1, 1e-5
     p.pump()
     p.finish(aborted=True)
-    assert p.last_data() is None
+    data = p.last_data()
+    assert data is not None and list(data.current) == pytest.approx([1e-5])
     assert inst.Ei.Cell is False
+
+
+def _gamry_abort_midrun(toolkit, tmp_path, acq):
+    """A Gamry segment aborted while its curve is running."""
+    tkp, pstat, curve = toolkit
+    curve.running.return_value = True             # the waveform is in progress
+    curve.acq_data.side_effect = acq
+    p = potentiostat.ToolkitPotentiostat(_settings(tmp_path))
+    p.prepare(_cv_segment())
+    p.fire()
+    time.sleep(0.2)                               # a few live-plot snapshots
+    p.finish(aborted=True)
+    return p, pstat
+
+
+def test_a_gamry_abort_keeps_what_the_curve_recorded(toolkit, tmp_path):
+    p, pstat = _gamry_abort_midrun(toolkit, tmp_path, lambda: _acq(n=7))
+    data = p.last_data()
+    assert data is not None and len(data.current) == 7
+    assert mock.call(False) in pstat.set_cell.call_args_list   # cell still goes off
+
+
+def test_a_gamry_abort_falls_back_to_the_live_plot_copy(toolkit, tmp_path):
+    """If the stopped curve cannot be read, the live plot's snapshot is the data."""
+    calls = {"n": 0}
+
+    def acq():
+        calls["n"] += 1
+        if p_state.get("stopping"):
+            raise RuntimeError("curve gone")
+        return _acq(n=6)
+    p_state = {}
+    tkp, pstat, curve = toolkit
+    curve.stop.side_effect = lambda: p_state.update(stopping=True)
+    p, _ = _gamry_abort_midrun(toolkit, tmp_path, acq)
+    data = p.last_data()
+    assert data is not None and len(data.current) == 6
 
 
 def test_a_segment_that_never_sampled_says_so(ei_autolab, caplog):

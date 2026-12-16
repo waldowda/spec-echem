@@ -269,7 +269,10 @@ Builds the segment list and executes it. Live echem trace and post-segment spect
 Segments run in order: CV → pre-dedoping → (doping, dedoping) × N. Pre-dedoping can be set
 to run but discard its data — a reset step whose numbers you do not want.
 
-**Stop** finishes the current acquisition cleanly. **Abort** is immediate.
+**Stop** finishes the current acquisition cleanly. **Abort** is immediate, and keeps what
+the current segment recorded up to that moment: the files are written as usual, the HDF5
+marks the segment `ended = "aborted"`, and the run log says how many spectra it got. A CV
+keeps its finished cycles and the part of the one in progress.
 
 ## 4. Data
 

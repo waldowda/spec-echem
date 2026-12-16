@@ -11,6 +11,17 @@ names, ordering, and filenames. See [`docs/data-format.md`](docs/data-format.md)
 
 ## [Unreleased]
 
+### Changed — Abort keeps what the segment recorded (2026-12-15)
+- **Abort** used to discard the whole segment it interrupted, so a CV lost its
+  finished cycles with the one in progress. Now everything recorded up to the abort
+  is written as usual (spectra, echem .txt and HDF5), the HDF5 group is marked
+  `ended = "aborted"`, and the run log says how many spectra it got. The cell still
+  goes off at once; a segment aborted before its first spectrum writes nothing.
+- The echem comes from the instrument's own record (Gamry `acq_data()`, Autolab
+  `.Signals`); if that cannot be read after the stop, from the live plot's copy
+  (Gamry) or the per-spectrum readings (Autolab), and the log says which. Unproven
+  on hardware: a dummy-cell check per rig is in TODO.
+
 ### Added — a Cursor box on the Data tab (2026-12-15)
 - **Cursor (read x, y)**, the hover readout the Analysis tabs have, on the Kinetics
   trace and the electrochemistry plot. Never on the spectra view, where a click picks

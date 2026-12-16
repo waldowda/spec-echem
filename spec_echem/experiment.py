@@ -360,9 +360,11 @@ def run_one_segment(spec, segment, dark, ref, wavelengths,
     so the Gamry runs concurrently with spectrum acquisition. An ExternalPotentiostat
     (or None) makes this a no-op, preserving the manual two-step behavior exactly.
 
-    Returns (absorbance_df, path), or None if aborted (no file is written for a
-    partial/aborted segment). `path` is None when segment.save is False — the
-    segment ran and its absorbance is returned for plotting, but nothing is written.
+    Returns (absorbance_df, path), or None if it was aborted before a single
+    spectrum arrived. An abort AFTER that keeps what was recorded (2026-12-15): the
+    files are written as usual, up to the abort, and the HDF5 group is marked
+    ended = "aborted". `path` is None when segment.save is False — the segment ran
+    and its absorbance is returned for plotting, but nothing is written.
     Raises SegmentSaveError when an ascii file could not be written, after every
     writer has been tried (the HDF5 first).
     """
@@ -383,10 +385,17 @@ def run_one_segment(spec, segment, dark, ref, wavelengths,
         if potentiostat is not None:
             aborted = abort_event is not None and abort_event.is_set()
             potentiostat.finish(aborted=aborted)
-    if abort_event is not None and abort_event.is_set():
-        return None
+    aborted = abort_event is not None and abort_event.is_set()
     if not spectra:
         return None
+    if aborted:
+        # Requested 2026-12-15: Abort used to throw the whole segment away, so a
+        # CV's completed cycles went with the one in progress. Keep everything up
+        # to the abort; the analysis already treats a part cycle as a part cycle.
+        get_run_logger().warning(
+            "%s ABORTED after %d of %d spectra (%.1f s): keeping what was recorded.",
+            segment.label, len(spectra), segment.num_points,
+            (timestamps[-1] - timestamps[0]) if len(timestamps) > 1 else 0.0)
 
     # Report the ACTUAL spectra cadence from the hardware timestamps, so any timing
     # impact (e.g. the live-plot redraw contending for the GIL) is visible per segment
@@ -442,6 +451,7 @@ def run_one_segment(spec, segment, dark, ref, wavelengths,
                 segment.data_type, segment.run_number, data_root, added_path,
                 segment=segment, settings=pot_settings or None,
                 compression=pot_settings.get("hdf5_compression", 0),
+                extra_attrs={"ended": "aborted"} if aborted else None,
             )
             saved.append("the HDF5")
         except Exception:  # noqa: BLE001 -- an additive file must not sink a run

@@ -558,7 +558,8 @@ class RunTab(QWidget):
     def on_abort(self):
         reply = QMessageBox.question(
             self, "Confirm Abort",
-            "Abort immediately? Data for the current segment may be incomplete.",
+            "Abort immediately? The cell goes off now. What this segment has\n"
+            "recorded so far is saved, marked as aborted.",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if reply != QMessageBox.Yes:

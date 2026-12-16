@@ -387,7 +387,10 @@ While it runs, the Run tab shows the sequence with a ✓ against each finished s
 completed segment's absorbance, the live echem curve (Python mode), and a status log.
 
 - **Stop** finishes the current segment cleanly, then halts.
-- **ABORT** stops immediately. A partial segment is **not** written.
+- **ABORT** stops immediately: the cell goes off now. Everything the segment recorded up to
+  the abort is still written (a CV keeps its finished cycles and the part of the one it was
+  in), with the HDF5 marked `ended = "aborted"` and the abort in the run log. A segment
+  aborted before its first spectrum has nothing to write.
 
 ### 3.9 Results Tab
 

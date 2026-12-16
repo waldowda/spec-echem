@@ -233,8 +233,13 @@ class AcquisitionWorker(QObject):
                 absorb_df, path = result
                 self.gui_idle.clear()
                 self.segment_done.emit(seg.label, absorb_df)
-                logger.info("%s complete → %s", seg.label,
-                            path.name if path is not None else "discarded (not saved)")
+                where = path.name if path is not None else "discarded (not saved)"
+                if self.abort_event.is_set():
+                    # Kept up to the abort (2026-12-15), shown, then the run ends.
+                    logger.info("%s kept up to the abort → %s", seg.label, where)
+                    reason = "aborted"
+                    break
+                logger.info("%s complete → %s", seg.label, where)
 
                 # Stop HERE if the potentiostat vanished during this segment, rather
                 # than letting the next segment fail at setup and report the wrong

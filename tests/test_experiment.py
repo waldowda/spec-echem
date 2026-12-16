@@ -342,6 +342,60 @@ def test_run_one_segment_aborts_without_writing(tmp_path):
     assert not (tmp_path / "20250715_Test" / "spectra(0).txt").exists()
 
 
+def test_an_abort_mid_segment_keeps_what_was_recorded(tmp_path):
+    """2026-12-15: an Abort used to discard the whole segment, so a CV lost its
+    finished cycles with the one in progress. Now everything up to the abort is
+    written, and the HDF5 group says ended = "aborted"."""
+    import threading
+    h5py = pytest.importorskip("h5py")
+    from spec_echem.data import DATA_TYPE_CV, echem_txt_path
+    from spec_echem.potentiostat import EchemData
+    spec = FakeSpectrometer()
+    spec.init()
+    _, wl = spec.wavelengths()
+    dark = np.full(len(wl), 100.0)
+    _, ref = spec.measure()
+    abort = threading.Event()
+
+    class Aborting(FakePotentiostat):
+        def pump(self):
+            super().pump()
+            if self.pumps == 4:
+                abort.set()                   # Abort pressed after 4 spectra
+
+        def finish(self, aborted=False):
+            self.finished_aborted = aborted
+
+    n = 4
+    pot = Aborting(EchemData(time=np.arange(n) * 0.1, potential=np.linspace(0, .1, n),
+                             current=np.full(n, 1e-6)))
+    seg = Segment("CV", DATA_TYPE_CV, 0, num_points=50, delta_time=0.01, trigger=False)
+    result = run_one_segment(spec, seg, dark, ref, wl, tmp_path, "20261215_t", abort,
+                             pot, settings={"data_format": "h5+ascii"})
+    assert result is not None
+    absorb_df, path = result
+    assert absorb_df.shape == (len(wl), 4)                 # up to the abort
+    assert pot.finished_aborted is True
+    assert path.exists()
+    assert echem_txt_path(tmp_path / "20261215_t", DATA_TYPE_CV, 0).exists()
+    with h5py.File(tmp_path / "20261215_t" / "20261215_t_cv.h5", "r") as f:
+        assert f["0"].attrs["ended"] == "aborted"
+
+
+def test_a_finished_segment_carries_no_ended_mark(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    spec = FakeSpectrometer()
+    spec.init()
+    _, wl = spec.wavelengths()
+    _, ref = spec.measure()
+    seg = Segment("Doping 0", DATA_TYPE_DOPING, 0, num_points=3, delta_time=0.01,
+                  trigger=False)
+    run_one_segment(spec, seg, np.full(len(wl), 100.0), ref, wl, tmp_path, "20261215_t",
+                    settings={"data_format": "h5"})
+    with h5py.File(tmp_path / "20261215_t" / "20261215_t_doping.h5", "r") as f:
+        assert "ended" not in f["0"].attrs
+
+
 # --- the HDF5 file written alongside (additive, best-effort) ---
 
 def _fake_segment_inputs():
@@ -477,3 +531,55 @@ def test_a_discarded_segment_leaves_no_h5_either(tmp_path):
                                       "20250715_Test")
     assert path is None and absorb_df is not None
     assert not list((tmp_path / "20250715_Test").glob("*.h5"))
+
+
+def test_the_run_shows_the_aborted_segment_then_ends(tmp_path):
+    """The worker emits the kept segment, so it is on the Data tab, and the run ends
+    'aborted' without starting the next segment."""
+    pytest.importorskip("qtpy")
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from qtpy.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from gui.workers import AcquisitionWorker
+    holder = {}
+
+    class Spec(FakeSpectrometer):
+        n = 0
+
+        def measure(self, *a, **k):
+            Spec.n += 1
+            if Spec.n == 3:
+                holder["w"].abort_event.set()      # Abort during the CV
+            return super().measure(*a, **k)
+
+    spec = Spec()
+    spec.init()
+    wl = spec.wavelengths()[1]
+    segs = [Segment("CV", DATA_TYPE_CV, 0, num_points=20, delta_time=0.01, trigger=False),
+            Segment("Doping 0", DATA_TYPE_DOPING, 0, num_points=5, delta_time=0.01,
+                    trigger=False)]
+    w = AcquisitionWorker(spec, segs, np.full(wl.size, 100.0), np.full(wl.size, 40000.0),
+                          wl, tmp_path, "20261215_w", settings={"data_format": "ascii"})
+    holder["w"] = w
+    done, finished = [], []
+    w.segment_done.connect(lambda label, df: done.append((label, df.shape[1])))
+    w.finished.connect(finished.append)
+    status = []
+    w.status.connect(status.append)
+    w.gui_idle.set()
+    import logging
+    run_logger = logging.getLogger("spec_echem.run")
+    level = run_logger.level
+    run_logger.setLevel(logging.INFO)              # the info lines reach the status
+    try:
+        w.run()
+    finally:
+        run_logger.setLevel(level)
+    assert finished == ["aborted"]
+    text = "\n".join(status)
+    assert "CV kept up to the abort" in text and "CV complete" not in text
+    # Abort during the 3rd exposure: that one is abandoned, the 2 before it kept
+    assert done == [("CV", 2)]
+    assert (tmp_path / "20261215_w" / "CVspectra.txt").exists()
+    assert not (tmp_path / "20261215_w" / "spectra(0).txt").exists()   # never started

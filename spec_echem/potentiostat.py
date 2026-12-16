@@ -879,6 +879,37 @@ def _set_cell(inst, on):
     inst.Ei.CellOnOff = EI.EICellOnOff.On if on else EI.EICellOnOff.Off
 
 
+def _kept_on_abort(name, segment, read, fallback=None, fallback_note=""):
+    """The echem recorded before an Abort, or None -- logged either way.
+
+    Requested 2026-12-15: an Abort used to discard the whole segment, so a CV's
+    completed cycles were lost with the one in progress. Reading after a stop is
+    unproven on hardware, so any failure here is a warning, never an error.
+    """
+    label = getattr(segment, "label", "?")
+    data, source = None, "the recorded trace"
+    for reader, what in ((read, source), (fallback, fallback_note)):
+        if reader is None:
+            continue
+        try:
+            data = reader()
+        except Exception as exc:  # noqa: BLE001 -- best effort after an abort
+            get_run_logger().warning("%s: after the abort, %s could not be read (%s).",
+                                     label, what, exc)
+            data = None
+        if data is not None and len(data.current):
+            source = what
+            break
+        data = None
+    if data is None:
+        get_run_logger().warning("%s: ABORTED -- %s kept no echem data; the spectra "
+                                 "are kept regardless.", label, name)
+    else:
+        get_run_logger().info("%s: ABORTED -- %s echem kept up to the abort: %d points "
+                              "from %s.", label, name, len(data.current), source)
+    return data
+
+
 def echem_from_signals(cmd, align=False):
     """command.Signals -> EchemData.
 
@@ -1341,7 +1372,17 @@ class AutolabPotentiostat(Potentiostat):
             get_run_logger().warning("Autolab: could not switch the cell off: %s", exc)
 
         if aborted or self._aborted:
-            return                    # a discarded segment keeps no data
+            # Keep what was recorded up to the abort (2026-12-15). The recorder's
+            # arrays fill as a run proceeds (MEASURED 2026-09-24), so they should
+            # hold it; if they come back empty, the per-spectrum latch readings are
+            # the only trace left -- they lag the recorder, and the log says so.
+            self._last_data = _kept_on_abort(
+                "Autolab", self._segment,
+                lambda: echem_from_signals(self._cmd, align=True),
+                fallback=lambda: echem_from_live_samples(self._live_samples),
+                fallback_note="the per-spectrum readings (they lag the recorder "
+                              "by ~0.3 s on a CV)")
+            return
         try:
             self._last_data = echem_from_signals(self._cmd)
         except ValueError as exc:
@@ -1358,7 +1399,11 @@ class AutolabPotentiostat(Potentiostat):
         except Exception as exc:  # noqa: BLE001
             get_run_logger().warning("Autolab: could not switch the cell off: %s", exc)
         if aborted or self._aborted:
-            return                    # a discarded segment keeps no data
+            # Ei mode's trace IS the samples Python took: keep them (2026-12-15).
+            self._last_data = _kept_on_abort(
+                "Autolab", self._segment,
+                lambda: echem_from_live_samples(self._live_samples))
+            return
         self._last_data = echem_from_live_samples(self._live_samples)
         if self._last_data is None:
             get_run_logger().warning(
@@ -3198,7 +3243,8 @@ class ToolkitPotentiostat(Potentiostat):
 
     def finish(self, aborted=False):
         """Wait for the Gamry thread to finish (or stop it on abort) and pick up the
-        data it captured. On abort no data is kept (mirrors the spectra rule).
+        data it captured. On an abort after the waveform started, what the curve
+        recorded up to then is kept (2026-12-15); before it started there is none.
 
         If fire() never happened — an early failure (e.g. the spectrometer failed to
         arm), not a normal finish — cancel the thread FIRST so that releasing it below
@@ -3565,6 +3611,16 @@ class ToolkitPotentiostat(Potentiostat):
                 # reproduced 2026-07-27 by pulling the Gamry USB mid-segment: the error
                 # only surfaced one segment later, and named the wrong segment.
                 self._note_early_exit(pstat, segment, elapsed)
+            else:
+                # Aborted mid-waveform: keep what the curve recorded up to the abort
+                # (requested 2026-12-15; a CV's completed cycles were being lost).
+                # No .dta: the toolkit's writer is for a finished curve. If the
+                # stopped curve cannot be read, the live plot's copy (refreshed
+                # every 50 ms above) is the same data, at most ~50 ms short.
+                self._last_data = _kept_on_abort(
+                    "Gamry", segment, lambda: echem_from_acq_data(curve.acq_data()),
+                    fallback=lambda: self._live_data,
+                    fallback_note="the live plot's copy (at most ~50 ms short)")
         except Exception as exc:  # noqa: BLE001 — surface via _error, never crash the thread
             self._error = exc
             get_run_logger().exception(
