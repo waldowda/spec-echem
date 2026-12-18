@@ -35,14 +35,20 @@ From the v0.4.0 reviews in `TODO.md`:
       whether current may still flow, and the next PITT/GITT refuses to start until
       `Ei` reads the cell off (fixed 2026-12-16, fakes). On the rig: does
       `Ei.CellOnOff` read the relay's state or echo the last write?
-- [ ] **Autolab GITT with a trigger that reaches nothing** (dummy, `autolab_dio_mask`
+- [x] **Autolab GITT with a trigger that reaches nothing** (dummy, `autolab_dio_mask`
       on an unused pin): since 2026-12-16 the cell should sit at 0 A with NO pulse,
       the "No trigger after 10 s" warning should appear, and Abort should switch the
-      cell off. Put the mask back after.
+      cell off. Put the mask back after. **Rig 2026-12-18 (PGSTAT302N, mask 0x02):**
+      cell opened at 0 A, no pulse started, the warning at 10 s, Abort, nothing saved;
+      the next run (mask back at 0x01) triggered normally.
 - [ ] **The 3 test failures in the Win11 base env.** Get their names and output; fix
-      or show they are environment-only.
-- [ ] **Gamry `CiivCurve` t = 0 point** (dummy): settles whether the applied pulse
-      length is exact or ±1 period.
+      or show they are environment-only. 2026-12-17/18: six failed in the 32-bit env
+      and five in the 64-bit one; all diagnosed and fixed (see CHANGELOG). The Windows
+      font fix for the three width tests is still to be confirmed by a rerun there.
+- [x] **Gamry `CiivCurve` t = 0 point** (dummy): settles whether the applied pulse
+      length is exact or ±1 period. **Exact:** `pulse_s_applied` 10.0 s on every pulse
+      (Reference 600, 2026-12-17). The Autolab's Python-timed pulses read 10.05-10.065 s
+      (2026-12-18), inside its ±1 tick.
 
 ## 3. Tests
 
@@ -60,22 +66,26 @@ the same here, per rig and experiment. Back up `config/bench.ini` first.
 
 | Experiment | Reference 600 | PGSTAT302N |
 |---|---|---|
-| CV + doping/dedoping ladder | [ ] | [ ] |
-| PITT, with return leg and end dedope | [ ] | [ ] |
-| GITT (E-window stop reached) | [ ] | [ ] |
-| PITT with impedance | [ ] | n/a (FRA under repair) |
+| CV + doping/dedoping ladder | [x] 2026-12-17 (dummy) | [x] 2026-11-20 (film) |
+| PITT, with return leg and end dedope | [x] 2026-12-17 (dummy) | [x] 2026-12-18 (dummy) |
+| GITT (E-window stop reached) | [x] 2026-12-17 (dummy, lower stop) | [x] 2026-12-18 (dummy, upper stop) |
+| PITT with impedance | [x] 2026-12-04 (film) | n/a (FRA under repair) |
 
 For each: every segment ✓; spectra cadence on target; steps saved as the run goes,
 no `.partial` left; the run log names the build. Real-film runs since 2026-11-20
 already cover several cells of this table; tick those from their logs.
 
-- [ ] **GITT on a dummy** (series RC, 1 kΩ + 1000 µF): the staircase it should give
-      (TODO § GITT on dummies, item 1), on both rigs.
+- [x] **GITT on a dummy** (series RC, 1 kΩ + 1000 µF): the staircase it should give
+      (TODO § GITT on dummies, item 1), on both rigs. Run with 10 kΩ + 100 µF (same
+      τ): C = 110 µF, IR 10 mV, a ~90 mV staircase on both rigs (2026-12-17/18); the
+      dE/dt rule ended a Randles dummy's relaxations `relaxed` (τ 4.4 s, 2026-12-18).
 
 ## 5. The analysis on the rig PC
 
-- [ ] Every Analysis tab opens a real run at the Win11 canvas size with nothing
+- [x] Every Analysis tab opens a real run at the Win11 canvas size with nothing
       clipped: Kinetics, Charge, PITT, GITT (incl. Absorbance), Impedance, Compare.
+      Reference 600 PC, 2026-12-17: no sideways scrolling; a saved fit figure's
+      footnote overlapped its x label on matplotlib 3.5.3 (fixed, see CHANGELOG).
 - [ ] **Charge tab on a fresh run:** every view, the CSV, and a step that genuinely
       fails the 5 τ or drift check.
 - [ ] **Export:** one exported CSV opened beside its plot on real data.

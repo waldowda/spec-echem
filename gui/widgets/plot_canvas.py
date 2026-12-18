@@ -783,7 +783,9 @@ class MplCanvas(FigureCanvasQTAgg):
         if len(rows) != self._live_rows and self._live_title:
             # The title rises by one text line per extra row, so the two never overlap.
             self._live_rows = len(rows)
-            self.ax.set_title(self._live_title, pad=16 + 12 * (len(rows) - 1))
+            # 14 pt a row, not 12: on a rig PC (2026-12-18) the monospace rows drew
+            # 18% taller than on the Mac and the title sat 0.7 px into them.
+            self.ax.set_title(self._live_title, pad=16 + 14 * (len(rows) - 1))
         self.ax.relim()
         self.ax.autoscale_view()
         self.draw_idle()
@@ -1256,6 +1258,23 @@ class MplCanvas(FigureCanvasQTAgg):
                 return
             except Exception:  # noqa: BLE001 — cosmetic, and version-dependent
                 logger.debug("constrained engine rect= unsupported")
+        elif (engine is None and hasattr(self.fig, "get_constrained_layout")
+              and self.fig.get_constrained_layout()):
+            # matplotlib < 3.6 (SpecEchem32 has 3.5.3) has no engine to hand a rect,
+            # and the tight_layout fallback below does nothing on this gridspec: the
+            # footnote landed on the x label and the residual panel covered the main
+            # panel's offset text ("1e-5"), seen on the rig 2026-12-17. So run
+            # constrained layout once, freeze it, and lift the axes above the band.
+            try:
+                self.fig.execute_constrained_layout()
+                self.fig.set_constrained_layout(False)
+                for ax in self.fig.axes:
+                    p = ax.get_position()
+                    ax.set_position([p.x0, band + p.y0 * (1.0 - band),
+                                     p.width, p.height * (1.0 - band)])
+                return
+            except Exception:  # noqa: BLE001 — cosmetic, and version-dependent
+                logger.debug("could not freeze constrained layout", exc_info=True)
 
         self._set_layout("none")
         try:

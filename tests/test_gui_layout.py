@@ -352,6 +352,9 @@ def test_the_gamry_ladder_probe_runs_inside_the_click_guard(window, monkeypatch)
 
     monkeypatch.setattr(instrument_tab, "probe_identity", lambda: ("Gamry", "123"))
     monkeypatch.setattr(instrument_tab, "probe_gamry_ladder", ladder_probe)
+    # One Gamry, faked: on a rig PC the real list found two and handed the probes a
+    # section this test's fakes did not take (2026-12-17, SpecEchem32).
+    monkeypatch.setattr(instrument_tab, "list_gamry_instruments", lambda: [])
     tab.pstat_python_radio.setChecked(True)
     tab.pstat_connect_btn.setEnabled(True)
     tab.on_connect_pstat()

@@ -2759,15 +2759,18 @@ def test_autolab_live_data_before_any_segment_is_prepared(monkeypatch):
     assert p.live_data() is None
 
 
-def test_an_uncorroborated_gamry_pitt_flag_is_logged_once_per_step():
+@pytest.mark.parametrize("kind", ["PITT", "GITT"])
+def test_an_uncorroborated_gamry_pitt_flag_is_logged_once_per_step(kind):
     """The flag is set on every point; logging it per harvest wrote 1,112 identical
-    DEBUG lines into one run log (20261017_test4)."""
+    DEBUG lines into one run log (20261017_test4). The GITT runner inherits the
+    harvest, and its lines said "PITT" until 2026-12-17."""
     import logging
     import numpy as np
     from spec_echem.logging_config import get_run_logger
-    from spec_echem.potentiostat import _GamryPittRunner
+    from spec_echem.potentiostat import _GamryGittRunner, _GamryPittRunner
 
-    runner = _GamryPittRunner({"chrono_delta_time": 0.1})
+    runner = (_GamryPittRunner({"chrono_delta_time": 0.1}) if kind == "PITT"
+              else _GamryGittRunner(_gamry_gitt_settings()))
     runner.range_full = 6e-3
     runner.t_on = 0.0                  # set when the cell goes on
     dtype = [("time", float), ("vf", float), ("im", float), ("overload", int)]
@@ -2800,6 +2803,7 @@ def test_an_uncorroborated_gamry_pitt_flag_is_logged_once_per_step():
         log.setLevel(level)
     noted = [m for m in records if "not corroborated" in m]
     assert len(noted) == 2 and "step 0" in noted[0] and "step 1" in noted[1]
+    assert all(m.startswith(f"Gamry {kind} step") for m in noted), noted
     assert len(runner.points) == 20                 # every point still kept
 
 
@@ -2946,6 +2950,34 @@ def test_a_rest_step_opens_at_zero_amps(gitt_autolab):
     p.settings["gitt_initial_rest_s"] = 1.0
     p.gitt_prepare(gitt_plan(p.settings)[0])
     assert inst.Ei.Setpoint == 0.0
+
+
+@pytest.mark.parametrize("rest_s, named", [
+    (1.0, "the rest at 0 A before the first pulse"),
+    (0.0, "the first pulse, +1e-05 A for 0.05 s")])
+def test_the_autolab_gitt_start_line_names_what_comes_first(gitt_autolab, rest_s,
+                                                             named):
+    # 2026-12-18, the rig: with a rest first the line read "the first step's +0 A for
+    # 0 s", which looked like a broken step.
+    from spec_echem.gitt import gitt_plan
+    p, _inst, _modes, _ranges = gitt_autolab
+    p.settings["gitt_initial_rest_s"] = rest_s
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    from spec_echem.logging_config import get_run_logger
+    run_logger = get_run_logger()
+    level = run_logger.level
+    run_logger.addHandler(handler)
+    run_logger.setLevel(logging.INFO)
+    try:
+        p.gitt_prepare(gitt_plan(p.settings)[0])
+    finally:
+        run_logger.removeHandler(handler)
+        run_logger.setLevel(level)
+    lines = [r.getMessage() for r in records if "Autolab GITT:" in r.getMessage()]
+    assert len(lines) == 1 and named in lines[0], lines
+    assert "+0 A for 0 s" not in lines[0]
 
 
 def test_the_first_sample_after_the_pulse_writes_zero_amps(gitt_autolab):

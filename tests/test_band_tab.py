@@ -713,7 +713,11 @@ def test_the_ladder_shades_the_rungs_that_flipped(window):
     shaded = [p for p in ax.patches
               if getattr(p, "get_alpha", lambda: None)() == tab.SIGN_ALPHA]
     assert shaded, "the ladder is not shaded"
-    covered = [(p.get_x(), p.get_x() + p.get_width()) for p in shaded]
+    # axvspan draws a Rectangle on matplotlib >= 3.9 but a Polygon on older ones
+    # (SpecEchem32 has 3.5.3, where get_x does not exist), so read the extent from
+    # the patch's path, which both have.
+    spans = [p.get_path().get_extents(p.get_patch_transform()) for p in shaded]
+    covered = [(b.x0, b.x1) for b in spans]
 
     def inside(v):
         return any(lo <= v <= hi for lo, hi in covered)

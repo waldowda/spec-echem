@@ -181,6 +181,10 @@ def test_head_charge_runs_the_first_decay_back_to_switch_on():
     assert head_charge_max(T, i, None) is None             # no timing, no estimate
     flat = np.full(T.size, 2e-6)                           # not a decay: rectangle
     assert head_charge_max(T, flat, delay) == pytest.approx(2e-7)
+    # A head that decays immeasurably slowly: the same rectangle, whatever the
+    # rounding (exp(x) - 1 gave 0 or 1.78e-7 here on a rig PC, 2026-12-18).
+    nearly_flat = 2e-6 * np.exp(-T * 1e-13)
+    assert head_charge_max(T, nearly_flat, delay) == pytest.approx(2e-7)
     step = analyse_step("Doping 0", 0.4, "doping", T, i, head_delay_s=delay)
     assert step.q_head_max == pytest.approx(head_charge_max(T, i, delay))
     assert step.q_raw == pytest.approx(integrate(T, i))    # never added to Q

@@ -21,8 +21,33 @@ export on every plot. Abort now keeps what a segment recorded.
 **Not yet validated on hardware or on real data:** the density of states (no CV yet
 shown at quasi-equilibrium; no baseline subtracted; the energy axis is relative), the
 impedance film models and the PITT diffusion coefficient, the AC amplitude's units (rms
-or peak), the Autolab GITT's 0 A start and cell-off check (2026-12-16), Abort keeping
-data on either rig, and the Gamry Interface 1010E beyond its trigger runs.
+or peak), the Autolab's cell-off check (2026-12-16; `Ei.CellOnOff` not yet compared with
+the instrument), and the Gamry Interface 1010E beyond its trigger runs. Checked on
+dummy cells on both rigs 2026-12-17/18: Abort keeping data, the GITT window stops,
+the Autolab GITT's 0 A start (including a trigger that never arrives), and Test
+(sample) Save and Load.
+
+### Fixed — a saved fit figure's labels on matplotlib < 3.6; tests on Windows (2026-12-17/18)
+- **On matplotlib older than 3.6 (SpecEchem32 has 3.5.3), a saved fit figure's
+  footnote sat on its x-axis label, and the residual panel covered the main panel's
+  offset text ("1e-5").** Seen on the Reference 600 rig. The footnote's band is now
+  reserved by running the constrained layout once and lifting the axes above it.
+  Newer matplotlib is unchanged. A test checks both labels as drawn.
+- Tests that failed on the rig PC and not on the Mac, none from a fault in the GUI:
+  the ladder-shading test read a Rectangle method that older matplotlib's Polygon
+  lacks; the Gamry connect test listed the PC's real Gamrys (two) and then hung or
+  failed; three layout-width tests measured text with no fonts at all, because Qt's
+  offscreen platform finds none on Windows. The test run now uses Windows' own fonts.
+- A GITT's Gamry log lines said "PITT".
+- **The head-charge upper estimate (Charge tab, Q_head_max) could read 0 for a step
+  whose first samples were nearly flat**: their fit gave a tiny negative decay rate,
+  and exp(x) − 1 lost every digit. It now uses expm1. Found by the test suite on the
+  PGSTAT302N rig PC (2026-12-18), whose rounding differs from the Mac's.
+- The live plot's two-row status readout touched its title on that PC by 0.7 px (its
+  monospace text draws taller than on the Mac); the title now rises 14 pt per extra
+  row, not 12.
+- The Autolab GITT's start line read "the first step's +0 A for 0 s" when a rest at 0 A
+  came first; it now names the rest.
 
 ### Added — Save and Load on the Test (sample) tab (2026-12-16)
 - **A Test scan can be saved and loaded**, as the dark and reference can: for a film's

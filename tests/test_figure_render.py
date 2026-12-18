@@ -169,6 +169,38 @@ def test_a_stamped_fit_figure_collides_with_neither_its_title_nor_its_footnote(a
     assert min(bottoms) > footnote_y + 0.01, "provenance landed on the x-axis label"
 
 
+def test_a_stamped_fit_figure_keeps_its_labels_clear_as_drawn(app):
+    """Seen on the rig 2026-12-17 (matplotlib 3.5.3, SpecEchem32): the footnote sat on
+    the x-axis label AND the residual panel covered the main panel's offset text
+    ("1e-5"). Checked on the drawn boxes, with charge-sized data so the offset
+    text exists -- the test above uses data that never makes one."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    canvas = MplCanvas(xlabel="Time (s)", ylabel="Charge (C)")
+    t = np.arange(0.0, 10.0, 0.1)
+    fit = -2.65e-5 * (1.0 - np.exp(-t / 0.88))
+    fig = Figure(figsize=(6.5, 4.5), dpi=100, tight_layout=True)
+    with canvas._retarget(fig):
+        canvas.plot_fit(t, fit + 1e-7 * np.sin(t), fit, "Time (s)", "Charge (C)",
+                        title="A title")
+        canvas._draw_footnote("20250710 · spec-echem 0.3.1")
+    FigureCanvasAgg(fig)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+
+    main = min(fig.axes, key=lambda a: a.get_position().y0)
+    resid = max(fig.axes, key=lambda a: a.get_position().y0)
+    footnote = min(fig.texts, key=lambda tx: tx.get_position()[1])
+    offset = main.yaxis.offsetText
+    assert offset.get_text(), "no offset text drawn -- the data no longer exercise it"
+
+    assert (main.xaxis.label.get_window_extent(renderer).y0
+            > footnote.get_window_extent(renderer).y1), "footnote on the x-axis label"
+    assert (offset.get_window_extent(renderer).y1
+            < resid.get_window_extent(renderer).y0), "residual panel covers '1e-5'"
+
+
 # 2026-10-01, reported from the rig: the fit legend sat on top of the transient. It
 # used loc="best", which for a legend carrying the whole parameter block has no good
 # option -- and then resolves DIFFERENTLY per machine and window size. It landed

@@ -136,7 +136,10 @@ def head_charge_max(time, current, delay_s, n_points=3):
         k = np.polyfit(t[:n_points] - t[0], np.log(np.abs(head)), 1)[0]
         if k < 0:
             tau0 = -1.0 / k
-            return i0 * tau0 * (np.exp(delay_s / tau0) - 1.0)
+            # expm1, not exp() - 1: a nearly flat head fits a tiny negative k, and
+            # exp(x) - 1 then loses every digit (0 instead of i0 * delay; seen on a
+            # rig PC 2026-12-18, whose rounding made a flat head's k negative).
+            return i0 * tau0 * np.expm1(delay_s / tau0)
     return i0 * delay_s
 
 

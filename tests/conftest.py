@@ -1,5 +1,18 @@
 """Suite-wide fixtures."""
+import os
+import sys
+
 import pytest
+
+# Qt's offscreen platform looks for fonts in its own lib/fonts folder, which pip's
+# PyQt5 does not ship on Windows: every text width came out wrong and three layout
+# tests failed on the rig PC (2026-12-17) while the real GUI fit fine. Point it at
+# Windows' own fonts, so the tests measure what the GUI draws. Set here because a
+# conftest loads before any test module makes the QApplication.
+if sys.platform == "win32":
+    _fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    if os.path.isdir(_fonts):
+        os.environ.setdefault("QT_QPA_FONTDIR", _fonts)
 
 
 @pytest.fixture(autouse=True)

@@ -1615,10 +1615,14 @@ class AutolabPotentiostat(Potentiostat):
         # arrived. Now a missing trigger costs a cell at 0 A, never a current.
         self._gitt_write_current(0.0)
         self._gitt.update(step=step, t0=None, on=False, pending=step)
+        from spec_echem.gitt import ROLE_REST
+        # A rest first has no pulse: "+0 A for 0 s" read like a broken step (rig,
+        # 2026-12-18), so name the rest instead.
+        first = ("the rest at 0 A before the first pulse" if step.role == ROLE_REST
+                 else "the first pulse, %+.4g A for %g s" % (step.current, step.pulse_s))
         get_run_logger().info(
-            "Autolab GITT: galvanostatic, range %s; the cell opens at 0 A and the "
-            "first step's %+.4g A for %g s starts once spectrum 0 proves the trigger;"
-            " cell still open.", rng, step.current, step.pulse_s)
+            "Autolab GITT: galvanostatic, range %s; the cell opens at 0 A and %s "
+            "starts once spectrum 0 proves the trigger; cell still open.", rng, first)
 
     def gitt_begin(self):
         """Spectrum 0 is back, so the trigger works: start the first step's pulse."""
@@ -2616,6 +2620,8 @@ class _GamryPittRunner:
     and swap curves. The PITT loop talks to it through sample() and next_step().
     """
 
+    LABEL = "PITT"      # in its log lines; the GITT runner inherits them
+
     def __init__(self, settings):
         self.settings = settings
         self.period = max(float(settings.get("chrono_delta_time", 0.1)),
@@ -2765,17 +2771,17 @@ class _GamryPittRunner:
             if full and peak > 0.9 * full:
                 self._overload_said = True
                 get_run_logger().warning(
-                    "Gamry PITT: OVERLOAD at step %d, the current at %.0f%% of the "
+                    "Gamry %s: OVERLOAD at step %d, the current at %.0f%% of the "
                     "%.3g A range. Raise gamry_current_range.",
-                    step, peak / full * 100, full)
+                    self.LABEL, step, peak / full * 100, full)
             elif step not in self._flag_noted:
                 # Once per step: it is set on every point, and logging each harvest
                 # wrote 1,112 identical lines into one run log (20261017_test4).
                 self._flag_noted.add(step)
                 get_run_logger().debug(
-                    "Gamry PITT step %d: acq_data flag field set at %.2g A (%.2f%% of "
+                    "Gamry %s step %d: acq_data flag field set at %.2g A (%.2f%% of "
                     "range) -- not corroborated by the current, not warned; values %s.",
-                    step, peak, (peak / full * 100) if full else float("nan"),
+                    self.LABEL, step, peak, (peak / full * 100) if full else float("nan"),
                     sorted(set(int(x) for x in over)))
         with self.cond:
             for r in rows:
@@ -2886,6 +2892,8 @@ class _GamryGittRunner(_GamryPittRunner):
     the cell is switched OFF here, on the curve thread, without waiting for the
     loop, and `e_stopped` tells the loop to end the run.
     """
+
+    LABEL = "GITT"
 
     def __init__(self, settings):
         super().__init__(settings)
