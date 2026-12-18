@@ -45,6 +45,8 @@ From the v0.4.0 reviews in `TODO.md`:
       or show they are environment-only. 2026-12-17/18: six failed in the 32-bit env
       and five in the 64-bit one; all diagnosed and fixed (see CHANGELOG). The Windows
       font fix for the three width tests is still to be confirmed by a rerun there.
+      **64-bit env confirmed 2026-12-18:** 1400 passed, 4 skipped, none failed.
+      Still to rerun: the 32-bit env on the Reference 600 PC.
 - [x] **Gamry `CiivCurve` t = 0 point** (dummy): settles whether the applied pulse
       length is exact or ±1 period. **Exact:** `pulse_s_applied` 10.0 s on every pulse
       (Reference 600, 2026-12-17). The Autolab's Python-timed pulses read 10.05-10.065 s
@@ -56,6 +58,7 @@ From the v0.4.0 reviews in `TODO.md`:
 - [ ] Full suite passes in **both** Win11 envs: the 32-bit Python 3.7 one (Gamry,
       Python mode) and the 64-bit one (Autolab). Python 3.7 is the one most likely
       to break (grammar, matplotlib fallbacks).
+      64-bit (PGSTAT302N PC, matplotlib 3.11.1): passes, 2026-12-18. 32-bit: pending.
 - [ ] A fresh clone installs from `requirements.txt` / `setup.py` on each Win11 box,
       with the 32-bit h5py pin, and the GUI starts.
 
@@ -88,7 +91,8 @@ already cover several cells of this table; tick those from their logs.
       footnote overlapped its x label on matplotlib 3.5.3 (fixed, see CHANGELOG).
 - [ ] **Charge tab on a fresh run:** every view, the CSV, and a step that genuinely
       fails the 5 τ or drift check.
-- [ ] **Export:** one exported CSV opened beside its plot on real data.
+- [x] **Export:** one exported CSV opened beside its plot on real data. Checked by
+      eye on the Reference 600 PC, 2026-12-17: the numbers matched the plot.
 
 ## 6. Data format and downstream
 
