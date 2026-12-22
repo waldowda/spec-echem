@@ -13,6 +13,7 @@ here, else none -- and then D is the uncorrected one, said to be a lower bound.
 
 The film size and series R are the Analysis film bar's, so every tab uses one value.
 """
+import logging
 import pathlib
 
 import numpy as np
@@ -29,6 +30,8 @@ from gui.widgets.plot_canvas import MplCanvas
 from gui.tabs import staircase_draw as sd
 from spec_echem import staircase_views as sv
 from gui.styles import FALLING, RING, RISING
+
+logger = logging.getLogger(__name__)
 
 VIEW_GROUPS = (
     ("Charge", (("dQ/dE vs potential", "dqde"),
@@ -56,6 +59,7 @@ class TitrationPanel(QWidget):
         self._key = None                  # (path, mtime, film) the results are for
         self._stale = True
         self._notes = []
+        self._unreadable = None      # the file name, when it could not be read
         self._build()
 
     # --- layout ------------------------------------------------------------
@@ -230,8 +234,14 @@ class TitrationPanel(QWidget):
         except (OSError, KeyError):
             # Mid-run the file is written as each step ends; caught at that
             # instant it is busy. Keep what is shown and try again at the next
-            # refresh (the key is left as it was).
+            # refresh (the key is left as it was) -- but only THIS run's numbers:
+            # another run's must not stand under this one's name.
+            if self._key is None or self._key[0] != str(path):
+                self.results, self._key, self._notes = [], None, []
+                self._unreadable = path.name
+                self._fill_steps()
             return self.results
+        self._unreadable = None
         self._film_where = (thickness, area, where)
         self._notes = self._make_notes(path)
         return self.results
@@ -317,10 +327,22 @@ class TitrationPanel(QWidget):
             if getattr(self.win, "dataset_state", None) == "Running":
                 self.canvas.show_message("Each PITT step is saved when the next "
                                          "one ends; this tab fills in then.")
+            elif self._unreadable:
+                self.canvas.show_message(f"{self._unreadable} could not be read "
+                                         "(damaged, or in use).")
             else:
                 self.canvas.show_message("This run has no PITT staircase.")
             return
-        view = self.view_combo.currentData()
+        try:
+            self._draw_view(self.view_combo.currentData())
+        except (OSError, KeyError):
+            # Several views read the file again, and it may be busy (a step being
+            # saved) or damaged. Uncaught in a Qt slot, that ends the whole app.
+            logger.warning("PITT tab: could not draw the view", exc_info=True)
+            self.canvas.show_message("The PITT file could not be read just now "
+                                     "(in use, or damaged). Choose the view again.")
+
+    def _draw_view(self, view):
         if view == "dqde":
             self._draw_dqde()
         elif view == "q":
@@ -475,7 +497,8 @@ class TitrationPanel(QWidget):
         if (~keep).any():
             curves.append((t[~keep], excess[~keep], "after the impedance sweep",
                            {"color": "0.5", "marker": ".", "linestyle": "none"}))
-        parts = [f"I_ss = {r.i_ss:.3g} A (tail mean)", f"end: {r.end_reason}"]
+        parts = [f"I_ss = {r.i_ss:.3g} A (tail mean)" if r.i_ss is not None
+                 else "I_ss not available", f"end: {r.end_reason}"]
         if r.long_curve is not None and r.k_long:
             ft, fi = r.long_curve
             fit_excess = np.asarray(fi) - (r.i_ss or 0.0)

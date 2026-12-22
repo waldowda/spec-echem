@@ -388,9 +388,8 @@ class ImpedancePanel(QWidget):
         self.canvas.plot_multi_xy(curves, "Frequency (Hz)",
                                   "departure from a KK-consistent fit (% of |Z|)",
                                   title=self._title(r) + ": Kramers-Kronig check",
-                                  footnote=foot, footnote_warn=kk.get("passed") is False)
-        self.canvas.ax.set_xscale("log")
-        self.canvas.draw_idle()
+                                  footnote=foot, footnote_warn=kk.get("passed") is False,
+                                  logx=True)
 
     def _draw_cprime(self, r):
         sw = r.sweep
@@ -406,9 +405,8 @@ class ImpedancePanel(QWidget):
             curves, "Frequency (Hz)", "C (F)",
             logy=self.scale_combo.currentData() == "log",
             title=f"{self._title(r)}, Rs = {sw['rs']:.4g} ohm",
-            footnote="; ".join(concerns) or "no concerns", footnote_warn=bool(concerns))
-        self.canvas.ax.set_xscale("log")
-        self.canvas.draw_idle()
+            footnote="; ".join(concerns) or "no concerns", footnote_warn=bool(concerns),
+            logx=True)
 
     def _draw_all(self):
         colors = sd.step_colors(len(self.results))

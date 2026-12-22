@@ -1061,8 +1061,13 @@ class MplCanvas(FigureCanvasQTAgg):
     @_records
     def plot_multi_xy(self, curves, xlabel, ylabel, title=None, logy=False,
                       swap_axes=False, footnote="", footnote_warn=False, symlog=None,
-                      direction_key=False, legend_loc="best"):
+                      direction_key=False, legend_loc="best", logx=False,
+                      zero_line=False, mark_x=None):
         """Several (x, y, label) curves that do NOT share an x axis.
+
+        logx, zero_line (y = 0) and mark_x ((x, text), a dotted vertical) are
+        arguments so an export draws them: added to the axes after this call, they
+        were on the screen and not in the saved figure (2026-12-22).
 
         direction_key puts "── E ↑  - - E ↓" first in the legend, for plots whose
         line style means sweep direction (solid oxidizing, dashed reducing).
@@ -1130,6 +1135,14 @@ class MplCanvas(FigureCanvasQTAgg):
                 "symlog", linthresh=symlog)
             (self.ax.axvline if swap_axes else self.ax.axhline)(
                 0.0, color="0.3", lw=0.8, zorder=1)
+        if logx:
+            self.ax.set_xscale("log")
+        if zero_line:
+            self.ax.axhline(0, color="0.6", lw=0.6)
+        if mark_x is not None:
+            self.ax.axvline(mark_x[0], color="0.5", ls=":", lw=1.0)
+            self.ax.text(mark_x[0], 1.0, mark_x[1], fontsize=8, color="0.4", va="top",
+                         transform=self.ax.get_xaxis_transform())
         if len(curves) > 1:
             # 7pt and inside the axes: a "small" legend carrying wrapped notes was
             # wider than the canvas.

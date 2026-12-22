@@ -22,7 +22,8 @@ from spec_echem.experiment import (build_segments, ereis_live, ereis_live_nyquis
                                    gitt_start_problems, gitt_step_segments,
                                    live_status, pitt_live, pitt_start_problems,
                                    pitt_step_segments)
-from spec_echem.ereis import ereis_enabled, ereis_frequencies, ereis_sweep_steps
+from spec_echem.ereis import (ereis_enabled, ereis_frequencies, ereis_point_s,
+                              ereis_sweep_steps)
 from spec_echem.acquisition import spectrum_cost_seconds, suggest_scan_averages
 from spec_echem.data import (write_run_metadata, segment_potential_text,
                              DATA_TYPE_CV, DATA_TYPE_DOPING, DATA_TYPE_GITT,
@@ -555,11 +556,26 @@ class RunTab(QWidget):
         # Leave ABORT enabled: Stop only takes effect BETWEEN segments, so if the
         # current segment is blocked waiting for a trigger, Abort is the only escape.
 
+    def _abort_text(self):
+        """What Abort does to the CELL, which depends on who drives it."""
+        settings = getattr(self._worker, "settings", None) or self.win.settings
+        if settings.get("potentiostat_mode", "external") == "external":
+            cell = ("Abort stops the SPECTRA only. spec-echem cannot switch the cell\n"
+                    "off in External mode: stop the sequence at the potentiostat too.")
+        else:
+            cell = "The cell goes off now."
+            seg = self._current_segment
+            if (seg is not None and seg.data_type == DATA_TYPE_PITT
+                    and ereis_enabled(settings)):
+                longest = ereis_point_s(min(ereis_frequencies(settings)))
+                cell += (" During an impedance sweep it goes off\nonce the "
+                         f"frequency in hand finishes (up to about {longest:.0f} s).")
+        return ("Abort immediately? " + cell + "\n\nWhat this segment has recorded "
+                "so far is saved, marked as aborted.")
+
     def on_abort(self):
         reply = QMessageBox.question(
-            self, "Confirm Abort",
-            "Abort immediately? The cell goes off now. What this segment has\n"
-            "recorded so far is saved, marked as aborted.",
+            self, "Confirm Abort", self._abort_text(),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if reply != QMessageBox.Yes:

@@ -95,6 +95,9 @@ class InstrumentTab(QWidget):
         self._pstat_connected = False   # last Connect-Potentiostat verify succeeded
         self._last_test_spectrum = None  # most recent Test scan, RAW counts (transient)
         self._last_test_abs = None       # same scan as absorbance, for Suggest
+        # The dark and reference that absorbance was taken against (Save writes these,
+        # not the current ones, which may have been re-collected since).
+        self._last_test_dark = self._last_test_ref = None
         self._lin_recommended = None    # integration time from the last linearity check
         self._build()
         guard_scroll(self)
@@ -1331,6 +1334,7 @@ class InstrumentTab(QWidget):
         _, spectrum = self.win.spec.measure()
         self._last_test_spectrum = np.asarray(spectrum)
         self._last_test_abs = self._absorbance_of(self._last_test_spectrum)
+        self._last_test_dark, self._last_test_ref = self.win.dark, self.win.ref
         self._update_absorbance_enabled()
         self._render_test_view()
 
@@ -1360,7 +1364,7 @@ class InstrumentTab(QWidget):
 
         wl = self.win.wavelengths
         table = np.column_stack([col(wl), col(spectrum), col(self._last_test_abs),
-                                 col(self.win.dark), col(self.win.ref)])
+                                 col(self._last_test_dark), col(self._last_test_ref)])
         header = (f"Test (sample) spectrum, saved {datetime.now():%Y-%m-%d %H:%M:%S}"
                   f"; sample: {self._sample_name() or '-'}\n{self.TEST_COLUMNS}")
         try:
@@ -1385,9 +1389,11 @@ class InstrumentTab(QWidget):
             data = np.loadtxt(path)
             if data.ndim == 1:
                 counts, absorb = data, None
+                saved = (None, None)
             else:
                 counts = data[:, 1]
                 absorb = data[:, 2] if data.shape[1] >= 3 else None
+                saved = (data[:, 3], data[:, 4]) if data.shape[1] >= 5 else (None, None)
                 if absorb is not None and np.all(np.isnan(absorb)):
                     absorb = None
             fitted = self._reconcile_loaded(counts)
@@ -1399,6 +1405,11 @@ class InstrumentTab(QWidget):
             self._last_test_spectrum = np.asarray(fitted)
             self._last_test_abs = (self._reconcile_loaded(absorb) if absorb is not None
                                    else self._absorbance_of(self._last_test_spectrum))
+            if absorb is None:               # taken against the current ones just now
+                saved = (self.win.dark, self.win.ref)
+            else:
+                saved = [None if a is None else self._reconcile_loaded(a) for a in saved]
+            self._last_test_dark, self._last_test_ref = saved
             self._update_absorbance_enabled()
             self._render_test_view()
             self.test_label.setText(
@@ -1661,3 +1672,5 @@ class InstrumentTab(QWidget):
         self.win.ref = fit(self.win.ref)
         self._last_test_spectrum = fit(self._last_test_spectrum)
         self._last_test_abs = fit(self._last_test_abs)
+        self._last_test_dark = fit(self._last_test_dark)
+        self._last_test_ref = fit(self._last_test_ref)

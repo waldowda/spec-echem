@@ -391,7 +391,9 @@ While it runs, the Run tab shows the sequence with a ✓ against each finished s
 completed segment's absorbance, the live echem curve (Python mode), and a status log.
 
 - **Stop** finishes the current segment cleanly, then halts.
-- **ABORT** stops immediately: the cell goes off now. Everything the segment recorded up to
+- **ABORT** stops immediately. In Python mode the cell goes off now (during an impedance
+  sweep, once the frequency in hand finishes). **In External mode only the spectra stop:
+  also stop the sequence at the potentiostat, or the film stays at potential.** Everything the segment recorded up to
   the abort is still written (a CV keeps its finished cycles and the part of the one it was
   in), with the HDF5 marked `ended = "aborted"` and the abort in the run log. A segment
   aborted before its first spectrum has nothing to write.

@@ -16,6 +16,16 @@ The CHANGELOG says what shipped; git log says when.
       for the CV; Ei mode on a doping hold). If the log says it fell back to the live
       plot's copy or the per-spectrum readings, note which.
 
+- [ ] **CV current sampling on BOTH rigs, for accurate CV charge: next after the
+      2026-12-22 review fixes** (the user, 2026-12-22). Autolab: read the CV
+      procedure's Alpha value in NOVA (the item below). Gamry: is there an equivalent?
+      Print `signal.acq_ctrl()` after a CV signal is built; if it is a sampling mode,
+      `set_acq_ctrl` may change it. Then the same dummy CV on each (10 kOhm + 100 uF,
+      1 mV/s, 10 mV steps, 0 -> 0.1 V): sampling late in the step reads about 0,
+      the whole step about +0.1 uA.
+- [ ] **Gamry Abort after the 2026-12-22 change** (dummy): the cell is now switched off
+      BEFORE the stopped curve is read. Abort a CV mid-cycle and check that the log says
+      "echem kept up to the abort: N points from the recorded trace".
 - [ ] **Autolab CV: how does the staircase sample the current?** (from the 2026-12-11
       runs). `FHCyclicVoltammetry2` is a 10 mV staircase. If it records the current at
       the END of each step, a slow scan reads low: at 2 mV/s each step lasts 5 s, about
@@ -25,6 +35,16 @@ The CHANGELOG says what shipped; git log says when.
       If a parameter controls this, expose it like the other CV parameters
       (`CV_PARAMS`, `_apply_parameters`). Until then, use a 1-2 mV `cv_step_size` for
       slow CVs.
+- [ ] **Smaller findings of the 2026-12-22 review** (v0.5.0 unless one bites):
+      a single backward potential sample can split a CV cycle in two, or draw a false
+      reverse DOS (need a minimum sweep, as `cv_rising` has); a current spike in a GITT
+      relaxation moves the detected pulse end; a Gamry GITT pulse over ~890 points is
+      refused only after the run starts; a crash while overwriting an old PITT/GITT
+      folder can leave a file mixing both runs; the PITT tab refits every earlier sweep
+      as each step is saved; D's uncertainty leaves out how the R correction depends on
+      k (x1.2-1.3 low on one run, up to ~x4.5); GITT q reads 0.6-2.6% low (before
+      the first sample, and at switch-off); "closure" does not say when the return leg
+      was cut short; loading a settings file drops unsaved rig choices with no message.
 - [ ] **Autolab CV starting and stopping at a vertex** (Initial E = Final E = lower
       limit, e.g. -0.5 V): not yet run. Check it runs `cv_cycles` full cycles and ends
       at the vertex, since `NrOfStopCrossings` counts crossings of the stop value. The

@@ -27,6 +27,29 @@ dummy cells on both rigs 2026-12-17/18: Abort keeping data, the GITT window stop
 the Autolab GITT's 0 A start (including a trigger that never arrives), and Test
 (sample) Save and Load.
 
+### Fixed — findings of the pre-release review (2026-12-22)
+A review of everything since 2026-11-15; each fix has a test. The two Gamry and Autolab
+cell changes ran only against the simulated instruments.
+- **The Abort question said "the cell goes off now" in External mode**, where spec-echem
+  cannot switch it. It now says to stop the sequence at the potentiostat too, and that
+  during an impedance sweep the cell goes off once the frequency in hand finishes.
+- **A Gamry Abort switches the cell off before reading the data back**, not after.
+- **After an Autolab PITT or GITT that could not switch the cell off**, a CV or doping
+  run is refused too (only a PITT or GITT was), and a PITT started after such a GITT
+  no longer has its first step's potential overwritten with 0 V.
+- **Three cases closed the whole app** from the PITT and GITT tabs: a data file busy or
+  damaged when a view read it, a PITT step with under 3 current samples, and a GITT
+  pulse that left the relaxed potential exactly unchanged. Each now says so instead.
+- **An unreadable PITT, GITT or film file left the previous run's results (or series R)
+  on screen** under the new run. They are cleared, and the tab names the file.
+- **Exported Kramers-Kronig and C' figures had a linear frequency axis**; two GITT views
+  lost their guide lines. Exports now match the screen.
+- **A saved Test scan carries the dark and reference its absorbance was taken against**,
+  not ones collected since.
+- **The CV density of states' NOT AT EQUILIBRIUM check passed in silence when neither
+  sweep had a peak inside the window**, even with the two highest at opposite ends. It
+  now compares where each is highest.
+
 ### Fixed — a saved fit figure's labels on matplotlib < 3.6; tests on Windows (2026-12-17/18)
 - **On matplotlib older than 3.6 (SpecEchem32 has 3.5.3), a saved fit figure's
   footnote sat on its x-axis label, and the residual panel covered the main panel's

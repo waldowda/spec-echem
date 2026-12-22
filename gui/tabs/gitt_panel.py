@@ -9,6 +9,7 @@ beside any it objects to; nothing is hidden.
 
 The film thickness for D is the Analysis film bar's, as the PITT tab's is.
 """
+import logging
 import pathlib
 
 import numpy as np
@@ -26,6 +27,8 @@ from gui.tabs import staircase_draw as sd
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
 from gui.styles import BAND_STYLE, RING
+
+logger = logging.getLogger(__name__)
 
 # Grouped as the PITT tab's are (2026-12-05).
 VIEW_GROUPS = (
@@ -60,6 +63,7 @@ class GittPanel(QWidget):
         self._key = None
         self._stale = True
         self._notes = []
+        self._unreadable = None      # the file name, when it could not be read
         self._build()
 
     # --- layout ------------------------------------------------------------
@@ -179,10 +183,15 @@ class GittPanel(QWidget):
                 self._key = key
                 self._fill_steps()
         except (OSError, KeyError):
-            # Mid-run the file is written as each step ends; caught at that
-            # instant it is busy. Keep what is shown and try again at the next
-            # refresh (the key is left as it was).
+            # As on the PITT tab: keep THIS run's numbers through a busy moment,
+            # never another run's.
+            if self._key is None or self._key[0] != str(path):
+                self.results, self._key, self._notes = [], None, []
+                self.bands, self.absorbance = {}, {}
+                self._unreadable = path.name
+                self._fill_steps()
             return self.results
+        self._unreadable = None
         self._notes = [f"run: {path.parent.name}",
                        "GITT analysis (spec_echem.gitt_analysis); derived, not stored "
                        "in the h5",
@@ -242,10 +251,20 @@ class GittPanel(QWidget):
             if getattr(self.win, "dataset_state", None) == "Running":
                 self.canvas.show_message("Each GITT step is saved when the next "
                                          "one ends; this tab fills in then.")
+            elif self._unreadable:
+                self.canvas.show_message(f"{self._unreadable} could not be read "
+                                         "(damaged, or in use).")
             else:
                 self.canvas.show_message("This run has no GITT.")
             return
-        view = self.view_combo.currentData()
+        try:
+            self._draw_view(self.view_combo.currentData())
+        except (OSError, KeyError):       # as on the PITT tab
+            logger.warning("GITT tab: could not draw the view", exc_info=True)
+            self.canvas.show_message("The GITT file could not be read just now "
+                                     "(in use, or damaged). Choose the view again.")
+
+    def _draw_view(self, view):
         if view == "titration":
             self._draw_titration()
         elif view == "c":
@@ -392,10 +411,7 @@ class GittPanel(QWidget):
             foot += f"; {len(ring)} point(s) ringed (reason in the table)"
         self.canvas.plot_multi_xy(
             curves, "Potential (V), midpoint of the relaxed E", ylabel, title=title,
-            footnote=foot, footnote_warn=bool(ring))
-        if view == "after":
-            self.canvas.ax.axhline(0, color="0.6", lw=0.6)
-            self.canvas.draw_idle()
+            footnote=foot, footnote_warn=bool(ring), zero_line=view == "after")
 
     def _draw_pulse_absorbance(self):
         r = self._selected()
@@ -424,13 +440,8 @@ class GittPanel(QWidget):
         self.canvas.plot_multi_xy(
             curves, "Time in step (s)", "ΔA from the step's first spectrum",
             title=f"Step {self._step_label(r.index)}: the bands",
-            footnote="; ".join(parts) or "no concerns", footnote_warn=warn)
-        if r.pulse_s:
-            self.canvas.ax.axvline(r.pulse_s, color="0.5", ls=":", lw=1.0)
-            self.canvas.ax.text(r.pulse_s, 1.0, " current off", fontsize=8,
-                                color="0.4", va="top",
-                                transform=self.canvas.ax.get_xaxis_transform())
-        self.canvas.draw_idle()
+            footnote="; ".join(parts) or "no concerns", footnote_warn=warn,
+            mark_x=(r.pulse_s, " current off") if r.pulse_s else None)
 
     def _draw_step(self):
         r = self._selected()

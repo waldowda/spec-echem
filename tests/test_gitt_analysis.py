@@ -130,6 +130,16 @@ def test_a_long_pulse_on_a_thin_film_says_d_is_not_valid():
     assert any("D is not valid" in s for s in r.reasons)
 
 
+def test_a_pulse_that_leaves_the_relaxed_e_unchanged_is_said_not_a_crash():
+    """dE_s = 0 made D = 0 and L^2/D a division by zero (2026-12-22 review)."""
+    row, t, i, v = _pulse(0.30, k_sqrt=1e-3)
+    v = np.where(t < 10.0, v, 0.30)
+    r = ga.analyse_gitt_step(row, t, i, v, prev=_prev(float(np.mean([0.30] * 50))),
+                             thickness_nm=125.0)
+    assert r.de_s == 0 and r.c is None and r.d is None
+    assert any("did not change" in x for x in r.reasons)
+
+
 def test_the_run_stopping_at_the_window_is_a_concern():
     row, t, i, v = _pulse(0.30, end=END_E_LIMIT)
     r = ga.analyse_gitt_step(row, t, i, v, prev=_prev(0.30))

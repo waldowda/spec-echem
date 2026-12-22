@@ -1549,8 +1549,10 @@ def dos_equilibrium_check(curves):
     reported "784 mV apart" on a 2 mV/s CV whose waves were ~250 mV apart
     (2026-12-15). A direction with no interior peak has its peak somewhere past the
     edge, so the separation is a LOWER BOUND ("at least"), measured from the edge --
-    the still-rising sweep is the very case this check exists for. Two directions
-    with no interior peak give nothing to compare.
+    the still-rising sweep is the very case this check exists for. When neither
+    has an interior peak, their highest points are compared: at equilibrium both sit
+    at the same edge, so highest at different potentials is a concern too (until
+    2026-12-22 this passed in silence, even at opposite ends of the window).
     """
     peaks = {}
     for curve in curves:
@@ -1568,13 +1570,14 @@ def dos_equilibrium_check(curves):
         return True, ""
 
     (_, (a, a_in)), (_, (b, b_in)) = sorted(peaks.items())
-    if not (a_in or b_in):
-        return True, ""
     separation = abs(a - b)
     if separation <= 0.15:
         return True, ""
     if a_in and b_in:
         apart = f"the two directions peak {separation * 1000:.0f} mV apart"
+    elif not (a_in or b_in):
+        apart = (f"neither sweep has a peak inside the window, and they are highest "
+                 f"{separation * 1000:.0f} mV apart")
     else:
         rising = [d for d, (_, inside) in peaks.items() if not inside][0].split()[0]
         apart = (f"the {rising} sweep has no peak inside the window -- it is still "

@@ -1282,6 +1282,8 @@ class AutolabPotentiostat(Potentiostat):
         LoadProcedure() gives a clean run (and a clean buffer), so there is no
         Ei.Sampler.Reset() to call.
         """
+        self._refuse_if_cell_left_on(getattr(segment, "label", "segment"))
+        self._gitt = None               # see pitt_prepare
         self._segment = segment
         self._dio_step_present = None   # re-checked per procedure
         self._last_data = None
@@ -1437,8 +1439,9 @@ class AutolabPotentiostat(Potentiostat):
     supports_pitt = True
 
     def _refuse_if_cell_left_on(self, what):
-        """A staircase that could not switch the cell off must not let the next one
-        start on top of it (2026-11-15 review). Cleared once Ei reads the cell Off,
+        """A staircase that could not switch the cell off must not let the next run
+        of any kind start on top of it (2026-11-15 review; CV and doping since
+        2026-12-22). Cleared once Ei reads the cell Off,
         i.e. after it was switched off in NOVA or at the instrument."""
         if not getattr(self, "_cell_left_on", False):
             return
@@ -1457,6 +1460,10 @@ class AutolabPotentiostat(Potentiostat):
         if self._inst is None:
             raise RuntimeError("Autolab not open: call open() before a PITT.")
         self._refuse_if_cell_left_on("PITT")
+        # A GITT whose cell-off failed keeps its pulse state (pitt_end returns early);
+        # left here, pitt_sample() would "end" that pulse by writing 0 -- volts, now --
+        # over this PITT's first step.
+        self._gitt = None
         self._ei_mode = True
         self._aborted = False
         self._overloaded = False
@@ -1565,7 +1572,7 @@ class AutolabPotentiostat(Potentiostat):
                          f"BE FLOWING through the film at the last pulse setpoint.")
             get_run_logger().error(
                 "Autolab: could not switch the cell OFF (%s). %s Switch it off in "
-                "NOVA or at the instrument NOW. The next PITT or GITT will not start "
+                "NOVA or at the instrument NOW. The next run will not start "
                 "until the cell reads off.", exc, state)
             self._device_lost = True
             self._cell_left_on = True
@@ -3678,6 +3685,12 @@ class ToolkitPotentiostat(Potentiostat):
                 # No .dta: the toolkit's writer is for a finished curve. If the
                 # stopped curve cannot be read, the live plot's copy (refreshed
                 # every 50 ms above) is the same data, at most ~50 ms short.
+                # The cell goes off BEFORE the read: Abort protects the film, and a
+                # slow read must not hold it at potential. `finally` does it again.
+                try:
+                    pstat.set_cell(False)
+                except Exception:  # noqa: BLE001 -- finally retries, and says so
+                    pass
                 self._last_data = _kept_on_abort(
                     "Gamry", segment, lambda: echem_from_acq_data(curve.acq_data()),
                     fallback=lambda: self._live_data,

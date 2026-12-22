@@ -167,8 +167,9 @@ class FilmBar(QWidget):
                  for i, h in enumerate(self.history, 1)]
         self.label.setToolTip(text + "\n\n" + FILM_USES + (
             "\n\nHistory (latest is used):\n" + "\n".join(lines) if lines else ""))
-        if folder is not None and not self.error:
-            ohm = film_store.series_r(folder)
+        if folder is not None:
+            # An unreadable film file has no R to give: none, not the last run's.
+            ohm = None if self.error else film_store.series_r(folder)
             self.r_spin.blockSignals(True)
             self.r_spin.setValue(float(ohm or 0.0))
             self.r_spin.blockSignals(False)

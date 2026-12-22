@@ -890,13 +890,18 @@ def test_a_sweep_with_no_peak_in_the_window_gives_a_lower_bound():
     assert 870 <= bound <= 890, msg                    # edge -1.4 to peak -0.52
 
 
-def test_two_sweeps_with_no_peak_in_the_window_cannot_be_compared():
+def test_two_sweeps_highest_at_opposite_edges_raise_the_concern():
+    """Neither sweep has a peak inside the window. Until 2026-12-22 that passed in
+    silence, though a film at equilibrium puts both at the SAME potential."""
     e = np.linspace(-1.4, 0.5, 200)
     rising = 1e20 * np.exp(-(e + 0.4) / 0.3)
-    ok, msg = dos_equilibrium_check(
-        [{"direction": "oxidizing (forward)", "energy_ev": e, "dos": rising},
-         {"direction": "reducing (reverse)", "energy_ev": e, "dos": rising[::-1]}])
-    assert ok and msg == ""
+    curves = [{"direction": "oxidizing (forward)", "energy_ev": e, "dos": rising},
+              {"direction": "reducing (reverse)", "energy_ev": e, "dos": rising[::-1]}]
+    ok, msg = dos_equilibrium_check(curves)
+    assert not ok and "neither sweep has a peak inside the window" in msg
+    assert "1900 mV apart" in msg and "not keeping up" in msg
+    curves[1]["dos"] = 0.9 * rising                  # both highest at the same edge
+    assert dos_equilibrium_check(curves) == (True, "")
 
 
 def test_one_direction_alone_cannot_be_checked():

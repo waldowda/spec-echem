@@ -1325,6 +1325,22 @@ def test_a_gamry_abort_keeps_what_the_curve_recorded(toolkit, tmp_path):
     assert mock.call(False) in pstat.set_cell.call_args_list   # cell still goes off
 
 
+def test_a_gamry_abort_switches_the_cell_off_before_reading_the_data(toolkit, tmp_path):
+    """2026-12-22 review: a slow read after an Abort must not hold the film at
+    potential."""
+    tkp, pstat, curve = toolkit
+    order = []
+    curve.stop.side_effect = lambda: order.append("stop")
+    pstat.set_cell.side_effect = lambda on: order.append("on" if on else "off")
+
+    def acq():
+        order.append("read")
+        return _acq(n=7)
+    _gamry_abort_midrun(toolkit, tmp_path, acq)
+    after = order[order.index("stop"):]
+    assert after.index("off") < after.index("read"), after
+
+
 def test_a_gamry_abort_falls_back_to_the_live_plot_copy(toolkit, tmp_path):
     """If the stopped curve cannot be read, the live plot's snapshot is the data."""
     calls = {"n": 0}
@@ -3098,6 +3114,37 @@ def test_the_next_staircase_refuses_until_the_cell_reads_off(gitt_autolab,
     monkeypatch.setattr(potentiostat, "_cell_reads_off", lambda i: reads["off"])
     p.pitt_prepare(0.1)                              # allowed again
     assert not p._cell_left_on
+
+
+def test_a_cv_or_doping_run_also_refuses_on_a_cell_left_on(gitt_autolab, monkeypatch):
+    p, inst, _modes, _ranges = gitt_autolab
+    _cell_off_fails(p, inst, monkeypatch, zero_fails=False)
+    monkeypatch.setattr(potentiostat, "_cell_reads_off", lambda i: False)
+    with pytest.raises(RuntimeError, match="will not start"):
+        p.prepare(_cv_segment())
+
+
+def test_a_pitt_after_a_failed_gitt_cell_off_keeps_its_own_potential(gitt_autolab,
+                                                                    monkeypatch):
+    """The dead GITT's pulse state made the PITT's first sample write 0 V."""
+    from spec_echem.gitt import gitt_plan
+    p, inst, _modes, _ranges = gitt_autolab
+    p.gitt_prepare(gitt_plan(p.settings)[0])
+    p.fire()
+    p.gitt_begin()
+    real = potentiostat._set_cell
+
+    def fails(inst_, on):
+        raise RuntimeError("no reply")
+    monkeypatch.setattr(potentiostat, "_set_cell", fails)
+    p.pitt_end()                                     # aborted mid-pulse
+    monkeypatch.setattr(potentiostat, "_set_cell", real)
+    time.sleep(0.06)                                 # the dead pulse is now overdue
+    assert p._gitt is not None and p._gitt["on"]
+    monkeypatch.setattr(potentiostat, "_cell_reads_off", lambda i: True)
+    p.pitt_prepare(0.3)
+    p.pitt_sample()
+    assert float(inst.Ei.Setpoint) == pytest.approx(0.3, abs=1e-3)
 
 
 def test_a_spectrometer_that_never_returns_cannot_hold_the_pulse_on(gitt_autolab):

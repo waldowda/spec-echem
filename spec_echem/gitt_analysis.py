@@ -195,6 +195,8 @@ def analyse_gitt_step(row, time, current, potential, prev=None, thickness_nm=Non
         out["de_s"] = de_s
         if de_s != 0:
             out["c"] = q / de_s
+        else:
+            reasons.append("the relaxed potential did not change: no C or D")
         drift = out.get("drift")
         if drift is not None and de_s:
             if abs(drift) * drift_window_s > DRIFT_FRACTION * abs(de_s):
@@ -207,7 +209,7 @@ def analyse_gitt_step(row, time, current, potential, prev=None, thickness_nm=Non
             reasons.append("the pulse is not linear in sqrt(t) (R2 %.3f)" % out["sqrt_r2"])
         de_t = out.get("de_t")
         tau = out.get("tau")
-        if thickness_nm and de_t and tau and tau > 0:
+        if thickness_nm and de_s and de_t and tau and tau > 0:
             length_cm = float(thickness_nm) * 1e-7
             d = 4.0 * length_cm ** 2 / (math.pi * tau) * (de_s / de_t) ** 2
             out["d"] = d
