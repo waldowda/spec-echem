@@ -15,7 +15,9 @@ The CHANGELOG says what shipped; git log says when.
       0.0015 uA, 1% of the whole-step value), so slow CVs read low in charge and DOS.
       Next: does `signal_set_sampling_mode` or `set_acq_ctrl` average the whole step
       (`examples/probe_gamry_cv_sampling.py --modes`)? Neither has a help page, and
-      `signal.acq_ctrl()` crashes Python. The dummy CV, for the Autolab too (10 kOhm + 100 uF,
+      `signal.acq_ctrl()` and `signal_set_sampling_mode` crash Python on a signal not yet
+      given to the potentiostat; the probe now also tries them after. If none works: smaller
+      CV steps catch more of the decay. The dummy CV, for the Autolab too (10 kOhm + 100 uF,
       1 mV/s, 10 mV steps, 0 -> 0.1 V): sampling late in the step reads about 0,
       the whole step about +0.1 uA.
 - [ ] **Autolab CV: how does the staircase sample the current?** (from the 2026-12-11

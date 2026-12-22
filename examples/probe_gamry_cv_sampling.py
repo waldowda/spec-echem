@@ -8,9 +8,12 @@ with a mode and a duty cycle), but its help does not say what a CV signal starts
 and spec-echem never sets it.
 
 RESULT 2026-12-22, Reference 600: as spec-echem runs it, 0.0015 uA, 1% of C x rate, so
-the current is sampled LATE in the step. --modes tries the two ways found to change it.
-Neither has a help page. signal.acq_ctrl(), which should READ the setting, crashes Python
-with an access violation (toolkitpy 7.11.0), so it is never called.
+the current is sampled LATE in the step. Neither way found to change it is documented,
+and two calls crash Python with an access violation when made on a signal not yet given to
+the potentiostat: signal.acq_ctrl(), which should READ the setting, and
+signal_set_sampling_mode(). So --modes makes each attempt in a process of its own (a crash
+ends only that one), before and after the signal is handed over. The change always comes
+before the cell goes on. It stops at the first attempt that averages the whole step.
 
 Dummy cell: 10 kOhm in SERIES with 100 uF (tau 1 s), WE one side, CE + RE the other.
 At 1 mV/s in 10 mV steps each step lasts 10 s, so
@@ -19,7 +22,7 @@ At 1 mV/s in 10 mV steps each step lasts 10 s, so
 
     conda activate SpecEchem32
     python examples/probe_gamry_cv_sampling.py            # as spec-echem runs it, ~4 min
-    python examples/probe_gamry_cv_sampling.py --modes    # two ways to change it, ~8 min
+    python examples/probe_gamry_cv_sampling.py --modes    # try to change it, up to ~17 min
 
 THE CELL IS SWITCHED ON, between -0.02 and +0.1 V. Close the GUI and Gamry Framework
 first. No spectrometer needed. Copy the whole printout back. If Python crashes during a
@@ -27,6 +30,7 @@ CV, check that the cell light is off.
 """
 import argparse
 import faulthandler
+import subprocess
 import sys
 import time
 
@@ -42,25 +46,20 @@ C_FARAD = 100e-6
 DSP_PERIOD = 1.66667e-5  # s, toolkitpy's PC5/PC6_ACQ_MODE_DSP_SAMPLE_RATE
 
 
-def by_sampling_mode(tkp, pstat, signal):
+def by_sampling_mode(tkp, signal):
     """SAMPLING_MODE_SURFACE, "continuous sampling"."""
-    func, mode = tkp.signal_set_sampling_mode, tkp.SAMPLING_MODE_SURFACE
-    print("  help:", func.__doc__)
-    # The argument order is not documented; a wrong one is a TypeError, cell off.
-    for args in ((signal, mode), (pstat, signal, mode), (signal, mode, STEP / RATE),
-                 (signal, STEP / RATE, mode)):
-        try:
-            print("  accepted %d arguments ->" % len(args), func(*args))
-            return
-        except TypeError as exc:
-            error = exc
-    raise error
+    tkp.signal_set_sampling_mode(signal, tkp.SAMPLING_MODE_SURFACE)
 
 
-def by_acq_ctrl(tkp, pstat, signal):
-    """set_acq_ctrl with DSP and a duty cycle of 1, "samples as quickly as possible"."""
-    print("  set_acq_ctrl ->", signal.set_acq_ctrl(tkp.ACQ_MODE_DSP, DSP_PERIOD, 1.0,
-                                                   STEP / RATE))
+def by_acq_ctrl(tkp, signal):
+    """DSP with a duty cycle of 1, "samples as quickly as possible"."""
+    signal.set_acq_ctrl(tkp.ACQ_MODE_DSP, DSP_PERIOD, 1.0, STEP / RATE)
+
+
+# (the change, when): the signal is built, then "set" (given to the pstat), then "init"
+ATTEMPTS = ((by_acq_ctrl, "built"), (by_acq_ctrl, "set"),
+            (by_sampling_mode, "set"), (by_sampling_mode, "init"))
+WHOLE = "the WHOLE step is averaged"
 
 
 def capacitive_current(vf, im):
@@ -78,19 +77,25 @@ def verdict(i_cap):
     if share < 0.25:
         return text + ": sampled LATE in the step"
     if share > 0.75:
-        return text + ": the WHOLE step is averaged"
+        return text + ": " + WHOLE
     return text + ": in between; send the printout"
 
 
-def run_cv(tkp, pstat, change=None):
+def run_cv(tkp, pstat, change=None, when=None):
     """One CV; change None leaves the sampling as toolkitpy made it."""
+    def at(stage):
+        if change is not None and when == stage:
+            change(tkp, signal)
+            print("  the call returned; running the CV")
+
     curve = tkp.RcvCurve(pstat, 20000)
     signal = pstat.signal_r_up_dn_new(VERTICES, [RATE] * 3, [0.0] * 3, STEP / RATE, 1,
                                       tkp.PSTATMODE)
-    if change is not None:
-        change(tkp, pstat, signal)
+    at("built")
     pstat.set_signal_r_up_dn(signal)
+    at("set")
     pstat.init_signal()
+    at("init")
     try:
         pstat.set_cell(True)
         curve.run(True)
@@ -107,11 +112,36 @@ def run_cv(tkp, pstat, change=None):
         print("  RESULT:", verdict(capacitive_current(vf, im)))
 
 
+def try_each():
+    """Every attempt in its own process, until one averages the whole step."""
+    for k, (change, when) in enumerate(ATTEMPTS):
+        print("\nAttempt %d: %s, once the signal is %s" % (k + 1, change.__name__, when))
+        child = subprocess.Popen([sys.executable, __file__, "--attempt", str(k)],
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 universal_newlines=True)
+        worked = False
+        for line in child.stdout:
+            print(line, end="")
+            worked = worked or WHOLE in line
+        code = child.wait()
+        if code:
+            print("  Python CRASHED or failed (exit code %d): is the cell light off?" % code)
+        if worked:
+            print("\nThis one works; the rest are not needed.")
+            return
+        time.sleep(5)      # let the instrument be released before the next process
+    print("\nNone of them averaged the whole step.")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--modes", action="store_true",
-                        help="run a CV with each way of averaging the whole step")
+                        help="try each way of averaging the whole step")
+    parser.add_argument("--attempt", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.modes:
+        try_each()
+        return
     try:
         import toolkitpy as tkp
     except ImportError as exc:
@@ -123,18 +153,14 @@ def main():
         pstat = tkp.Pstat("PSTAT")
         pstat.set_ctrl_mode(tkp.PSTATMODE)
         initialize_pstat(pstat, current_range=6.0e-6, sample_period_s=STEP / RATE)
-        if not args.modes:
+        if args.attempt is None:
             print("As spec-echem runs a CV today:")
             run_cv(tkp, pstat)
-        for change in (by_sampling_mode, by_acq_ctrl) if args.modes else ():
-            print("\nAsked to average the whole step, %s:" % change.__name__)
-            try:
-                run_cv(tkp, pstat, change)
-            except Exception as exc:  # noqa: BLE001 -- report it, try the next
-                print("  <%s: %s>" % (type(exc).__name__, exc))
+        else:
+            run_cv(tkp, pstat, *ATTEMPTS[args.attempt])
     finally:
         tkp.toolkitpy_close()
-    print("\nDone; the cell is off.")
+    print("  Done; the cell is off.")
 
 
 if __name__ == "__main__":
