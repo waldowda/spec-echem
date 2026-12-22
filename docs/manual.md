@@ -302,6 +302,14 @@ nearest data point: the electrochemistry plot always, and the upper plot in the 
 view. Never on the spectra view, where a click picks the wavelength, and never in an
 exported figure. Off by default.
 
+**Convert to HDF5** rebuilds a run's `.h5` files from its text files, for runs recorded
+before 2026-09-29. The text files are never changed.
+
+**Export for OECT analysis** writes the doping and dedoping steps to an `oect/` subfolder,
+in the layout the downstream code reads. It is a partial view: that layout has no place
+for the raw counts, the dark and reference, the CV or the run's settings, so keep the
+run's own files as the record.
+
 ## 5. Analysis
 
 Fitting, after a run. Since 2026-12-09 each sub-tab holds one figure (two on Fits,

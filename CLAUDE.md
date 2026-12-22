@@ -132,7 +132,7 @@ run_one_segment(spec, segment, dark, ref, wavelengths, data_root, added_path,
   is silently MISSED. Only spectrum 0 of a segment is hardware-triggered; the rest free-run.
 - `segment.save=False` means "run it, write nothing" (the pre-dedoping *discard* option). All three
   writers honor it: the spectra `.txt`, the echem `.txt`, and `ToolkitPotentiostat._write_dta`.
-  Discarded segments also never reach `win.results`, so they don't appear in the Results tab.
+  Discarded segments also never reach `win.results`, so they don't appear in the Data tab.
 - The GUI's Run tab builds the segment list and hands it to a worker thread (`gui/workers.py`).
 
 ### Version / build identity
@@ -531,7 +531,7 @@ Fitting after a run: `spec_echem/analysis.py` holds the maths (no Qt, no hardwar
   is gone — `set_layout_engine` (3.6+) crashed the GUI at startup there.
 
 ### Known gaps (see TODO.md)
-- **`gui/` coverage — no longer the gap it was.** 1400 tests total (1399 pass, 1 skip; counted 2026-12-16);
+- **`gui/` coverage — no longer the gap it was.** 1431 tests total (1430 pass, 1 skip; counted 2026-12-22);
   `tests/test_gui_layout.py` alone holds 249 and `tests/test_dark_save.py` another 3, both
   headless via `QT_QPA_PLATFORM=offscreen`. This line read "165 total, exactly 4 touch `gui/`"
   until 2026-09-24, which was badly stale — recount before quoting it. The reason the coverage

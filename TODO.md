@@ -8,14 +8,6 @@ The CHANGELOG says what shipped; git log says when.
 
 ## Needs the rig
 
-- [ ] **Abort keeps the data: check each driver on a dummy cell** (built 2026-12-15 on
-      the simulated instruments). Start a 3-cycle CV, Abort in cycle 2, and check that
-      the run log says "echem kept up to the abort: N points from the recorded trace",
-      that the echem .txt and the h5 hold cycle 1 and part of cycle 2, and that the cell
-      went off at once. Gamry (Reference 600) and Autolab (PGSTAT302N, procedure mode
-      for the CV; Ei mode on a doping hold). If the log says it fell back to the live
-      plot's copy or the per-spectrum readings, note which.
-
 - [ ] **CV current sampling on BOTH rigs, for accurate CV charge: next after the
       2026-12-22 review fixes** (the user, 2026-12-22). Autolab: read the CV
       procedure's Alpha value in NOVA (the item below). Gamry: is there an equivalent?
@@ -83,20 +75,8 @@ The CHANGELOG says what shipped; git log says when.
          lost. A GITT with a ~5 min relaxation on 2-3 pulses would settle it.
       4. **GITT relaxation longer than one curve** (>~90 s at 0.1 s), to see the
          chaining hold on the rig; none tonight exceeded 70 s.
-- [ ] **GITT on dummies** (built 2026-10-29; a film ran first, 2026-12-04).
-      The UDC4 Randles (tau 3 ms) looks like a resistor at 0.1 s, so use about
-      **1000 uF** (electrolytic is fine for + pulses: + toward WE, keep E under ~1 V):
-      1. **Series RC**, 1 kOhm + 1000 uF, +10 uA, 10 s pulses, 30 s relax, 3 pulses,
-         window -0.1 to +0.5 V. Expect a 10 mV IR step at each pulse start and end, a
-         10 mV/s ramp during pulses, flat relaxations: a 100 mV staircase. Discharge
-         between runs.
-      2. **Randles**: add 10 kOhm across the capacitor (tau 10 s); tick the dE/dt rule and
-         the relaxations should end `relaxed` before 30 s.
-      3. **Lower window stop**: -10 uA with a lower limit (`set_stop_v_min` is untried
-         on hardware; the upper stop worked on the film).
-      4. **Autolab**: the same three. 10 uA should be quiet about the 0 A offset; 0.2 uA
-         should warn. Check `pulse_s_applied` in `gitt_steps_json`.
-      Not built: a return leg, an end dedope.
+- [ ] **GITT, not built:** a return leg and an end dedope (the dummy checks passed on both
+      rigs 2026-12-17/18).
 - [ ] **PITT impedance (ER-EIS), Gamry; Autolab parked (see Later).** Built
       2026-11-12, run on the Randles dummy 2026-11-12/13 and on a film 2026-12-04
       (above). Still to do:
@@ -117,8 +97,6 @@ The CHANGELOG says what shipped; git log says when.
 - [ ] **Check one real-film run downstream in `specechem_processing`** (the readers moved there from `OECT_processing` 2026-11-10). Real-film runs exist
       since 2026-10-07 (CVs) and 2026-11-05 (doping ladders); that the output analyses
       cleanly there has not been recorded.
-- [ ] **Figure export: open an exported CSV beside its plot** on real data (only ever
-      checked on synthetic).
 - [ ] **Autolab hold noise vs NOVA** on the same dummy (bandwidth, integration time).
       Also explain the isolated -5 to -6 nA single-sample dips that follow late Ei samples
       (~10% of late samples dip; <1% of a step's charge). Does NOVA's own sampling show
@@ -167,18 +145,8 @@ The CHANGELOG says what shipped; git log says when.
 
 ## Needs a decision
 
-- [ ] **Reorganize the analysis** ([`docs/analysis-organization.md`](docs/analysis-organization.md),
-      2026-12-07): experiment-first or quantity-first; Results as a viewer only; Band
-      Fits' place; which phases before v0.4.0 (recommended: 0 and 1). Decided
-      2026-12-07: experiment-first, Results viewer only, Band Fits into Ladder,
-      v0.4.0 can wait (§5). Order: Phases 0 and 1, the user checks them, then 2 and 3,
-      then Band Fits into Ladder. **Phases 0 and 1 BUILT and checked (2026-12-08);
-      Phase 2 BUILT 2026-12-09 (decisions: Fits shared, band under the fit,
-      "Rs (switch-off)"), checked and liked by the user 2026-12-09. Phase 3 BUILT
-      2026-12-10 (CV tab: DOS, log/linear, scan-rate series, the PITT's g(E) beside
-      it; CV C on Film); 2026-12-11 Fit curves / Footnote boxes on CV and an
-      Experiment filter on Fits and Ladder; all pushed 2026-12-11. Then Phase 4
-      (optional).**
+- [ ] **Analysis reorganization, Phase 4** (optional; phases 0-3 are built and checked):
+      [`docs/analysis-organization.md`](docs/analysis-organization.md).
 - [ ] **The every-step legend names only five steps** (`staircase_draw.MAX_LABELS`),
       which led to misreading which steps cross zero (2026-12-09). Consider labelling
       more, or naming the hidden ones in the footnote.
@@ -195,12 +163,6 @@ The CHANGELOG says what shipped; git log says when.
       global argmax?
 - [ ] **The Modulation view** does not depend on the selected segment but sits behind
       the segment selector. Move it, or show the selector does not apply.
-- [ ] **Re-clone both Win11 boxes:** history rewritten again 2026-11-15 (the Mac and the Autolab rig's box are done).
-      Rename the old clone, disable its push (`git remote set-url --push origin DISABLED`),
-      clone `gui-dev` fresh, copy over `config/bench.ini`. Never push from an old clone.
-      **Copy `config/bench.ini` out BEFORE deleting anything** (it is untracked): the
-      Autolab box lost it 2026-11-20 and ran three bad runs. If lost, rebuild it from
-      an old run's `_metadata.json` (see `config/bench.example.ini`).
 - [ ] **Optional:** ask GitHub to purge cached views of old commits, and Zenodo support
       about the v0.3.0/v0.3.1 archives (they predate both rewrites).
 
@@ -221,8 +183,8 @@ The CHANGELOG says what shipped; git log says when.
       2. The transmission-line D needs a sweep to ~0.01 Hz (diffusion time L^2/D
          ~50 s); none so far reaches it.
 
-- [ ] **3 test failures in the Win11 base env** (they pass on the Mac). Get the
-      failing names and output from that box first.
+- [ ] **Rerun the 32-bit suite on the Reference 600 PC** (all failures seen 2026-12-17/18
+      were fixed; the 64-bit rerun passed).
 
 - [ ] **Look for O₂ reduction in the −0.5 V dedoping holds (2026-11-20).** When the
       bench test runs are analysed, check the end of each dedoping hold. A film's
@@ -231,27 +193,12 @@ The CHANGELOG says what shipped; git log says when.
       compare the plateau with the Charge tab's leak term. If it's there, the dedoping
       charge is inflated and the cell needs purging. The spectra are not affected.
 
-- [ ] **Cut v0.4.0** — 286 commits since v0.3.1; the gates are in
-      [`docs/release-checklist.md`](docs/release-checklist.md). The review of the hardware paths
-      (potentiostat runners, `acquire_pitt`, worker) ran 2026-11-14; fix its findings
-      below, then merge to `main`.
-- [ ] **v0.4.0 review findings** — 8 of 9 FIXED 2026-11-14, each with a fakes test
-      (see the CHANGELOG); the `ich_filter()` getter exists (the 2026-10-23 probe read
-      it before and after ReadZ, `docs/bench-2026-10-26.md`). Left:
-  - [ ] On the rig (Autolab, dummy): a GITT whose trigger edge reaches nothing, without
-        touching the cable: set `autolab_dio_mask` to an unused pin (e.g. `0x02`; pin 1
-        is the trigger). Since 2026-12-16 expect the cell at 0 A with NO pulse (read
-        the current), the "No trigger after 10 s" warning, and the cell off at Abort.
-        Put the mask back to `0x01` after.
-  - Not fixing for now: Abort can call `Abort()` on an earlier CV's finished Autolab
-    procedure (SDK effect unknown). A Gamry GITT `pulse_s` under half a period rounds
-    to no pulse.
-- [ ] **Second review of the fixes (2026-11-15)** — 8 of 8 FIXED with tests (the last
-      two 2026-12-16, see the CHANGELOG). Left, on the rig:
-  - Autolab: does `Ei.CellOnOff` read the relay's real state or echo the last write?
-    The refusal after a failed cell-off clears only when it reads Off.
-  - On the rig (Gamry, dummy): does `CiivCurve` record a t = 0 point? The applied
-    pulse `min(seen, n_pulse) * period` is +/-1 period until checked.
+- [ ] **Cut v0.4.0:** what is left is in [`docs/release-checklist.md`](docs/release-checklist.md).
+- [ ] **Known and not being fixed for now:** Abort can call `Abort()` on an earlier CV's
+      finished Autolab procedure (SDK effect unknown). A Gamry GITT `pulse_s` under half a
+      period rounds to no pulse.
+- [ ] **Autolab: does `Ei.CellOnOff` read the relay's real state or echo the last write?**
+      The refusal after a failed cell-off clears only when it reads Off.
 - [ ] **Charge plots in "Export all figures"** (it writes the fit traces and the Kinetics
       ladder only).
 - [ ] **One doping step on the 2026-11-05 run:** exp passes at only 8 of 180 wavelengths

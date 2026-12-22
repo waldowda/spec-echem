@@ -35,6 +35,10 @@ the Autolab GITT's 0 A start (including a trigger that never arrives), and Test
   are not yet validated; the plot menu's tooltip says why. The PITT's impedance box is
   marked experimental. No number is hidden or changed.
 
+### Changed — documentation (2026-12-22)
+- The SOP covers PITT, GITT, the Data and Analysis tabs, the HDF5 files, the Autolab rig
+  and the h5py install; README, STATUS and the release checklist are brought up to date.
+
 ### Fixed — findings of the pre-release review (2026-12-22)
 A review of everything since 2026-11-15; each fix has a test. The two Gamry and Autolab
 cell changes ran only against the simulated instruments.

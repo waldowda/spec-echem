@@ -1,6 +1,6 @@
 # spec-echem Standard Operating Procedure
 
-**Version:** 0.2.0
+**Version:** 0.4.0
 **Audience:** lab students, first-time users
 **System:** Windows 11 instrument PC (the lab account)
 
@@ -10,34 +10,43 @@
 
 This system runs spectroelectrochemistry experiments by coordinating two instruments:
 
-- **Gamry Reference 600 potentiostat** — applies potentials and measures current; raises a hardware
-  trigger (DIGOUT0) at the start of each electrochemical step
-- **Avantes AvaSpec-VRS2048CL-EVO spectrometer** — collects UV-Vis spectra; receives that trigger and
-  begins acquiring. 2048 pixels, optical configuration **300–1100 nm** with a 50 µm slit
+- **A potentiostat** — applies potentials and measures current; raises a hardware trigger at the
+  start of each electrochemical step
+- **An Avantes spectrometer** — collects UV-Vis spectra; receives that trigger and begins acquiring
 
-> The code isn't tied to these models — the pixel count and wavelength calibration are read from the
-> device on connect, and any Gamry that `EchemToolkitPy` supports (e.g. the Interface 1010 series)
-> should work in Python mode. But the Reference 600 and the VRS2048CL-EVO are what it has actually
-> been run on.
+Two rigs are in use:
 
-They are synchronized by a **wire**, not by software timing: the Gamry's digital output is
+| | Potentiostat | Spectrometer | Environment |
+|---|---|---|---|
+| Gamry | Reference 600 | AvaSpec-VRS2048CL-EVO (optics 300–1100 nm) | 32-bit `SpecEchem32` |
+| Autolab | PGSTAT302N | AvaSpec-ULS2048L | 64-bit `SpecEchem` |
+
+This procedure is written for the Gamry rig and says where the Autolab differs. The README lists
+what else has been run.
+
+They are synchronized by a **wire**, not by software timing: the potentiostat's digital output is
 connected to the Avantes trigger input, so the optical and electrochemical data share one start.
 
-**You drive the whole experiment from the GUI** (`python -m gui`) — a four-tab app:
+**You drive the whole experiment from the GUI** (`python -m gui`) — a five-tab app:
 
 | Tab | What you do there |
 |---|---|
 | **1. Instrument** | Connect, set integration time / averaging, run the linearity check, collect dark + reference |
-| **2. Parameters** | Sample info, data folder, CV and doping/dedoping settings |
+| **2. Parameters** | Sample info, data folder, and which experiments to run: CV, doping/dedoping, PITT, GITT |
 | **3. Run** | Start the run and watch it |
-| **4. Results** | Review each segment; reload an old run |
+| **4. Data** | Look at each recorded segment; reload an old run |
+| **5. Analysis** | Fits, charge, diffusion and density of states from the recorded run |
 
-The Gamry can be driven two ways, chosen on the Instrument tab:
+The potentiostat can be driven three ways, chosen on the Instrument tab:
 
 - **External mode** — you start a `.GSequence` in Gamry Framework yourself. This is the proven
   default and works in a 64-bit environment. See [Appendix B](#appendix-b--gamry-sequence-wizard-external-mode).
 - **Python mode** — the app drives the Gamry directly and fires the trigger itself. Requires a
   **32-bit** Python (see §1.3), because Gamry's `EchemToolkitPy` is 32-bit only.
+- **Autolab** — the app drives the Autolab and fires the trigger itself, in the 64-bit environment.
+
+PITT and GITT need Python mode or the Autolab. In External mode the sequence file decides the
+waveform, so the app cannot step the potential or time a pulse.
 
 > The original Jupyter-notebook workflow still works and is preserved in
 > [Appendix A](#appendix-a--legacy-jupyter-notebook-workflow). New users should use the GUI.
@@ -79,10 +88,10 @@ C:\Users\<user>\AppData\Local\anaconda3\python.exe
 
 | You want… | Python | Environment |
 |---|---|---|
-| Spectrometer only, or **External** Gamry mode | 64-bit | `SpecEchem` (3.13) |
+| Spectrometer only, **External** Gamry mode, or the **Autolab** | 64-bit | `SpecEchem` (3.13) |
 | **Python** Gamry control (`EchemToolkitPy`) | 32-bit | `SpecEchem32` (3.7.x) |
 
-`EchemToolkitPy` is 32-bit-only until Gamry ships 64-bit support (targeted ~Sept 2026). In a
+`EchemToolkitPy` is 32-bit-only until Gamry ships 64-bit support (January 2027 at the earliest). In a
 64-bit environment the app **automatically disables Python mode** and falls back to External —
 you don't have to do anything, but the Python radio button will be grayed out.
 
@@ -91,7 +100,7 @@ you don't have to do anything, but the Python radio button will be grayed out.
 ```
 conda create -n SpecEchem python=3.13
 conda activate SpecEchem
-pip install numpy matplotlib pandas scipy jupyter PyQt5 qtpy
+pip install numpy matplotlib pandas scipy jupyter PyQt5 qtpy h5py
 ```
 
 **32-bit (`SpecEchem32`)** — note the PyQt5 pin. Version 5.15.2 is the last release with a
@@ -104,7 +113,11 @@ conda create -n SpecEchem32 python=3.7
 conda activate SpecEchem32
 pip install --only-binary=:all: "PyQt5==5.15.2" "PyQt5-sip==12.11.0"
 pip install numpy matplotlib pandas scipy qtpy
+pip install --only-binary=:all: "h5py==2.10.0"
 ```
+
+`h5py` writes the HDF5 files, and PITT and GITT data are saved as HDF5 only. In the 32-bit
+environment 2.10.0 is the last version with a Windows wheel.
 
 ### 1.4 Install avaspec.py (Avantes Python Bindings)
 
@@ -352,7 +365,7 @@ first, before the dark and reference; their Save buttons write under it.
 > ⚠️ Don't browse *into* a folder you created yourself for the Save location, or you'll get a
 > doubled path like `…\20260714_test\20260714_test\`.
 
-**Wait for Gamry trigger** — leave this on. It's the hardware sync.
+**Wait for hardware trigger** — leave this on. It's the hardware sync.
 
 **Cyclic Voltammetry**, **Pre-dedoping Baseline**, **Doping / Dedoping Cycles** — each group has an
 "Include…" checkbox, so you can run any subset.
@@ -361,9 +374,12 @@ first, before the dark and reference; their Save buttons write under it.
 > real values, and these are just recorded with your data. In **Python** mode they *drive the run*.
 > Either way they must match what the Gamry is actually doing, or your metadata will lie.
 
+**PITT** and **GITT** have groups of their own further down; §3.7a says what they are for and how
+to choose their settings.
+
 **Run it, but discard the data** (under *Include pre-dedoping*) — the pre-dedoping step still runs
 normally, so the film is conditioned, but **no files are written for it**: no spectra, no echem, no
-`.DTA`. The segment won't appear in Results either. Use it when pre-dedoping is just conditioning
+`.DTA`. The segment won't appear on the Data tab either. Use it when pre-dedoping is just conditioning
 and its data would only clutter the folder.
 
 **Save Settings File** / **Load Settings File** store this whole tab as JSON, so you can reload an
@@ -371,6 +387,69 @@ experiment's parameters exactly. A loaded file never changes this rig's own sett
 folder, potentiostat mode, trigger and the Autolab's connection, chrono mode, pre-record wait and
 current range stay as `config/bench.ini` has them, and a popup lists anything in the file that was
 ignored. Exposure, averages, the wavelength window and the linearity ramp *are* loaded from the file.
+
+### 3.7a PITT and GITT — choosing the settings
+
+A CV sweeps the potential, so a slow film is always a little behind it. PITT and GITT give the
+film time to catch up at each point, which is what a capacitance or a diffusion coefficient needs.
+They run after the CV and the doping ladder, PITT first. Both need Python mode or the Autolab.
+
+| | PITT | GITT |
+|---|---|---|
+| What is set | the potential, in small steps | the current, in short pulses |
+| What is measured | the charge each step takes | the potential the film relaxes to after each pulse |
+| What it gives | dQ/dE at each potential, and D | the equilibrium potential against charge, and D |
+| The setting that matters most | how long each step holds | how long each relaxation lasts |
+
+Two things apply to both:
+
+- **Read the estimate under the settings before Start.** It gives the number of steps and the run
+  time, and these experiments are long: 120 steps held for 120 s each is 4 hours. Anything in red
+  there would stop the run from starting.
+- **Enter the film thickness and area** (Sample Info). D depends on the thickness squared, and every
+  per-volume number needs both. If they are estimates, set **Film size is** to say so; you can enter
+  measured values later on the Analysis tab.
+
+**PITT**
+
+- **Start, Stop and Step** set the potentials. Start where the film is dedoped. Small steps (10–20 mV)
+  resolve the curve better, but each one moves less charge, so its current is smaller and noisier.
+- **Hold each step for** decides whether the result means anything. A step is at equilibrium once its
+  current has fallen to a small steady value; a step cut short counts too little charge. If you don't
+  know how slow the film is, look at one doping step first: how long until its current is flat?
+- **Also step back down to the start** is the check on that choice. A film at equilibrium retraces its
+  way up. A gap between the two means the holds are too short or the film has real hysteresis. It
+  doubles the time.
+- **End each step when the current has decayed to …** saves time on a fast film. Leave it off until
+  you have seen a full hold: a cutoff that is too generous ends every step early.
+- **Dedope at the end** leaves the film dedoped. It isn't part of the measurement.
+- **Sweep impedance after each step's hold** (Reference 600 only, experimental) separates the film's
+  charge storage from the resistance in front of it. The low frequencies take most of the time, so
+  sweep every third or fourth potential first.
+
+**GITT**
+
+- **Pulse current × pulse length** is the charge each pulse puts in. The estimate gives it per volume
+  of film. **+** oxidizes (dopes a p-type film), **−** reduces.
+- **Pulse length** also decides whether D is valid: the pulse must be much shorter than the time ions
+  take to cross the film. Start at 1–2 s for a film near 100 nm. The Analysis tab rings any pulse
+  that was too long.
+- **Relax at 0 A for** is long enough when the potential has stopped drifting. If it hasn't, the
+  point is not an equilibrium potential; the Analysis tab reports the drift.
+- **Stop below** and **Stop above** protect the film. A fixed current pushes the potential wherever it
+  has to go, including into electrolyte breakdown, so **the run ends** if the potential leaves this
+  window. During a pulse the potential rises above where it settles, so the run can end
+  before the relaxed potential gets near the limit. That is the window doing its job; use a smaller
+  current to get closer.
+- **Charge cap** catches a units slip, such as mA typed for µA.
+
+**While they run:** the Run tab draws each step as it ends, and each step is saved then too, so an
+error or an Abort never costs the steps already finished. The cell stays **on** between steps, also
+during a GITT relaxation at 0 A. If the log says "No trigger after 10 s", no spectra are being
+taken: Abort and check the trigger cable.
+
+The manual explains every setting: [`docs/manual.md`](manual.md) §2, *PITT, GITT and the impedance
+box*.
 
 ### 3.8 Run Tab — Start
 
@@ -398,22 +477,40 @@ completed segment's absorbance, the live echem curve (Python mode), and a status
   in), with the HDF5 marked `ended = "aborted"` and the abort in the run log. A segment
   aborted before its first spectrum has nothing to write.
 
-### 3.9 Results Tab
+### 3.9 Data Tab
 
-Pick any completed segment from **Segment** to see its absorbance and, in Python mode, its
-electrochemistry. Narrow the plotted **Wavelength range** for a closer look (this only affects the
-plot, not the data). Tick **Cursor (read x, y)** to read values off the electrochemistry plot
-and the Kinetics trace by hovering; it never appears on the spectra view or in an export.
-**Save Plots** exports images; **Open Data Folder** opens the run folder;
-**Load Run…** reopens a previous run from disk. The folder dialog opens in the folder
-the last run came from, remembered between sessions (the data root if there is none yet);
-once a run is loaded, it opens in that run. On macOS the first open of a session has
-sometimes returned nothing; if **Open** does nothing, open it again. Each
-Load Run writes what the dialog returned to the app log
-(`{data_root}/logs/spec-echem.log`): if **Open** ever does nothing, that line says whether
-the dialog handed back a folder.
+Pick any completed segment from **Segment** to see its spectra and, unless it ran in External mode,
+its electrochemistry. The Optical view shows either every spectrum or one wavelength against time.
+Click the spectra to choose that wavelength. The **Wavelength range** changes only the plot, not the
+data. Tick **Cursor (read x, y)** to read values off a plot; it never appears in an export.
+
+**Export…** saves a plot with its data as CSV, and **Open Data Folder** opens the run folder.
+**Load Run…** reopens an earlier run from disk. On macOS the first **Load Run…** of a session has
+sometimes returned nothing; if **Open** does nothing, open it again.
 
 > A segment you marked *discard* never appears here — nothing was saved, so there's nothing to review.
+
+### 3.10 Analysis Tab
+
+Each experiment has its own sub-tab, and a tab with nothing for this run is gray.
+
+| Sub-tab | The question it answers |
+|---|---|
+| **Fits** | How fast did one step respond? |
+| **Ladder** | How do speed, charge and absorbance change with doping potential? |
+| **PITT** | How much charge does the film take at each potential, and how fast does it move? |
+| **GITT** | What potential does the film settle at for each amount of charge? |
+| **CV** | What does the CV say about the density of states, and does the scan rate matter? |
+| **Film** | Do the techniques agree with each other? |
+
+- **Check the film bar first** (the row across the top). Every per-volume number uses that film size.
+  Orange means it is still an estimate; **Edit…** takes the measured one.
+- **An orange ring or "NEEDS REVIEW" is a question, not a verdict.** The number is shown and so is the
+  reason. Whether to use it is your decision.
+- **"Not yet validated" under a plot** means the method has not been checked against a known answer.
+  Use those numbers to compare runs, not as final values.
+
+The manual ([`docs/manual.md`](manual.md)) describes each view and the mathematics behind it.
 
 ---
 
@@ -433,12 +530,16 @@ the Gamry step files and the spectra files to live together.
 
 ### 4.2 Output Files
 
-| Filename | Experiment step |
+| Filename | What it holds |
 |---|---|
 | `CVspectra.txt` | Cyclic voltammetry |
 | `prededopingspectra(0).txt` | Pre-dedoping baseline |
 | `spectra(0).txt`, `spectra(1).txt`, … | Doping cycles |
 | `dedopingspectra(0).txt`, `dedopingspectra(1).txt`, … | Dedoping cycles |
+| `[data folder]_cv.h5`, `[data folder]_doping.h5`, … | The same segments as HDF5, spectra and echem together (written beside the text files by default) |
+| `[data folder]_pitt.h5` | PITT, one group per step, with any impedance sweeps — **HDF5 only** |
+| `[data folder]_gitt.h5` | GITT, one group per pulse and its relaxation — **HDF5 only** |
+| `[data folder]_film.json` | The film size used in the analysis, with its history |
 | `[data folder]_metadata.json` | Build id, instruments, sample, notes, and every setting used |
 | `[data folder]_log.log` | Full run log (build id on the first line) |
 
@@ -516,6 +617,11 @@ native `.DTA` files in a `dta/` subfolder if you enabled them.
 **Python mode is grayed out**
 - You're in a 64-bit environment. `EchemToolkitPy` is 32-bit only — use `SpecEchem32`, or stay in
   External mode.
+
+**A PITT step or GITT pulse is ringed on the Analysis tab**
+- A check objected to it: the current or the potential was still changing at the end, or the pulse
+  was too long for D. The number is still shown, and the table gives the reason. The usual remedy is
+  a longer hold, a longer relaxation or a shorter pulse next time.
 
 **The run starts but no spectra are collected (it just waits)**
 - In External mode: you probably started the Gamry *before* clicking Start. Abort, click Start

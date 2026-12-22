@@ -4,13 +4,13 @@ A short, human-readable snapshot of where the project is and what's next, so the
 isn't lost between sessions. Task-level detail lives in [`TODO.md`](TODO.md); design context
 in [`CLAUDE.md`](CLAUDE.md); output formats in [`docs/data-format.md`](docs/data-format.md).
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-22_
 
 ---
 
-## v0.4.0: what it holds and what stands between it and the tag (2026-12-16) — newest
+## v0.4.0: what it holds and what stands between it and the tag (2026-12-22) — newest
 
-**`gui-dev` is frozen for v0.4.0** (fixes only). It is ~340 commits past v0.3.1 (2026-09-18).
+**`gui-dev` is frozen for v0.4.0** (fixes only). It is ~350 commits past v0.3.1 (2026-09-18).
 The gates are in [`docs/release-checklist.md`](docs/release-checklist.md).
 
 **What v0.4.0 adds** (detail in the CHANGELOG):
@@ -30,17 +30,20 @@ The gates are in [`docs/release-checklist.md`](docs/release-checklist.md).
   impedance, GITT); the 2026-12-15 runs found two fixes (the CV
   DOS equilibrium check read a vertex as a peak; the spectra axis label).
 
+**Done since the freeze:**
+- **Rig days 2026-12-17 (Reference 600) and 2026-12-18 (PGSTAT302N)** on a 10 kΩ + 100 µF
+  dummy: every experiment ran on both, Abort kept its data, the GITT windows stopped the run.
+- **The 64-bit test suite** passes on the Autolab PC.
+- **A pre-release review (2026-12-22)** of everything since 2026-11-15: 12 findings fixed,
+  each with a test. The smaller ones are in TODO.
+- **"Not yet validated" labels** under the plots that need them.
+
 **Left before the tag:**
-- **Rig days:** 2026-12-17 on the Reference 600 and 2026-12-18 on the PGSTAT302N, on a
-  1 kΩ + 1000 µF dummy. Still to run (the logs since 11-20 cover the rest): the Reference
-  600's CV + ladder and a clean PITT with return leg; the PGSTAT302N's PITT with return
-  leg and its GITT reaching the window; Abort-keeps-data on both; the GITT dummy checks.
-- **Both Win11 boxes:** re-clone (history rewritten 2026-11-15), the suite in each env, and
-  the 3 base-env failures (names not yet known).
-- **The analysis tabs at the rig PC's screen size;** one export checked against its plot.
-- **Docs and vet:** the data-format spec against a real `_pitt.h5` and `_gitt.h5`; the
-  whole-release public-repo grep; the manual PDF; the CHANGELOG summary with a "not yet
-  validated on hardware" list.
+- **Reference 600 PC:** the 32-bit test suite, and one Abort on a dummy (the cell is now
+  switched off before the data is read back).
+- **A fresh install** on each Win11 PC.
+- **The Charge tab on a fresh run,** and one real-film run read by the downstream readers.
+- **Docs:** the manual's PDF, rebuilt from the tagged version.
 
 **After the tag:** v0.5.0 reorganizes the Parameters tab into an experiment sequence (a
 tab per experiment, an ordered list of blocks, several CVs per run); plan in TODO.

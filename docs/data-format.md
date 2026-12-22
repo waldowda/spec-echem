@@ -257,9 +257,9 @@ sending it elsewhere with `--out` is the normal case there, not the exception.
 |---|---|
 | `spec_echem.data.read_segment_h5(path, cycle)` | absorbance, shaped exactly like `read_spectra_absorbance()` |
 | `spec_echem.data.discover_run_h5(folder)` | segments in run order, mirroring `discover_run_segments()` |
-| `examples/ascii_to_h5.py`, or the Results tab's **Convert to HDF5** | rebuild the H5 for a run recorded before this existed (`spec_echem.h5_backfill`) |
+| `examples/ascii_to_h5.py`, or the Data tab's **Convert to HDF5** | rebuild the H5 for a run recorded before this existed (`spec_echem.h5_backfill`) |
 | `examples/h5_to_ascii.py` | regenerate the ascii FROM the H5 — the round-trip evidence |
-| `examples/export_oect.py`, or the Results tab's **Export for OECT analysis** | a derived view in the downstream pipeline's own layout |
+| `examples/export_oect.py`, or the Data tab's **Export for OECT analysis** | a derived view in the downstream pipeline's own layout |
 | `examples/bench_h5_size.py` | bytes and write time on this machine's disk |
 | `spec_echem.oect_export` | a derived view in the downstream pipeline's own layout |
 
@@ -286,7 +286,7 @@ Written to **one file and nothing else**:
 `'spectra(' in name`, so a text file named in this family's pattern would be filed as a
 **doping** step, not ignored. There is nothing for it to misread.
 
-**One group per STEP**, in exactly the §4 layout, so the readers and the Results tab
+**One group per STEP**, in exactly the §4 layout, so the readers and the Data tab
 take a step like any other segment. The cell ran as **one continuous waveform** — never
 switched off between steps — and the data is split at each setpoint change, using the
 step each sample was tagged with when it was taken; the two instruments' clocks are never

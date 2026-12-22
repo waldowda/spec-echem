@@ -17,7 +17,8 @@ cannot.
 - [x] **The `fast-tau-check` branch:** dropped 2026-12-16. The same check went into
       `gui-dev` on 2026-11-14 (`5309dd7`: a fast tau under the sampling interval marks
       the fit NEEDS REVIEW, numbers kept); the branch was redundant.
-- [ ] **Label what is fakes-only or experimental** in the GUI and the release notes.
+- [x] **Label what is fakes-only or experimental** in the GUI and the release notes.
+      (Done 2026-12-22: "not yet validated" under the plots, "experimental" on the box.)
       Candidates: PITT impedance (Gamry only; amplitude rms vs peak unconfirmed), the
       DOS view (the manual says what is not yet validated; the plot flags NOT AT EQUILIBRIUM), the transmission-line and film
       impedance models (not built). Nothing presented as finished that has not run on
@@ -54,7 +55,7 @@ From the v0.4.0 reviews in `TODO.md`:
 
 ## 3. Tests
 
-- [ ] Full suite passes on the Mac.
+- [x] Full suite passes on the Mac. (2026-12-22: 1430 passed, 1 skipped; again at the tag.)
 - [ ] Full suite passes in **both** Win11 envs: the 32-bit Python 3.7 one (Gamry,
       Python mode) and the 64-bit one (Autolab). Python 3.7 is the one most likely
       to break (grammar, matplotlib fallbacks).
@@ -82,6 +83,10 @@ already cover several cells of this table; tick those from their logs.
       (TODO § GITT on dummies, item 1), on both rigs. Run with 10 kΩ + 100 µF (same
       τ): C = 110 µF, IR 10 mV, a ~90 mV staircase on both rigs (2026-12-17/18); the
       dE/dt rule ended a Randles dummy's relaxations `relaxed` (τ 4.4 s, 2026-12-18).
+
+- [ ] **Gamry Abort on a dummy, after the 2026-12-22 change** (cell off before the data is
+      read back): the log says "echem kept up to the abort: N points from the recorded
+      trace".
 
 ## 5. The analysis on the rig PC
 
@@ -121,11 +126,11 @@ already cover several cells of this table; tick those from their logs.
 
 - [ ] `docs/manual.md` covers every tab and setting that ships; rebuild the PDF
       (`docs/build_manual_pdf.sh`).
-- [ ] `README.md` front page: what the release does, which rigs, which env for which
+- [x] `README.md` front page: what the release does, which rigs, which env for which
       potentiostat, the citation.
-- [ ] `STATUS.md` brought up to date (last updated 2026-11-06).
-- [ ] `CLAUDE.md`: the test count and any stale "fakes only" lines.
-- [ ] `docs/sop.md`: the student-facing steps for PITT and GITT.
+- [x] `STATUS.md` brought up to date (2026-12-22).
+- [x] `CLAUDE.md`: the test count and any stale "fakes only" lines.
+- [x] `docs/sop.md`: the student-facing steps for PITT and GITT (2026-12-22).
 - [ ] CHANGELOG `[Unreleased]` → `[0.4.0] — <date>`, with a short summary at the top
       (it is ~670 lines; readers need the headline first) and a "not yet validated on
       hardware" list.

@@ -86,9 +86,9 @@ This software is currently in **pre-release** (v0.4.0). The API and functionalit
 
 **Not yet validated on hardware or on real data** (so treat the numbers with care):
 the density of states (no CV yet shown at quasi-equilibrium; no baseline subtracted;
-the energy axis is relative), the impedance film models and the PITT diffusion
-coefficient, the AC amplitude's units (rms or peak), and the Gamry Interface 1010E
-beyond the runs listed below.
+the energy axis is relative), the impedance film models, the PITT and GITT diffusion
+coefficients, the AC amplitude's units (rms or peak), and the Gamry Interface 1010E
+beyond the runs listed below. The plots of these results say so too.
 
 ## System Requirements
 
@@ -158,7 +158,7 @@ not report a model string — pair the serial number it prints with the label on
    | **Autolab** | **64-bit** | `SpecEchem` (3.13) | the Autolab SDK runs at 64-bit |
    | **Python** Gamry control (`EchemToolkitPy`) | **32-bit** | `SpecEchem32` (3.7.x) | `EchemToolkitPy` is 32-bit only |
 
-   `EchemToolkitPy` is 32-bit-only until Gamry ships 64-bit support (not yet released). Run the GUI in the
+   `EchemToolkitPy` is 32-bit-only until Gamry ships 64-bit support (January 2027 at the earliest). Run the GUI in the
    32-bit env when you want the app to drive the Gamry from Python; in a 64-bit env, Python mode is
    automatically disabled and the app falls back to External mode. **A greyed-out Python radio
    means the wrong env, not a dead instrument** — hover it for the import error. In the 32-bit env
@@ -217,7 +217,11 @@ Activate your conda environment (see the 32-bit vs 64-bit note above), then inst
 conda activate SpecEchem
 pip install -e .          # library only
 pip install -e .[gui]     # + the PyQt5 GUI dependencies
+pip install -e .[gui,h5]  # + HDF5 output (needed for PITT and GITT)
 ```
+
+In the 32-bit environment install PyQt5 and h5py first, at the versions that still have 32-bit
+Windows wheels: `pip install --only-binary=:all: "PyQt5==5.15.2" "PyQt5-sip==12.11.0" "h5py==2.10.0"`.
 
 ### 4. Launch the GUI
 
@@ -360,7 +364,8 @@ them without coordination.**
 ## Documentation
 
 - **[`docs/manual.md`](docs/manual.md)** — every tab and control, and the mathematics behind
-  each analysis (also as a PDF beside it).
+  each analysis. `sh docs/build_manual_pdf.sh` makes a PDF of it (macOS, needs pandoc
+  and Chrome).
 - **[`docs/sop.md`](docs/sop.md) — start here.** The full standard operating procedure: installation,
   trigger wiring, and a step-by-step run through the GUI. The legacy notebook workflow is an appendix.
 - [`docs/data-format.md`](docs/data-format.md) — the authoritative output file format
