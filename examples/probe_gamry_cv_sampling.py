@@ -16,6 +16,9 @@ always before the cell goes on. What is left is a smaller step: --step 1 read
 0.0787 uA, 79%, as sampling the last 20% predicts for the dummy's own tau (about 1.2 s).
 The vendor's help for SetAcquisitionControl gives that default: a duty cycle of 0.20.
 
+--oversample avoids those calls: the same staircase as a signal_array2, each step held as
+100 readings 0.1 s apart, averaged here. The PITT already drives the instrument this way.
+
 Dummy cell: 10 kOhm in SERIES with 100 uF (tau 1 s), WE one side, CE + RE the other.
 At 1 mV/s in 10 mV steps each step lasts 10 s, so
     sampling late in the step   -> about 0 uA
@@ -25,6 +28,7 @@ At 1 mV/s in 10 mV steps each step lasts 10 s, so
     python examples/probe_gamry_cv_sampling.py            # as spec-echem runs it, ~4 min
     python examples/probe_gamry_cv_sampling.py --modes    # try to change it, up to ~17 min
     python examples/probe_gamry_cv_sampling.py --step 1   # 1 mV steps, ~4 min: reads ~80%
+    python examples/probe_gamry_cv_sampling.py --oversample   # 100 readings a step, ~5 min
 
 THE CELL IS SWITCHED ON, between -0.02 and +0.1 V. Close the GUI and Gamry Framework
 first. No spectrometer needed. Copy the whole printout back. If Python crashes during a
@@ -45,6 +49,7 @@ VERTICES = [0.0, 0.1, -0.02, 0.0]
 RATE = 1.0e-3            # V/s
 STEP = 0.010             # V
 C_FARAD = 100e-6
+READ_S = 0.1             # s between readings with --oversample (the vendor's shortest)
 DSP_PERIOD = 1.66667e-5  # s, toolkitpy's PC5/PC6_ACQ_MODE_DSP_SAMPLE_RATE
 
 
@@ -116,6 +121,61 @@ def run_cv(tkp, pstat, change=None, when=None, step=STEP):
         print("  RESULT:", verdict(capacitive_current(vf, im), step))
 
 
+def staircase():
+    """The CV's step potentials, 25 of them, as signal_r_up_dn_new makes them."""
+    out = [VERTICES[0]]
+    for end in VERTICES[1:]:
+        start = out[-1]
+        n = int(round(abs(end - start) / STEP))
+        out += [start + (end - start) * (k + 1) / n for k in range(n)]
+    return out
+
+
+def run_oversampled(tkp, pstat):
+    """The same CV with many readings in each step, averaged over the whole step."""
+    levels = staircase()
+    per_step = int(round(STEP / RATE / READ_S))
+    expected = per_step * len(levels)
+    signal = pstat.signal_array2_new(0.0, 1, READ_S, levels, [per_step] * len(levels),
+                                     tkp.BIAS_NONE, tkp.PSTATMODE)
+    pstat.set_signal_array2(signal)
+    pstat.init_signal()
+    curve = tkp.ChronoCurve(pstat, expected + 50)
+    print("  %d steps x %d readings, %.0f s" % (len(levels), per_step, expected * READ_S))
+    deadline = time.time() + expected * READ_S + 30
+    try:
+        pstat.set_cell(True)
+        curve.run(True)
+        while tkp.pstat_is_valid(pstat) and curve.running():
+            if time.time() > deadline:
+                print("  still running 30 s past its time: stopped")
+                curve.stop()
+                break
+            time.sleep(0.1)
+    finally:
+        pstat.set_cell(False)
+    data = curve.acq_data()
+    vf, im = np.atleast_1d(data["vf"]), np.atleast_1d(data["im"])
+    print("  %d points, %d expected" % (vf.size, expected))
+    if vf.size < expected:
+        print("  too few points to split into steps: send the printout")
+        return
+    vf, im = (x[-expected:].reshape(len(levels), per_step) for x in (vf, im))
+    print("  largest spread of E within a step: %.2f mV (a few tenths = the steps line up)"
+          % (1000 * np.max(np.ptp(vf[:, 1:], axis=1))))
+    late = im[:, -per_step // 5:].mean(axis=1)
+    print("    E set       E read      whole step    last 20%")
+    for k, level in enumerate(levels):
+        print("    %+.4f V  %+.4f V  %+.4f uA  %+.4f uA"
+              % (level, vf[k].mean(), 1e6 * im[k].mean(), 1e6 * late[k]))
+    print("  step to %+.2f V, uA every 0.5 s:" % levels[5],
+          " ".join("%.3f" % (1e6 * i) for i in im[5, ::5]))
+    e = np.array(levels)
+    print("  RESULT, whole step:", verdict(capacitive_current(e, im.mean(axis=1))))
+    print("  RESULT, last 20% only (what a CV reads today):",
+          verdict(capacitive_current(e, late)))
+
+
 def try_each():
     """Every attempt in its own process, until one averages the whole step."""
     for k, (change, when) in enumerate(ATTEMPTS):
@@ -143,6 +203,8 @@ def main():
                         help="try each way of averaging the whole step")
     parser.add_argument("--step", type=float, default=1000 * STEP,
                         help="staircase step, mV (default %(default)g)")
+    parser.add_argument("--oversample", action="store_true",
+                        help="100 readings in each 10 mV step, averaged here")
     parser.add_argument("--attempt", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.modes:
@@ -158,8 +220,12 @@ def main():
     try:
         pstat = tkp.Pstat("PSTAT")
         pstat.set_ctrl_mode(tkp.PSTATMODE)
-        initialize_pstat(pstat, current_range=6.0e-6, sample_period_s=args.step / 1000.0 / RATE)
-        if args.attempt is None:
+        initialize_pstat(pstat, current_range=6.0e-6, sample_period_s=READ_S if args.oversample
+                         else args.step / 1000.0 / RATE)
+        if args.oversample:
+            print("The CV with many readings in each step:")
+            run_oversampled(tkp, pstat)
+        elif args.attempt is None:
             print("As spec-echem runs a CV today, %g mV steps:" % args.step)
             run_cv(tkp, pstat, step=args.step / 1000.0)
         else:
