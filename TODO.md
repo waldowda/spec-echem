@@ -11,13 +11,11 @@ The CHANGELOG says what shipped; git log says when.
 - [ ] **CV current sampling on BOTH rigs, for accurate CV charge: next after the
       2026-12-22 review fixes** (the user, 2026-12-22). Autolab: read the CV
       procedure's Alpha value in NOVA (the item below). Gamry: is there an equivalent?
-      Print `signal.acq_ctrl()` after a CV signal is built; if it is a sampling mode,
+      `signal.acq_ctrl()` crashes Python (2026-12-22), so the setting cannot be read back:
+      `examples/probe_gamry_cv_sampling.py` tells from the current instead, and
       `set_acq_ctrl` may change it. Then the same dummy CV on each (10 kOhm + 100 uF,
       1 mV/s, 10 mV steps, 0 -> 0.1 V): sampling late in the step reads about 0,
       the whole step about +0.1 uA.
-- [ ] **Gamry Abort after the 2026-12-22 change** (dummy): the cell is now switched off
-      BEFORE the stopped curve is read. Abort a CV mid-cycle and check that the log says
-      "echem kept up to the abort: N points from the recorded trace".
 - [ ] **Autolab CV: how does the staircase sample the current?** (from the 2026-12-11
       runs). `FHCyclicVoltammetry2` is a 10 mV staircase. If it records the current at
       the END of each step, a slow scan reads low: at 2 mV/s each step lasts 5 s, about
@@ -182,9 +180,6 @@ The CHANGELOG says what shipped; git log says when.
          Win11 canvas size; the Compare tab's Add run…).
       2. The transmission-line D needs a sweep to ~0.01 Hz (diffusion time L^2/D
          ~50 s); none so far reaches it.
-
-- [ ] **Rerun the 32-bit suite on the Reference 600 PC** (all failures seen 2026-12-17/18
-      were fixed; the 64-bit rerun passed).
 
 - [ ] **Look for O₂ reduction in the −0.5 V dedoping holds (2026-11-20).** When the
       bench test runs are analysed, check the end of each dedoping hold. A film's

@@ -189,6 +189,7 @@ class MplCanvas(FigureCanvasQTAgg):
         # wrap depends on the canvas width, and one computed at draw time ran off
         # both edges once the window was narrowed.
         self._footnote = None
+        self._frozen_axes = None   # matplotlib < 3.6: axes _layout_footnote has frozen
         # True only while render_to_figure() has this canvas pointed at an offscreen
         # figure, which suppresses the widget repaint at the end of every draw method.
         self._rendering = False
@@ -226,6 +227,7 @@ class MplCanvas(FigureCanvasQTAgg):
     # plot_fit also overwrites _xlabel/_ylabel -- rendering offscreen must not leave
     # the widget relabeled.
     _RETARGET_ATTRS = ("fig", "ax", "resid_ax", "_live_line", "_live_head", "_live_text", "_live_labels", "_footnote",
+                       "_frozen_axes",
                        "_xlabel", "_ylabel")
 
     @contextmanager
@@ -1277,19 +1279,26 @@ class MplCanvas(FigureCanvasQTAgg):
             except Exception:  # noqa: BLE001 — cosmetic, and version-dependent
                 logger.debug("constrained engine rect= unsupported")
         elif (engine is None and hasattr(self.fig, "get_constrained_layout")
-              and self.fig.get_constrained_layout()):
+              and (self.fig.get_constrained_layout()
+                   or self._frozen_axes == self.fig.axes)):
             # matplotlib < 3.6 (SpecEchem32 has 3.5.3) has no engine to hand a rect,
             # and the tight_layout fallback below does nothing on this gridspec: the
             # footnote landed on the x label and the residual panel covered the main
             # panel's offset text ("1e-5"), seen on the rig 2026-12-17. So run
             # constrained layout once, freeze it, and lift the axes above the band.
+            # A resize comes back here with the layout already frozen: thaw it first,
+            # or the panels keep the band of the smaller window and leave a gap above
+            # the footnote (seen on the rig 2026-12-22).
             try:
+                self.fig.set_constrained_layout(True)
                 self.fig.execute_constrained_layout()
                 self.fig.set_constrained_layout(False)
                 for ax in self.fig.axes:
                     p = ax.get_position()
                     ax.set_position([p.x0, band + p.y0 * (1.0 - band),
                                      p.width, p.height * (1.0 - band)])
+                    ax.set_in_layout(True)       # set_position takes it out
+                self._frozen_axes = list(self.fig.axes)
                 return
             except Exception:  # noqa: BLE001 — cosmetic, and version-dependent
                 logger.debug("could not freeze constrained layout", exc_info=True)

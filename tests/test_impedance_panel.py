@@ -89,6 +89,55 @@ def test_a_fit_figure_stays_on_the_page_and_its_legend_off_the_data(win):
                for t in panel.canvas.ax.get_legend().get_texts())
 
 
+def test_the_nyquist_fills_the_page_and_every_model_shows(win):
+    """2026-12-22, on the rig: the main graph had 40% of the height with an empty band
+    over it, and three models that fit alike showed as one line."""
+    panel = _imp(win)
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("nyquist"))
+    panel.redraw()
+    canvas = panel.canvas
+    fig = canvas.render_to_figure(canvas.last_draw(), figsize=(7, 4.8), dpi=100)
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    FigureCanvasAgg(fig).draw()
+    main = min(fig.axes, key=lambda a: a.get_position().y0)
+    assert main.get_position().height > 0.48
+    models = [ln for ln in canvas.ax.get_lines() if ln.get_label() != "data"]
+    assert len(models) == len(imp.MODELS)
+    assert len({ln.get_linewidth() for ln in models}) == 1       # none looks heavier
+    # Where the first three coincide each color must be seen: look at the pixels.
+    x, y = models[0].get_data()
+    for ln in models[1:3]:
+        ln.set_data(x, y)
+    from matplotlib.colors import to_rgb
+    canvas.ax.get_legend().remove()
+    canvas.resid_ax.set_visible(False)
+    agg = FigureCanvasAgg(canvas.fig)
+    agg.draw()
+    px = np.asarray(agg.buffer_rgba())[..., :3].reshape(-1, 3).astype(float) / 255
+    for ln in models[:3]:
+        near = np.abs(px - np.array(to_rgb(ln.get_color()))).max(axis=1) < 0.08
+        assert near.sum() > 20, ln.get_label()
+
+
+def test_enlarging_the_window_leaves_no_gap_over_the_footnote(win):
+    """matplotlib < 3.6 only: the panels kept the small window's footnote band."""
+    panel = _imp(win)
+    panel.view_combo.setCurrentIndex(panel.view_combo.findData("nyquist"))
+    canvas = panel.canvas
+
+    def bottom():
+        canvas.fig.canvas.draw()
+        return min(ax.get_position().y0 for ax in canvas.fig.axes)
+    canvas.fig.set_size_inches(4.5, 2.6)
+    panel.redraw()
+    small = bottom()
+    canvas.fig.set_size_inches(7, 4.8)
+    canvas._on_resize(None)
+    grown = bottom()
+    panel.redraw()
+    assert grown == pytest.approx(bottom(), abs=0.01) and grown < small - 0.05
+
+
 def test_every_view_draws_and_the_kk_view_states_its_verdict(win):
     panel = _imp(win)
     for i in range(panel.view_combo.count()):

@@ -33,14 +33,12 @@ The gates are in [`docs/release-checklist.md`](docs/release-checklist.md).
 **Done since the freeze:**
 - **Rig days 2026-12-17 (Reference 600) and 2026-12-18 (PGSTAT302N)** on a 10 kΩ + 100 µF
   dummy: every experiment ran on both, Abort kept its data, the GITT windows stopped the run.
-- **The 64-bit test suite** passes on the Autolab PC.
+- **The test suite** passes on both PCs: 64-bit (Autolab) and 32-bit (Reference 600).
 - **A pre-release review (2026-12-22)** of everything since 2026-11-15: 12 findings fixed,
   each with a test. The smaller ones are in TODO.
 - **"Not yet validated" labels** under the plots that need them.
 
 **Left before the tag:**
-- **Reference 600 PC:** the 32-bit test suite, and one Abort on a dummy (the cell is now
-  switched off before the data is read back).
 - **A fresh install** on each Win11 PC.
 - **The Charge tab on a fresh run,** and one real-film run read by the downstream readers.
 - **Docs:** the manual's PDF, rebuilt from the tagged version.

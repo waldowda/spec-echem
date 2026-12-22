@@ -3,9 +3,14 @@ When in each staircase step does a Gamry CV sample its current?
 
 Why (2026-12-22): a CV is a staircase, and after each step a slow film's current
 decays. A point averaged over the END of a step misses the start of that decay, so the
-CV's charge reads low, and lower the slower the scan. toolkitpy has sampling modes for
-this (FAST, NR = the last 20% of the step, SURFACE = the whole step), but its help does
-not say which one a CV signal starts in, and spec-echem never sets it.
+CV's charge reads low, and lower the slower the scan. toolkitpy can set this (an ACQ_CTRL
+with a mode and a duty cycle), but its help does not say what a CV signal starts with,
+and spec-echem never sets it.
+
+signal.acq_ctrl(), which should READ the setting, crashes Python with an access
+violation (2026-12-22, toolkitpy 7.11.0), so it is never called here: the current itself
+gives the answer. set_acq_ctrl() has no help page and may crash too, so the plain CV
+runs first and its result is already printed by then.
 
 Dummy cell: 10 kOhm in SERIES with 100 uF (tau 1 s), WE one side, CE + RE the other.
 At 1 mV/s in 10 mV steps each step lasts 10 s, so
@@ -14,32 +19,30 @@ At 1 mV/s in 10 mV steps each step lasts 10 s, so
 
     conda activate SpecEchem32
     python examples/probe_gamry_cv_sampling.py            # as spec-echem runs it, ~4 min
-    python examples/probe_gamry_cv_sampling.py --modes    # then each other mode, ~4 min each
+    python examples/probe_gamry_cv_sampling.py --modes    # then three other settings, ~4 min each
 
 THE CELL IS SWITCHED ON, between -0.02 and +0.1 V. Close the GUI and Gamry Framework
-first. No spectrometer needed. Copy the whole printout back.
+first. No spectrometer needed. Copy the whole printout back. If Python crashes during a
+CV, check that the cell light is off.
 """
 import argparse
 import faulthandler
+import sys
 import time
 
 import numpy as np
 
 faulthandler.enable()
+sys.stdout.reconfigure(line_buffering=True)   # a crash must not lose what was printed
 
 VERTICES = [0.0, 0.1, -0.02, 0.0]
 RATE = 1.0e-3            # V/s
 STEP = 0.010             # V
 C_FARAD = 100e-6
-MODE_NAMES = ("FAST", "NR", "SURFACE")
-
-
-def call(obj, name, *args):
-    """obj.name(*args), or the error as text: these signatures are not documented."""
-    try:
-        return getattr(obj, name)(*args)
-    except Exception as exc:  # noqa: BLE001
-        return "<%s: %s>" % (type(exc).__name__, exc)
+# (what it asks for, ACQ_MODE name, DutyCycle)
+SETTINGS = (("average the whole step", "ACQ_MODE_DSP", 1.0),
+            ("average the last 20%", "ACQ_MODE_DSP", 0.2),
+            ("take one sample", "ACQ_MODE_FAST", 0.0))
 
 
 def describe(ctrl):
@@ -68,22 +71,20 @@ def verdict(i_cap):
     return text + ": in between; send the printout"
 
 
-def run_cv(tkp, pstat, mode=None):
-    """One CV; mode None leaves the sampling as toolkitpy made it."""
+def run_cv(tkp, pstat, setting=None):
+    """One CV; setting None leaves the sampling as toolkitpy made it."""
     curve = tkp.RcvCurve(pstat, 20000)
     signal = pstat.signal_r_up_dn_new(VERTICES, [RATE] * 3, [0.0] * 3, STEP / RATE, 1,
                                       tkp.PSTATMODE)
-    ctrl = call(signal, "acq_ctrl")
-    print("  acq_ctrl as built: ", describe(ctrl))
-    if mode is not None:
-        field = next((n for n in dir(ctrl) if n.lower().replace("_", "") == "acqmode"),
-                     None)
-        if field is None:
-            print("  no AcqMode field to set: skipped")
-            return
-        setattr(ctrl, field, mode)
-        print("  set_acq_ctrl ->    ", call(signal, "set_acq_ctrl", ctrl))
-        print("  acq_ctrl now:      ", describe(call(signal, "acq_ctrl")))
+    if setting is not None:
+        _what, mode_name, duty = setting
+        ctrl = tkp.ACQ_CTRL()
+        print("  a new ACQ_CTRL:", describe(ctrl))
+        ctrl.AcqMode = getattr(getattr(tkp, "ACQ_MODE", tkp), mode_name)
+        ctrl.DutyCycle = duty
+        ctrl.SamplePeriod = STEP / RATE
+        print("  setting:       ", describe(ctrl))
+        print("  set_acq_ctrl ->", signal.set_acq_ctrl(ctrl))
     pstat.set_signal_r_up_dn(signal)
     pstat.init_signal()
     try:
@@ -105,7 +106,7 @@ def run_cv(tkp, pstat, mode=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--modes", action="store_true",
-                        help="also run a CV in each sampling mode toolkitpy offers")
+                        help="also run a CV with each of three sampling settings")
     args = parser.parse_args()
     try:
         import toolkitpy as tkp
@@ -124,15 +125,10 @@ def main():
         print("\nAs spec-echem runs a CV today:")
         run_cv(tkp, pstat)
         if args.modes:
-            enum = getattr(tkp, "SAMPLING_MODE", tkp)
-            for name in MODE_NAMES:
-                mode = getattr(enum, name, None)
-                print("\nMode %s (%r):" % (name, mode))
-                if mode is None:
-                    print("  not found under that name: skipped")
-                    continue
+            for setting in SETTINGS:
+                print("\nAsked to %s (%s, duty %.1f):" % setting)
                 try:
-                    run_cv(tkp, pstat, mode)
+                    run_cv(tkp, pstat, setting)
                 except Exception as exc:  # noqa: BLE001 -- report it, try the next
                     print("  <%s: %s>" % (type(exc).__name__, exc))
     finally:

@@ -39,6 +39,7 @@ VIEW_GROUPS = (
     ("All sweeps", (("Nyquist", "all"),)),
 )
 ALL_MODELS = "all"
+OVERLAY_DASHES = ("-", (0, (5, 10)), (10, (5, 10)), "-")
 UNITS = {"rs": "Ω", "rct": "Ω", "rion": "Ω", "cdl": "F",
          "c_chem": "F", "q": "F s^(n-1)", "n": ""}
 PARAMS = ("rs", "rct", "cdl", "q", "n", "rion", "c_chem")
@@ -81,14 +82,17 @@ def paint_fit(canvas, sweep, models, kind, title, footnote="", warn=False, logz=
         ph_ax = fig.add_subplot(gs[2], sharex=resid_ax)
         main = [mod_ax, ph_ax]
     else:
-        gs = fig.add_gridspec(2, 1, height_ratios=[1, 3], hspace=0.25)
+        gs = fig.add_gridspec(2, 1, height_ratios=[1, 4], hspace=0.02)
         resid_ax = fig.add_subplot(gs[0])
         main = [fig.add_subplot(gs[1])]
     best = sweep.get("best")
-    for name in models:
-        fit = fits.get(name) or {}
-        if "params" not in fit:
-            continue
+    drawn = [name for name in models if "params" in (fits.get(name) or {})]
+    for k, name in enumerate(drawn):
+        fit = fits[name]
+        # Models that fit alike lie on one another, and only the last one drawn showed
+        # (2026-12-22). The 2nd and 3rd are dashes that interleave over the solid 1st,
+        # so all three colors show on one thin line.
+        dash = OVERLAY_DASHES[k % len(OVERLAY_DASHES)]
         func, _names = imp.MODELS[name]
         p = list(fit["params"].values())
         color = COLORS.get(name, "0.3")
@@ -104,10 +108,10 @@ def paint_fit(canvas, sweep, models, kind, title, footnote="", warn=False, logz=
         if len(models) == 1:
             label += "\n  " + format_params(fit)
         if kind == "bode":
-            main[0].plot(dense, np.abs(zd), "-", color=color, lw=1.3, label=label)
-            main[1].plot(dense, np.degrees(np.angle(zd)), "-", color=color, lw=1.3)
+            main[0].plot(dense, np.abs(zd), ls=dash, color=color, lw=1.4, label=label)
+            main[1].plot(dense, np.degrees(np.angle(zd)), ls=dash, color=color, lw=1.4)
         else:
-            main[0].plot(zd.real, -zd.imag, "-", color=color, lw=1.3, label=label)
+            main[0].plot(zd.real, -zd.imag, ls=dash, color=color, lw=1.4, label=label)
     if kind == "bode":
         main[0].plot(f, np.abs(z), "ko", ms=3.5, label="data", zorder=5)
         main[1].plot(f, np.degrees(np.angle(z)), "ko", ms=3.5, zorder=5)
@@ -121,9 +125,11 @@ def paint_fit(canvas, sweep, models, kind, title, footnote="", warn=False, logz=
         resid_ax.tick_params(labelbottom=False)
     else:
         main[0].plot(z.real, -z.imag, "ko", ms=3.5, label="data", zorder=5)
+        # Beside the point at its own height: above it, the low-frequency label ran
+        # into the frame and the high-frequency one into the next points.
         for k in (int(np.argmax(f)), int(np.argmin(f))):
-            main[0].annotate("%.3g Hz" % f[k], (z.real[k], -z.imag[k]), fontsize=7,
-                             xytext=(4, 4), textcoords="offset points")
+            main[0].annotate("%.4g Hz" % f[k], (z.real[k], -z.imag[k]), fontsize=7,
+                             xytext=(8, 0), textcoords="offset points", va="center")
         main[0].set_xlabel("Z′ (Ω)")
         main[0].set_ylabel("−Z″ (Ω)")
         resid_ax.set_xlabel("Frequency (Hz)", fontsize=8)

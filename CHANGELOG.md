@@ -23,8 +23,8 @@ shown at quasi-equilibrium; no baseline subtracted; the energy axis is relative)
 impedance film models, the PITT and GITT diffusion coefficients (not checked against a
 known film), the AC amplitude's units (rms
 or peak), the Autolab's cell-off check (2026-12-16; `Ei.CellOnOff` not yet compared with
-the instrument), the 2026-12-22 changes to when the cell is switched off or a run
-refused (simulated instruments only so far), and the Gamry Interface 1010E beyond its trigger runs. Checked on
+the instrument), the 2026-12-22 refusal to start an Autolab CV or
+doping run on a cell left on (simulated instruments only so far), and the Gamry Interface 1010E beyond its trigger runs. Checked on
 dummy cells on both rigs 2026-12-17/18: Abort keeping data, the GITT window stops,
 the Autolab GITT's 0 A start (including a trigger that never arrives), and Test
 (sample) Save and Load.
@@ -40,8 +40,9 @@ the Autolab GITT's 0 A start (including a trigger that never arrives), and Test
   and the h5py install; README, STATUS and the release checklist are brought up to date.
 
 ### Fixed — findings of the pre-release review (2026-12-22)
-A review of everything since 2026-11-15; each fix has a test. The two Gamry and Autolab
-cell changes ran only against the simulated instruments.
+A review of everything since 2026-11-15; each fix has a test. The Gamry
+cell change was checked on a dummy the same day; the Autolab ones ran only against the
+simulated instrument.
 - **The Abort question said "the cell goes off now" in External mode**, where spec-echem
   cannot switch it. It now says to stop the sequence at the potentiostat too, and that
   during an impedance sweep the cell goes off once the frequency in hand finishes.
@@ -58,6 +59,9 @@ cell changes ran only against the simulated instruments.
   lost their guide lines. Exports now match the screen.
 - **An exported impedance fit lost its title and most of its residuals** (fit figures
   with a note under them were pushed up by the note's height).
+- **The Nyquist plot was short, with an empty band over it.** It now fills the space;
+  models that fit alike are drawn as interleaved dashes so each color shows. With matplotlib
+  older than 3.6, enlarging the window also left a gap above the note under a fit plot.
 - **The legends of the density of states and the impedance fits covered the data.** The
   DOS fits are now dotted in their sweep's color with no entries of their own; with
   several impedance models drawn, their parameters are in the table, and choosing one

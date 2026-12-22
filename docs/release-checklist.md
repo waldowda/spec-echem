@@ -42,12 +42,13 @@ From the v0.4.0 reviews in `TODO.md`:
       cell off. Put the mask back after. **Rig 2026-12-18 (PGSTAT302N, mask 0x02):**
       cell opened at 0 A, no pulse started, the warning at 10 s, Abort, nothing saved;
       the next run (mask back at 0x01) triggered normally.
-- [ ] **The 3 test failures in the Win11 base env.** Get their names and output; fix
+- [x] **The 3 test failures in the Win11 base env.** Get their names and output; fix
       or show they are environment-only. 2026-12-17/18: six failed in the 32-bit env
       and five in the 64-bit one; all diagnosed and fixed (see CHANGELOG). The Windows
       font fix for the three width tests is still to be confirmed by a rerun there.
       **64-bit env confirmed 2026-12-18:** 1400 passed, 4 skipped, none failed.
-      Still to rerun: the 32-bit env on the Reference 600 PC.
+      **32-bit env confirmed 2026-12-22** (Reference 600 PC): 1428 passed, 3 skipped,
+      none failed.
 - [x] **Gamry `CiivCurve` t = 0 point** (dummy): settles whether the applied pulse
       length is exact or ±1 period. **Exact:** `pulse_s_applied` 10.0 s on every pulse
       (Reference 600, 2026-12-17). The Autolab's Python-timed pulses read 10.05-10.065 s
@@ -56,10 +57,11 @@ From the v0.4.0 reviews in `TODO.md`:
 ## 3. Tests
 
 - [x] Full suite passes on the Mac. (2026-12-22: 1430 passed, 1 skipped; again at the tag.)
-- [ ] Full suite passes in **both** Win11 envs: the 32-bit Python 3.7 one (Gamry,
+- [x] Full suite passes in **both** Win11 envs: the 32-bit Python 3.7 one (Gamry,
       Python mode) and the 64-bit one (Autolab). Python 3.7 is the one most likely
       to break (grammar, matplotlib fallbacks).
-      64-bit (PGSTAT302N PC, matplotlib 3.11.1): passes, 2026-12-18. 32-bit: pending.
+      64-bit (PGSTAT302N PC, matplotlib 3.11.1): passes, 2026-12-18.
+      32-bit (Reference 600 PC): passes, 2026-12-22.
 - [ ] A fresh clone installs from `requirements.txt` / `setup.py` on each Win11 box,
       with the 32-bit h5py pin, and the GUI starts.
 
@@ -84,9 +86,10 @@ already cover several cells of this table; tick those from their logs.
       τ): C = 110 µF, IR 10 mV, a ~90 mV staircase on both rigs (2026-12-17/18); the
       dE/dt rule ended a Randles dummy's relaxations `relaxed` (τ 4.4 s, 2026-12-18).
 
-- [ ] **Gamry Abort on a dummy, after the 2026-12-22 change** (cell off before the data is
+- [x] **Gamry Abort on a dummy, after the 2026-12-22 change** (cell off before the data is
       read back): the log says "echem kept up to the abort: N points from the recorded
-      trace".
+      trace". **Reference 600, 2026-12-22, twice:** cell off at once; 148 and 137 points,
+      one per spectrum, in the text and HDF5 files.
 
 ## 5. The analysis on the rig PC
 

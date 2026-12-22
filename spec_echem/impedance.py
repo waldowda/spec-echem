@@ -84,7 +84,9 @@ def z_transmission_line(f, rion, c):
     frequency: a Warburg, sigma = sqrt(Rion/(2C)); low: Rion/3 + 1/(jwC)."""
     w = 2.0 * np.pi * np.asarray(f, dtype=float)
     s = np.sqrt(1j * w * rion * c)
-    return np.sqrt(rion / (1j * w * c)) / np.tanh(s)
+    # tanh(s) is 1 to double precision past Re(s) = 20; older numpy on Windows warned of
+    # an overflow for large s (2026-12-22), so it is not asked.
+    return np.sqrt(rion / (1j * w * c)) / np.tanh(np.where(s.real > 20.0, 20.0, s))
 
 
 def z_cpe_tl(f, rs, rct, q, n, rion, c_chem):
