@@ -8,12 +8,11 @@ with a mode and a duty cycle), but its help does not say what a CV signal starts
 and spec-echem never sets it.
 
 RESULT 2026-12-22, Reference 600: as spec-echem runs it, 0.0015 uA, 1% of C x rate, so
-the current is sampled LATE in the step. Neither way found to change it is documented,
-and two calls crash Python with an access violation when made on a signal not yet given to
-the potentiostat: signal.acq_ctrl(), which should READ the setting, and
-signal_set_sampling_mode(). So --modes makes each attempt in a process of its own (a crash
-ends only that one), before and after the signal is handed over. The change always comes
-before the cell goes on. It stops at the first attempt that averages the whole step.
+the current is sampled LATE in the step. It could not be changed: signal.acq_ctrl(),
+signal.set_acq_ctrl() and signal_set_sampling_mode() all crash Python with an access
+violation (toolkitpy 7.11.0), before or after the signal is given to the potentiostat.
+--modes repeats those attempts, for a later toolkitpy: each in a process of its own,
+always before the cell goes on. What is left is a smaller step (--step).
 
 Dummy cell: 10 kOhm in SERIES with 100 uF (tau 1 s), WE one side, CE + RE the other.
 At 1 mV/s in 10 mV steps each step lasts 10 s, so
@@ -23,6 +22,7 @@ At 1 mV/s in 10 mV steps each step lasts 10 s, so
     conda activate SpecEchem32
     python examples/probe_gamry_cv_sampling.py            # as spec-echem runs it, ~4 min
     python examples/probe_gamry_cv_sampling.py --modes    # try to change it, up to ~17 min
+    python examples/probe_gamry_cv_sampling.py --step 1   # 1 mV steps, ~4 min: about 60% expected
 
 THE CELL IS SWITCHED ON, between -0.02 and +0.1 V. Close the GUI and Gamry Framework
 first. No spectrometer needed. Copy the whole printout back. If Python crashes during a
@@ -81,7 +81,7 @@ def verdict(i_cap):
     return text + ": in between; send the printout"
 
 
-def run_cv(tkp, pstat, change=None, when=None):
+def run_cv(tkp, pstat, change=None, when=None, step=STEP):
     """One CV; change None leaves the sampling as toolkitpy made it."""
     def at(stage):
         if change is not None and when == stage:
@@ -89,7 +89,7 @@ def run_cv(tkp, pstat, change=None, when=None):
             print("  the call returned; running the CV")
 
     curve = tkp.RcvCurve(pstat, 20000)
-    signal = pstat.signal_r_up_dn_new(VERTICES, [RATE] * 3, [0.0] * 3, STEP / RATE, 1,
+    signal = pstat.signal_r_up_dn_new(VERTICES, [RATE] * 3, [0.0] * 3, step / RATE, 1,
                                       tkp.PSTATMODE)
     at("built")
     pstat.set_signal_r_up_dn(signal)
@@ -137,6 +137,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--modes", action="store_true",
                         help="try each way of averaging the whole step")
+    parser.add_argument("--step", type=float, default=1000 * STEP,
+                        help="staircase step, mV (default %(default)g)")
     parser.add_argument("--attempt", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.modes:
@@ -152,10 +154,10 @@ def main():
     try:
         pstat = tkp.Pstat("PSTAT")
         pstat.set_ctrl_mode(tkp.PSTATMODE)
-        initialize_pstat(pstat, current_range=6.0e-6, sample_period_s=STEP / RATE)
+        initialize_pstat(pstat, current_range=6.0e-6, sample_period_s=args.step / 1000.0 / RATE)
         if args.attempt is None:
-            print("As spec-echem runs a CV today:")
-            run_cv(tkp, pstat)
+            print("As spec-echem runs a CV today, %g mV steps:" % args.step)
+            run_cv(tkp, pstat, step=args.step / 1000.0)
         else:
             run_cv(tkp, pstat, *ATTEMPTS[args.attempt])
     finally:
