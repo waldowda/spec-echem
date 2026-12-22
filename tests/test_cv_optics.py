@@ -122,6 +122,8 @@ def test_the_cv_tab_draws_a_vs_e_and_dadE_a_colour_per_cycle(window, tmp_path):
     assert not panel.smooth_spin.isVisibleTo(panel)
     ax = panel.canvas.ax
     assert ax.get_xlabel() == "Potential (V)" and ax.get_ylabel() == "Absorbance"
+    # Range and scan rate in the title, worded as on the current CV's title.
+    assert ax.get_title().endswith("\n-0.500 to +0.500 V, 50 mV/s")
     assert panel.wl_spin.value() == 800.0                 # auto found the polaron
     legend = [ln.get_label() for ln in ax.get_lines()
               if not ln.get_label().startswith("_")]
@@ -161,6 +163,7 @@ def test_the_cv_tab_draws_a_vs_e_and_dadE_a_colour_per_cycle(window, tmp_path):
     panel.wl_spin.setValue(650.0)
     assert not panel.wl_auto.isChecked()
     assert "650 nm" in panel.canvas.ax.get_title()
+    assert panel.canvas.ax.get_title().endswith(", 50 mV/s")   # dA/dE too
     assert panel._export_name() == "cv_dade_650nm"   # two bands never share a file
     # A typed wavelength names no band: the Band box only steers the auto pick.
     assert panel._notes[0] == "650 nm (typed)"

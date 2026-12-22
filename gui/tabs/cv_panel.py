@@ -620,10 +620,15 @@ class CvPanel(QWidget):
         self.runs_label.setText("")
         title = ("Absorbance vs potential" if view == "a_e"
                  else "dA/dE vs potential (optical DOS)")
+        # The CV's range and scan rate, worded as on the current CV's own title
+        # (requested 2026-12-21: the optical plots did not say the rate).
+        sweep = self.win.segment_potential_text(self.win.segments_by_label[seg_label])
         self.canvas.plot_multi_xy(
             items, "Potential (V)",
             "Absorbance" if view == "a_e" else "dA/dE (V⁻¹)",
-            title=f"{title}, {wl:.0f} nm", direction_key=True,
+            # Second line: on one line the dA/dE title ran off a Win11-size canvas.
+            title=f"{title}, {wl:.0f} nm" + (f"\n{sweep}" if sweep else ""),
+            direction_key=True,
             legend_loc="emptiest",
             footnote=" · ".join(notes) if self.footnote_check.isChecked() else "")
 
