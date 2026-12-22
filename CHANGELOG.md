@@ -36,6 +36,8 @@ the Autolab GITT's 0 A start (including a trigger that never arrives), and Test
   marked experimental. No number is hidden or changed.
 
 ### Changed — documentation (2026-12-22)
+- The SOP says how to install `toolkitpy` and the 32-bit `avaspec.py`, tried on a new
+  environment.
 - The SOP covers PITT, GITT, the Data and Analysis tabs, the HDF5 files, the Autolab rig
   and the h5py install; README, STATUS and the release checklist are brought up to date.
 
@@ -59,6 +61,8 @@ simulated instrument.
   lost their guide lines. Exports now match the screen.
 - **An exported impedance fit lost its title and most of its residuals** (fit figures
   with a note under them were pushed up by the note's height).
+- **Connecting without the Avantes library said "name 'AVS_Init' is not defined".** It now
+  says the library could not be loaded, why, and that Simulated works without it.
 - **The Nyquist plot was short, with an empty band over it.** It now fills the space;
   models that fit alike are drawn as interleaved dashes so each color shows. With matplotlib
   older than 3.6, enlarging the window also left a gap above the note under a fit plot.

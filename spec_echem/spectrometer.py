@@ -119,6 +119,12 @@ class AvantesSpectrometer:
         Returns:
             tuple: (measconfig, serial_number) - Measurement configuration and device serial number
         """
+        if not AVASPEC_AVAILABLE:
+            # Without this the user saw "name 'AVS_Init' is not defined" (2026-12-22).
+            raise RuntimeError(
+                "The Avantes library (avaspec) could not be loaded in this Python "
+                f"environment: {AVASPEC_IMPORT_ERROR}. To try the program without a "
+                'spectrometer, tick "Simulated (no hardware)".')
         # Initialize AVS library
         ret = AVS_Init(0)
         logger.info("AVS_Init returned: %s", ret)

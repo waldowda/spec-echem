@@ -64,6 +64,7 @@ From the v0.4.0 reviews in `TODO.md`:
       32-bit (Reference 600 PC): passes, 2026-12-22.
 - [ ] A fresh clone installs from `requirements.txt` / `setup.py` on each Win11 box,
       with the 32-bit h5py pin, and the GUI starts.
+      32-bit (Reference 600 PC): passes, 2026-12-22, vendor libraries included.
 
 ## 4. Rig gates: one normal run of each experiment
 

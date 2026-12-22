@@ -39,7 +39,9 @@ The gates are in [`docs/release-checklist.md`](docs/release-checklist.md).
 - **"Not yet validated" labels** under the plots that need them.
 
 **Left before the tag:**
-- **A fresh install** on each Win11 PC.
+- **A fresh install** on the Autolab PC. (The Gamry PC passed 2026-12-22: 32-bit, a new
+  clone and environment; with the vendor libraries added by the SOP's §1.4 and §1.4a,
+  the spectrometer and the Reference 600 both connect.)
 - **The Charge tab on a fresh run,** and one real-film run read by the downstream readers.
 - **Docs:** the manual's PDF, rebuilt from the tagged version.
 

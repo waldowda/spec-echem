@@ -167,3 +167,15 @@ def test_a_saved_test_scan_keeps_the_dark_and_reference_it_was_taken_with(
     tab.on_load_test()
     tab.on_save_test()
     np.testing.assert_allclose(np.loadtxt(second), data)
+
+
+def test_connecting_without_the_avantes_library_says_so(win, monkeypatch):
+    from spec_echem import spectrometer
+    monkeypatch.setattr(spectrometer, "AVASPEC_AVAILABLE", False)
+    monkeypatch.setattr(spectrometer, "AVASPEC_IMPORT_ERROR", "No module named 'avaspec'")
+    tab = win.instrument_tab
+    tab.simulated_check.setChecked(False)
+    tab.on_connect()
+    text = tab.spec_detail.text()
+    assert "Avantes library" in text and "No module named 'avaspec'" in text
+    assert "Simulated" in text and "AVS_Init" not in text

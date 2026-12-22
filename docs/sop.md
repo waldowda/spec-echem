@@ -149,12 +149,45 @@ Destination: …\envs\SpecEchem\Lib\site-packages\avaspec.py
    ```
    The original uses a relative path that fails when the app isn't launched from the SDK folder.
 
+**In the 32-bit environment (`SpecEchem32`)** the same three edits apply, but to the 32-bit SDK's
+copy, and edit 3 is different because Python 3.7 has no `os.add_dll_directory`:
+
+```
+Source:      C:\AvaSpec-DLL_9.14.0.0\examples\PyQt5_simple\avaspec.py
+Destination: …\envs\SpecEchem32\Lib\site-packages\avaspec.py
+```
+
+Find `ctypes.WinDLL("./avaspec.dll")` and give it the full path, leaving the `avaspecx64.dll` line
+as it is:
+
+```python
+lib = ctypes.WinDLL(r"C:\AvaSpec-DLL_9.14.0.0\avaspec.dll")
+```
+
 > **Important:** do not overwrite this file with a fresh SDK copy without reapplying all three edits.
 
 **Step D — verify:**
 
 ```
 python -c "import avaspec; print('avaspec OK')"
+```
+
+### 1.4a Install toolkitpy (Gamry's Python library, 32-bit only)
+
+Only needed for **Python** Gamry mode. Gamry's software installer supplies the package when its
+**ToolkitPy** box is ticked (it may not be by default); it is not on PyPI. With `SpecEchem32`
+active, as one line:
+
+```
+pip install --no-index --find-links "C:\ProgramData\Gamry Instruments\python\Python37-32\components" --ignore-requires-python toolkitpy==7.11.0
+```
+
+`--no-index` takes the file from that folder instead of the internet. `--ignore-requires-python` is
+there because the package asks for Python 3.7.9 exactly, and conda installs a later 3.7; it has run
+on 3.7.13. If you have another Gamry version, use the number in the file's name in that folder.
+
+```
+python -c "import toolkitpy; print('toolkitpy OK')"
 ```
 
 ### 1.5 Clone and Install spec-echem
