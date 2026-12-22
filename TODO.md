@@ -14,9 +14,11 @@ The CHANGELOG says what shipped; git log says when.
       2026-12-22 on the Reference 600: it samples LATE in the step too (dummy CV below:
       0.0015 uA, 1% of the whole-step value), so slow CVs read low in charge and DOS.
       It cannot be changed from Python: `acq_ctrl`, `set_acq_ctrl` and
-      `signal_set_sampling_mode` all crash (toolkitpy 7.11.0). Next: ask the vendor, and
-      check that smaller CV steps catch more (`probe_gamry_cv_sampling.py --step 1`,
-      about 60% expected). The dummy CV, for the Autolab too (10 kOhm + 100 uF,
+      `signal_set_sampling_mode` all crash (toolkitpy 7.11.0). Smaller steps
+      work: 1 mV read 79% (2026-12-22). The vendor's default is the last 20% of the step.
+      Next: ask the vendor for a working call; meanwhile 1 mV steps for slow CVs, or
+      External mode with the Framework's Sampling Mode on Surface (not tried here).
+      The dummy CV, for the Autolab too (10 kOhm + 100 uF,
       1 mV/s, 10 mV steps, 0 -> 0.1 V): sampling late in the step reads about 0,
       the whole step about +0.1 uA.
 - [ ] **Autolab CV: how does the staircase sample the current?** (from the 2026-12-11

@@ -12,7 +12,9 @@ the current is sampled LATE in the step. It could not be changed: signal.acq_ctr
 signal.set_acq_ctrl() and signal_set_sampling_mode() all crash Python with an access
 violation (toolkitpy 7.11.0), before or after the signal is given to the potentiostat.
 --modes repeats those attempts, for a later toolkitpy: each in a process of its own,
-always before the cell goes on. What is left is a smaller step (--step).
+always before the cell goes on. What is left is a smaller step: --step 1 read
+0.0787 uA, 79%, as sampling the last 20% predicts for the dummy's own tau (about 1.2 s).
+The vendor's help for SetAcquisitionControl gives that default: a duty cycle of 0.20.
 
 Dummy cell: 10 kOhm in SERIES with 100 uF (tau 1 s), WE one side, CE + RE the other.
 At 1 mV/s in 10 mV steps each step lasts 10 s, so
@@ -22,7 +24,7 @@ At 1 mV/s in 10 mV steps each step lasts 10 s, so
     conda activate SpecEchem32
     python examples/probe_gamry_cv_sampling.py            # as spec-echem runs it, ~4 min
     python examples/probe_gamry_cv_sampling.py --modes    # try to change it, up to ~17 min
-    python examples/probe_gamry_cv_sampling.py --step 1   # 1 mV steps, ~4 min: about 60% expected
+    python examples/probe_gamry_cv_sampling.py --step 1   # 1 mV steps, ~4 min: reads ~80%
 
 THE CELL IS SWITCHED ON, between -0.02 and +0.1 V. Close the GUI and Gamry Framework
 first. No spectrometer needed. Copy the whole printout back. If Python crashes during a
@@ -71,9 +73,11 @@ def capacitive_current(vf, im):
     return 0.5 * (np.mean(im[up]) - np.mean(im[down]))
 
 
-def verdict(i_cap):
+def verdict(i_cap, step=STEP):
     share = i_cap / (C_FARAD * RATE)
     text = "%.4f uA = %.0f%% of C x rate" % (1e6 * i_cap, 100 * share)
+    if step != STEP:
+        return text           # the labels below are for the 10 s steps of 10 mV only
     if share < 0.25:
         return text + ": sampled LATE in the step"
     if share > 0.75:
@@ -109,7 +113,7 @@ def run_cv(tkp, pstat, change=None, when=None, step=STEP):
     for v, i in zip(vf, im):
         print("    %+.4f V  %+.4f uA" % (v, 1e6 * i))
     if vf.size > 10:
-        print("  RESULT:", verdict(capacitive_current(vf, im)))
+        print("  RESULT:", verdict(capacitive_current(vf, im), step))
 
 
 def try_each():
