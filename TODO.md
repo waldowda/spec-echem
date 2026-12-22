@@ -10,10 +10,12 @@ The CHANGELOG says what shipped; git log says when.
 
 - [ ] **CV current sampling on BOTH rigs, for accurate CV charge: next after the
       2026-12-22 review fixes** (the user, 2026-12-22). Autolab: read the CV
-      procedure's Alpha value in NOVA (the item below). Gamry: is there an equivalent?
-      `signal.acq_ctrl()` crashes Python (2026-12-22), so the setting cannot be read back:
-      `examples/probe_gamry_cv_sampling.py` tells from the current instead, and
-      `set_acq_ctrl` may change it. Then the same dummy CV on each (10 kOhm + 100 uF,
+      procedure's Alpha value in NOVA (the item below). Gamry: ANSWERED
+      2026-12-22 on the Reference 600: it samples LATE in the step too (dummy CV below:
+      0.0015 uA, 1% of the whole-step value), so slow CVs read low in charge and DOS.
+      Next: does `signal_set_sampling_mode` or `set_acq_ctrl` average the whole step
+      (`examples/probe_gamry_cv_sampling.py --modes`)? Neither has a help page, and
+      `signal.acq_ctrl()` crashes Python. The dummy CV, for the Autolab too (10 kOhm + 100 uF,
       1 mV/s, 10 mV steps, 0 -> 0.1 V): sampling late in the step reads about 0,
       the whole step about +0.1 uA.
 - [ ] **Autolab CV: how does the staircase sample the current?** (from the 2026-12-11
