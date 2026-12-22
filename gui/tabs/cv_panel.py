@@ -450,6 +450,17 @@ class CvPanel(QWidget):
             footnote = ""
             missing = warnings + missing      # never off the screen altogether
         self.runs_label.setText("; ".join(missing))
+        # One run: its swept range and the rate the DOS was computed with, on a
+        # second line as on the CV titles (requested 2026-12-21). A series names
+        # each run's rate in the legend instead.
+        sweep = ""
+        if not series:
+            cv = cvs[0]
+            v = np.asarray(cv["potential"], float)
+            v = v[np.isfinite(v)]
+            if v.size:
+                sweep = (f"\n{v.min():+.3f} to {v.max():+.3f} V, "
+                         f"{round(cv['rate'] * 1000, 1):g} mV/s")
         self.canvas.plot_multi_xy(
             plotted,
             # Two lines: with energy on Y this becomes the VERTICAL label, and on
@@ -457,7 +468,7 @@ class CvPanel(QWidget):
             "E = −eV  (eV)\nmore negative = more oxidizing",
             units, logy=logy, swap_axes=self.energy_y.isChecked(),
             footnote=footnote, footnote_warn=bool(warnings),
-            title="Density of states")
+            title="Density of states" + sweep)
 
     def _curve_items(self, curve, cv, series, style=None):
         """One sweep direction: its data, labelled with the fit the data supports,

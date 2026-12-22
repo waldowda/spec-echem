@@ -1764,6 +1764,10 @@ def test_the_dos_is_on_the_cv_tab_and_no_longer_on_data(window, tmp_path):
     assert tabs.widget(tabs.indexOf(p)) is p and tabs.tabText(tabs.indexOf(p)) == "CV"
     assert p.canvas.ax.get_lines(), "a CV should produce curves"
     assert "Density of states" in p.canvas.ax.get_title()
+    # One run: range and rate on a second line, as on the CV titles (2026-12-21)
+    import re
+    assert re.fullmatch(r"Density of states\n-0\.49\d to \+0\.69\d V, [\d.]+ mV/s",
+                        p.canvas.ax.get_title()), p.canvas.ax.get_title()
 
 
 def test_the_dos_needs_a_cv(window, tmp_path):
@@ -1965,6 +1969,7 @@ def test_a_second_run_makes_a_scan_rate_series(window, tmp_path):
     (tmp_path / "slow" / "slow_metadata.json").write_text(
         json.dumps({"settings": {"cv_scan_rate": 120.0}}))
     p.add_run(tmp_path / "slow")
+    assert p.canvas.ax.get_title() == "Density of states"   # rates are in the legend
     labels = [l.get_label() for l in p.canvas.ax.get_lines()]
     assert any(l.startswith("120 mV/s") for l in labels), labels    # nominal, recorded
     assert not any("Gaussian" in l or "exp tail" in l for l in labels)
