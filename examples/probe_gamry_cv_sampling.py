@@ -140,7 +140,8 @@ def run_oversampled(tkp, pstat):
                                      tkp.BIAS_NONE, tkp.PSTATMODE)
     pstat.set_signal_array2(signal)
     pstat.init_signal()
-    curve = tkp.ChronoCurve(pstat, expected + 50)
+    # acq_data() returns only the last (size - 1000) points: toolkitcurves._extra_buffer.
+    curve = tkp.ChronoCurve(pstat, expected + 1100)
     print("  %d steps x %d readings, %.0f s" % (len(levels), per_step, expected * READ_S))
     deadline = time.time() + expected * READ_S + 30
     try:
