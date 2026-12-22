@@ -249,6 +249,12 @@ workflow.
 - **Validated on hardware (SpecEchem32, 2026-07-03/04):** all four segment types (CV + doping +
   dedoping + pre-dedoping) run in Python mode with golden 8-column output; the trigger handshake was
   confirmed via `examples/diag_trigger_timing.py` and `examples/bench_coacquire.py`.
+- **A CV's current is sampled over the LAST 20% of each staircase step (measured on the
+  Reference 600, 2026-12-22), so slow CVs read low in charge and DOS.** It cannot be
+  changed from Python: `signal.acq_ctrl()`, `signal.set_acq_ctrl()` and
+  `signal_set_sampling_mode()` each crash the process (access violation, toolkitpy
+  7.11.0; the two setters in every order tried). Do not call them. A smaller step catches more (1 mV: 79%
+  on a dummy where 10 mV read 1%). Probe: `examples/probe_gamry_cv_sampling.py`.
 - **Unchanged:** the Avantes interface and the output format.
 
 ### GUI
@@ -531,7 +537,7 @@ Fitting after a run: `spec_echem/analysis.py` holds the maths (no Qt, no hardwar
   is gone — `set_layout_engine` (3.6+) crashed the GUI at startup there.
 
 ### Known gaps (see TODO.md)
-- **`gui/` coverage — no longer the gap it was.** 1431 tests total (1430 pass, 1 skip; counted 2026-12-22);
+- **`gui/` coverage — no longer the gap it was.** 1434 tests total (1433 pass, 1 skip; counted 2026-12-22);
   `tests/test_gui_layout.py` alone holds 249 and `tests/test_dark_save.py` another 3, both
   headless via `QT_QPA_PLATFORM=offscreen`. This line read "165 total, exactly 4 touch `gui/`"
   until 2026-09-24, which was badly stale — recount before quoting it. The reason the coverage

@@ -43,6 +43,9 @@ The gates are in [`docs/release-checklist.md`](docs/release-checklist.md).
   clone and environment; with the vendor libraries added by the SOP's §1.4 and §1.4a,
   the spectrometer and the Reference 600 both connect.)
 - **The Charge tab on a fresh run,** and one real-film run read by the downstream readers.
+- **CV current sampling:** the potentiostats average only the end of each staircase step, so
+  slow CVs read low in charge (measured on the Reference 600, 2026-12-22; see TODO). The
+  release waits for this to be settled.
 - **Docs:** the manual's PDF, rebuilt from the tagged version.
 
 **After the tag:** v0.5.0 reorganizes the Parameters tab into an experiment sequence (a
