@@ -97,9 +97,11 @@ The CHANGELOG says what shipped; git log says when.
       phase does), so the charge before the first sample is measured, not estimated.
       Probe the achievable rate on a dummy first. Gamry runs log no cell-ON-to-first-
       sample time, so their `Q_head_max_mC` column is empty.
-- [ ] **Check one real-film run downstream in `specechem_processing`** (the readers moved there from `OECT_processing` 2026-11-10). Real-film runs exist
-      since 2026-10-07 (CVs) and 2026-11-05 (doping ladders); that the output analyses
-      cleanly there has not been recorded.
+- [ ] **Tell the `specechem_processing` maintainer that an aborted ladder is refused** (found
+      2026-12-22; complete runs from both rigs read cleanly). The interrupted step is
+      shorter than the rest (`ended = "aborted"` in the HDF5), and both readers need equal
+      lengths. Skipping that step is enough. Also: its `cv` reader wants a `Time (s)`
+      column; our `CV.txt` has two columns without it, the same as in v0.3.1.
 - [ ] **Autolab hold noise vs NOVA** on the same dummy (bandwidth, integration time).
       Also explain the isolated -5 to -6 nA single-sample dips that follow late Ei samples
       (~10% of late samples dip; <1% of a step's charge). Does NOVA's own sampling show

@@ -109,9 +109,14 @@ already cover several cells of this table; tick those from their logs.
       GITT, impedance, film file). Compare one real `_pitt.h5` and `_gitt.h5`
       against it. (2026-12-16: five real files, both rigs; `cutoff_unresolved` and the
       Autolab GITT 0 A start added, a stale "analysis not built" removed.)
-- [ ] One real-film run read cleanly by the downstream readers
-      (`rajgiriUW/specechem_processing`). Tell that maintainer before the tag if
-      anything they read has changed.
+- [x] One real-film run read cleanly by the downstream readers
+      (`rajgiriUW/specechem_processing`). 2026-12-22, at its `9281209`: complete doping
+      ladders from both rigs, text and HDF5, give our numbers exactly (text against
+      HDF5 to 3e-8 in absorbance), and its kinetics and banded fits run.
+- [ ] **Tell that maintainer: a ladder ended by Abort is refused.** Since 2026-12-15 the
+      interrupted step is saved short, and `ended = "aborted"` marks it in the HDF5; the
+      readers need steps of equal length. Without the short step the same run reads
+      cleanly.
 - [ ] The 8-column spectra text files are unchanged from v0.3.1 (golden tests).
 
 ## 7. Public-repo vet (the whole release, not just the last commit)
