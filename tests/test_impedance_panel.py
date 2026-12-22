@@ -66,6 +66,29 @@ def test_one_model_can_be_drawn_alone(win):
     assert len(labels) == 2
 
 
+def test_a_fit_figure_stays_on_the_page_and_its_legend_off_the_data(win):
+    """2026-12-22: the footnote's height was added to the panels' top edge, so an
+    exported fit lost its title and most of its residuals; and four models'
+    parameters made a legend that covered the data."""
+    panel = _imp(win)
+    for view in ("nyquist", "bode"):
+        panel.view_combo.setCurrentIndex(panel.view_combo.findData(view))
+        panel.redraw()
+        fig = panel.canvas.render_to_figure(panel.canvas.last_draw(),
+                                            figsize=(6.4, 3.8), dpi=100)
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        agg = FigureCanvasAgg(fig)
+        agg.draw()
+        assert max(ax.get_tightbbox(agg.get_renderer()).y1
+                   for ax in fig.axes) <= fig.bbox.height + 1
+        labels = [t.get_text() for t in panel.canvas.ax.get_legend().get_texts()]
+        assert not any("\n" in lab for lab in labels), labels
+    panel.model_combo.setCurrentIndex(panel.model_combo.findData("cpe_randles"))
+    panel.redraw()
+    assert any("rct" in t.get_text()
+               for t in panel.canvas.ax.get_legend().get_texts())
+
+
 def test_every_view_draws_and_the_kk_view_states_its_verdict(win):
     panel = _imp(win)
     for i in range(panel.view_combo.count()):

@@ -241,8 +241,8 @@ workflow.
   overload WARNS and never stops a run or discards a point.
   Treat settled currents from Python-mode runs before this date as not quantitatively
   trustworthy — same conclusion as the Autolab's `CR09_10mA`, same cause.
-- **Status:** `toolkitpy` is 32-bit Python only; Gamry targets 64-bit support ~September 2026
-  (historically late). Plan around 32-bit until further notice. External mode stays the default + fallback.
+- **Status:** `toolkitpy` is 32-bit Python only; Gamry's 64-bit version is delayed to
+  January 2027 at the earliest (heard 2026-12-22; historically late). Plan around 32-bit until further notice. External mode stays the default + fallback.
 - **Architecture gate PASSED (2026-06-18):** in one 32-bit env (`SpecEchem32`, Python 3.7.13),
   `toolkitpy 7.11.0` and `avaspec` both import and the spectrometer measures — so Phase 2 is a single
   32-bit app driving both instruments (no two-process split).
@@ -273,7 +273,7 @@ Planned instrument control GUI to replace the Jupyter notebook workflow.
 
   `conda activate SpecEchem32; python -m gui`. 32-bit PyQt5 install notes are in the Phase 2
   bullet below.
-- **Phase 2 (EchemToolkitPy integration, CURRENT until Gamry ships 64-bit ~Sept 2026):** GUI runs in
+- **Phase 2 (EchemToolkitPy integration, CURRENT until Gamry ships 64-bit, 2027 at the earliest):** GUI runs in
   the **32-bit `SpecEchem32`** env (Python 3.7.13) to call `toolkitpy`. 32-bit PyQt5 is SOLVED —
   install with `pip install --only-binary=:all: "PyQt5==5.15.2" "PyQt5-sip==12.11.0"` (5.15.2 is the
   last self-contained release with a 32-bit win32 wheel that bundles Qt; newer PyQt5 pulls `PyQt5-Qt5`,

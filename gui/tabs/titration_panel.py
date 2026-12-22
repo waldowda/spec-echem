@@ -29,7 +29,7 @@ from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dial
 from gui.widgets.plot_canvas import MplCanvas
 from gui.tabs import staircase_draw as sd
 from spec_echem import staircase_views as sv
-from gui.styles import FALLING, RING, RISING
+from gui.styles import FALLING, NOT_VALIDATED, NOT_VALIDATED_TIP, RING, RISING
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +70,7 @@ class TitrationPanel(QWidget):
         row.addWidget(QLabel("Plot:"))
         self.view_combo = QComboBox(self)
         sd.fill_grouped_combo(self.view_combo, VIEW_GROUPS)
+        self.view_combo.setToolTip(NOT_VALIDATED_TIP["pitt_d"])
         self.view_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.view_combo)
         row.addSpacing(16)
@@ -264,6 +265,7 @@ class TitrationPanel(QWidget):
                      "none (D a lower bound)"
                      % (100 * pa.LONG_TIME_START_FRACTION,
                         f"{r_typed:g} ohm" if r_typed else "none typed"))
+        notes.append(NOT_VALIDATED["d"])
         hyst = pa.staircase_hysteresis(self.results)
         if hyst:
             parts = []
@@ -459,7 +461,8 @@ class TitrationPanel(QWidget):
         if ring:
             curves.append(([p[0] for p in ring], [p[1] for p in ring],
                            "needs review (D_concerns)", RING))
-        foot = ("x: the midpoint of each step; D from the step's late current, "
+        foot = (NOT_VALIDATED["d"]
+                + "\nx: the midpoint of each step; D from the step's late current, "
                 "I = A exp(-kt) + I_bg; bars: the fit's k only, not the film "
                 "thickness (D goes as L^2); R used: " + ", ".join(sorted(sources)))
         self.canvas.plot_multi_xy(curves, "Potential (V)", "D (cm$^2$ s$^{-1}$)",
@@ -518,7 +521,8 @@ class TitrationPanel(QWidget):
         self.canvas.plot_multi_xy(
             curves, "Time in step (s)", f"{name} (A)", logy=log, symlog=symlog,
             title=f"Step {r.index}: {r.potential_set:+.3f} V ({r.role})",
-            footnote="; ".join(parts + (concerns or ["no concerns"])),
+            footnote=(NOT_VALIDATED["d"] + "\n" if r.d is not None else "")
+            + "; ".join(parts + (concerns or ["no concerns"])),
             footnote_warn=bool(concerns))
 
     def _step_label(self, index):

@@ -1911,6 +1911,17 @@ def test_the_fit_curves_can_be_turned_off(window, tmp_path):
     assert [lb for lb in _labels(p) if "sigma =" in lb] == widths
     p.fits_check.setChecked(True)
     assert [lb for lb in _labels(p) if "Gaussian" in lb] == models
+    # A model is dotted in its sweep's color with no legend entry of its own: four
+    # entries covered the data (2026-12-22). The CSV still names it plainly.
+    lines = p.canvas.ax.get_lines()
+    shown = [t.get_text() for t in p.canvas.ax.get_legend().get_texts()]
+    assert len(shown) == len(widths) and not any("Gaussian" in s for s in shown)
+    for model in (ln for ln in lines if "Gaussian" in ln.get_label()):
+        direction = model.get_label().lstrip("_").split(" ")[0]
+        data = next(ln for ln in lines if ln.get_label().startswith(direction))
+        assert model.get_linestyle() == ":" and model.get_color() == data.get_color()
+    assert "dotted: the fit (Gaussian)" in _texts(p).replace("\n", " ")
+    assert not p.canvas.last_data()["series"].str.startswith("_").any()
 
 
 

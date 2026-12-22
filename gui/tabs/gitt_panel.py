@@ -26,7 +26,7 @@ from spec_echem.gitt import ROLE_TITRATION
 from gui.tabs import staircase_draw as sd
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
-from gui.styles import BAND_STYLE, RING
+from gui.styles import BAND_STYLE, NOT_VALIDATED, NOT_VALIDATED_TIP, RING
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +74,7 @@ class GittPanel(QWidget):
         row.addWidget(QLabel("Plot:"))
         self.view_combo = QComboBox(self)
         sd.fill_grouped_combo(self.view_combo, VIEW_GROUPS)
+        self.view_combo.setToolTip(NOT_VALIDATED_TIP["gitt_d"])
         self.view_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.view_combo)
         row.addSpacing(16)
@@ -205,7 +206,8 @@ class GittPanel(QWidget):
                         "not per charge density"),
                        "absorbance: band mean +/- %g nm; dA from the pulse's first "
                        "spectrum to the mean of the relaxation's last %g s"
-                       % (gab.BAND_HALF_WIDTH_NM, gab.END_WINDOW_S)]
+                       % (gab.BAND_HALF_WIDTH_NM, gab.END_WINDOW_S),
+                       NOT_VALIDATED["d"]]
         return self.results
 
     def _fill_steps(self):
@@ -350,7 +352,7 @@ class GittPanel(QWidget):
             curves, "Potential (V), midpoint of the relaxed E", "D (cm$^2$ s$^{-1}$)",
             title="GITT: D per pulse",
             logy=self.d_scale_combo.currentData() == "log",
-            footnote="D = 4L^2/(pi tau) (dE_s/dE_t)^2, dE_t from the sqrt(t) line back "
+            footnote=NOT_VALIDATED["d"] + "\nD = 4L^2/(pi tau) (dE_s/dE_t)^2, dE_t from the sqrt(t) line back "
                      "to switch-on; valid for tau well under L^2/D, and D goes as L^2"
                      + (f"; {len(ring)} pulse(s) ringed (reason in the table)"
                         if ring else ""),

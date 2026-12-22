@@ -20,12 +20,20 @@ export on every plot. Abort now keeps what a segment recorded.
 
 **Not yet validated on hardware or on real data:** the density of states (no CV yet
 shown at quasi-equilibrium; no baseline subtracted; the energy axis is relative), the
-impedance film models and the PITT diffusion coefficient, the AC amplitude's units (rms
+impedance film models, the PITT and GITT diffusion coefficients (not checked against a
+known film), the AC amplitude's units (rms
 or peak), the Autolab's cell-off check (2026-12-16; `Ei.CellOnOff` not yet compared with
-the instrument), and the Gamry Interface 1010E beyond its trigger runs. Checked on
+the instrument), the 2026-12-22 changes to when the cell is switched off or a run
+refused (simulated instruments only so far), and the Gamry Interface 1010E beyond its trigger runs. Checked on
 dummy cells on both rigs 2026-12-17/18: Abort keeping data, the GITT window stops,
 the Autolab GITT's 0 A start (including a trigger that never arrives), and Test
 (sample) Save and Load.
+
+### Added — "not yet validated" labels (2026-12-22)
+- The plots of the CV density of states, the PITT and GITT D, the impedance model fits
+  and the Film comparison say under the plot, and so in an exported figure, that they
+  are not yet validated; the plot menu's tooltip says why. The PITT's impedance box is
+  marked experimental. No number is hidden or changed.
 
 ### Fixed — findings of the pre-release review (2026-12-22)
 A review of everything since 2026-11-15; each fix has a test. The two Gamry and Autolab
@@ -44,6 +52,12 @@ cell changes ran only against the simulated instruments.
   on screen** under the new run. They are cleared, and the tab names the file.
 - **Exported Kramers-Kronig and C' figures had a linear frequency axis**; two GITT views
   lost their guide lines. Exports now match the screen.
+- **An exported impedance fit lost its title and most of its residuals** (fit figures
+  with a note under them were pushed up by the note's height).
+- **The legends of the density of states and the impedance fits covered the data.** The
+  DOS fits are now dotted in their sweep's color with no entries of their own; with
+  several impedance models drawn, their parameters are in the table, and choosing one
+  model puts them back in the legend.
 - **A saved Test scan carries the dark and reference its absorbance was taken against**,
   not ones collected since.
 - **The CV density of states' NOT AT EQUILIBRIUM check passed in silence when neither

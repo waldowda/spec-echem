@@ -7,6 +7,29 @@ tab, so it is defined once, here. Callers copy before changing a style ({**STYLE
 dict(STYLE)); never mutate these.
 """
 
+# What v0.4.0 has not shown yet (wording agreed 2026-12-22). The line goes under the
+# plot, so an exported figure carries it, and into the saved table's header; the tip
+# goes on the plot menu. Delete an entry's use when its result is validated.
+NOT_VALIDATED = {
+    "dos": "Not yet validated: no baseline subtracted; energy scale is relative.",
+    "d": "Not yet validated: D has not been checked against a known film.",
+    "impedance": "Model not yet validated on films.",
+    "compare": "D and impedance values are not yet validated; agreement between methods "
+               "is the test.",
+}
+NOT_VALIDATED_TIP = {
+    "dos": "Not yet validated: no CV has yet been shown to be at equilibrium.\n"
+           "Compare slower scans: if the curves come together, trust it more.",
+    "pitt_d": "D is not yet validated. It depends on the film thickness squared and\n"
+              "on the series R. Use it to compare steps on one film rather than as\n"
+              "an absolute value.",
+    "gitt_d": "D is not yet validated. It is valid only when the pulse is much shorter\n"
+              "than the film's diffusion time. Pulses that fail this are ringed.",
+    "impedance": "The model fits are not yet validated on films. A \"?\" marks a value\n"
+                 "this sweep cannot determine. A good fit does not prove the model\n"
+                 "is right.",
+}
+
 # A point a physical check objected to: drawn, ringed, never hidden (the scientist
 # decides). Orange, hollow, larger than any data marker.
 RING = {"marker": "o", "ms": 11, "mfc": "none", "mec": "#e07b00", "mew": 1.6,

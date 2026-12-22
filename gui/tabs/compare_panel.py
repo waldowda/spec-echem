@@ -19,7 +19,7 @@ from spec_echem import cross_check as cc
 from gui.widgets import folder_dialog
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
-from gui.styles import METHOD_MARKERS as MARKERS, RING
+from gui.styles import METHOD_MARKERS as MARKERS, NOT_VALIDATED, RING
 from gui.tabs import staircase_draw as sd
 
 QUANTITY_GROUPS = (
@@ -171,8 +171,9 @@ class ComparePanel(QWidget):
             notes += cached[2]
         film = (f"film {thickness:g} nm x {area:g} cm2 ({where})" if thickness
                 else "no film thickness: no D")
-        self._notes = notes + [film, "typed R: %s" % (f"{r_typed:g} ohm" if r_typed
-                                                       else "none"),
+        self._notes = notes + [NOT_VALIDATED["compare"], film,
+                               "typed R: %s" % (f"{r_typed:g} ohm" if r_typed
+                                                else "none"),
                                "spec_echem.cross_check; derived, not stored"]
         self.runs_label.setText("; ".join(notes))
         return self.points
@@ -211,7 +212,7 @@ class ComparePanel(QWidget):
         if ring:
             curves.append(([p["e"] for p in ring], [p["value"] for p in ring],
                            "needs review (table)", RING))
-        foot = ("x: GITT, the midpoint of each pulse's relaxed potentials; PITT, the "
+        foot = (NOT_VALIDATED["compare"] + "\nx: GITT, the midpoint of each pulse's relaxed potentials; PITT, the "
                 "midpoint of each step; impedance, the step's potential; CV, i/v "
                 "averaged per 50 mV of the last cycle (double layer included). o GITT, "
                 "□ PITT, △ impedance, ◇ CV; hollow and dashed: the return leg "

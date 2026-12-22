@@ -31,7 +31,8 @@ from spec_echem.pitt import ROLE_FORWARD, ROLE_RETURN
 from gui.widgets import folder_dialog
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
-from gui.styles import CV_LINESTYLE, MODEL_COLORS, cycle_color
+from gui.styles import (CV_LINESTYLE, FALLING, MODEL_COLORS, NOT_VALIDATED,
+                        NOT_VALIDATED_TIP, RISING, cycle_color)
 
 # A scan-rate series: one color per run, the direction by line style (solid
 # oxidizing, dashed reducing). Not red or blue, which mean direction elsewhere.
@@ -72,7 +73,8 @@ class CvPanel(QWidget):
             "Density of states: i/v, the electrical DOS, from the last cycle.\n"
             "Absorbance vs potential: one band's A against E, every cycle.\n"
             "dA/dE: the optical DOS. Only what the film absorbs counts, so the\n"
-            "double-layer and side currents in i/v are not in it.")
+            "double-layer and side currents in i/v are not in it.\n\n"
+            + NOT_VALIDATED_TIP["dos"])
         top.addWidget(self.view_combo)
         # The optics views' controls, shown only on those views.
         self.optics_row = QWidget(self)
@@ -439,13 +441,20 @@ class CvPanel(QWidget):
         if pitt_runs:
             provenance.append("squares: PITT dQ/dE per step (with the head), at the "
                               "step's midpoint; hollow = return")
+        kinds = [kind for kind in ("Gaussian", "exp tail")
+                 if any(p[2].endswith("— " + kind) for p in plotted)]
+        if kinds:
+            provenance.append("dotted: the fit (" + ", ".join(kinds) + ")")
+        if any("without kT" in p[2] for p in plotted):
+            provenance.append("without kT: the width with thermal broadening "
+                              "(298 K) fitted out")
         provenance += partials
         if dropped:
             provenance.append(f"{dropped} non-positive point(s) omitted (log axis)")
-        footnote = " · ".join(provenance)
+        footnote = NOT_VALIDATED["dos"] + "\n" + " · ".join(provenance)
         if warnings:
             footnote += "\n" + "\n".join(warnings)
-        self._notes = provenance + warnings + missing
+        self._notes = [NOT_VALIDATED["dos"]] + provenance + warnings + missing
         if not self.footnote_check.isChecked():
             footnote = ""
             missing = warnings + missing      # never off the screen altogether
@@ -486,14 +495,13 @@ class CvPanel(QWidget):
         tail = fit_exponential_tail(curve["energy_ev"], curve["dos"])
         resolved = gauss["ok"] and not gauss.get("needs_review")
         if resolved:
-            label += (f"   sigma = {gauss['sigma_mev']:.0f} +/- "
+            label += (f": sigma = {gauss['sigma_mev']:.0f} +/- "
                       f"{gauss['sigma_sd_mev']:.0f} meV")
             # Both widths: as measured, and with the thermal smearing (~47 meV at
             # 298 K) fitted out. Which one a paper quotes is the scientist's call.
             if gauss.get("sigma_intrinsic_mev") is not None:
-                label += (f"\n    {gauss['sigma_intrinsic_mev']:.0f} +/- "
-                          f"{gauss['sigma_intrinsic_sd_mev']:.0f} meV without kT "
-                          f"broadening ({gauss['temperature_k']:.0f} K)")
+                label += (f" ({gauss['sigma_intrinsic_mev']:.0f} +/- "
+                          f"{gauss['sigma_intrinsic_sd_mev']:.0f} without kT)")
         elif tail["ok"]:
             label += (f"   no peak in range; tail E0 = "
                       f"{abs(tail['e0_mev']):.0f} +/- {tail['e0_sd_mev']:.0f} meV"
@@ -504,14 +512,21 @@ class CvPanel(QWidget):
                     "neither a Gaussian nor a single exponential describes this window")
         elif gauss.get("concern"):
             label += "\n" + _note_lines(gauss["concern"])
-        items = [(curve["energy_ev"], curve["dos"], label, style or {})]
+        # One run: colored by direction as everywhere else, and its model curve is
+        # the same color, dotted, so the pair needs one legend entry (2026-12-22: four
+        # entries covered the data).
+        style = style or {"color": (FALLING if direction.startswith("reducing")
+                                    else RISING)["color"]}
+        items = [(curve["energy_ev"], curve["dos"], label, style)]
+        model_style = dict(style, linestyle=":", lw=1.4)
         if not series and self.fits_check.isChecked():
             # Only draw a model the data actually supports.
             if resolved:
                 items.append((gauss["energy"], gauss["curve"],
-                              f"{direction} — Gaussian"))
+                              f"_{direction} — Gaussian", model_style))
             elif tail["ok"] and tail["r_squared"] >= 0.9:
-                items.append((tail["energy"], tail["curve"], f"{direction} — exp tail"))
+                items.append((tail["energy"], tail["curve"],
+                              f"_{direction} — exp tail", model_style))
         return items
 
     def _pitt_items(self, folder, thickness, area, v_min, v_max, name_run):

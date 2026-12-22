@@ -29,6 +29,7 @@ from gui.tabs import staircase_draw as sd
 from gui.widgets.figure_dialog import EXPORT_LABEL, EXPORT_TIP, open_figure_dialog
 from gui.widgets.plot_canvas import MplCanvas
 from gui.styles import MODEL_COLORS as COLORS
+from gui.styles import NOT_VALIDATED, NOT_VALIDATED_TIP
 
 VIEW_GROUPS = (
     ("One sweep", (("Fit: Nyquist, residuals above", "nyquist"),
@@ -95,9 +96,13 @@ def paint_fit(canvas, sweep, models, kind, title, footnote="", warn=False, logz=
         resid_ax.plot(f, r.real, "o-", ms=3, lw=0.8, color=color)
         resid_ax.plot(f, r.imag, "s--", ms=3, lw=0.8, color=color, mfc="none")
         zd = func(dense, *p)
-        label = "%s%s: %.1f%% rms, AICc %.0f\n  %s" % (
+        label = "%s%s: %.1f%% rms, AICc %.0f" % (
             imp.MODEL_LABELS[name], " (lowest AICc)" if name == best else "",
-            100 * fit["rel_rms"], fit["aicc"], format_params(fit))
+            100 * fit["rel_rms"], fit["aicc"])
+        # Every model's parameters made a legend that covered the data (2026-12-22):
+        # with several models they are in the table, with one they are here.
+        if len(models) == 1:
+            label += "\n  " + format_params(fit)
         if kind == "bode":
             main[0].plot(dense, np.abs(zd), "-", color=color, lw=1.3, label=label)
             main[1].plot(dense, np.degrees(np.angle(zd)), "-", color=color, lw=1.3)
@@ -160,6 +165,7 @@ class ImpedancePanel(QWidget):
         row.addWidget(QLabel("Plot:"))
         self.view_combo = QComboBox(self)
         sd.fill_grouped_combo(self.view_combo, VIEW_GROUPS)
+        self.view_combo.setToolTip(NOT_VALIDATED_TIP["impedance"])
         self.view_combo.currentIndexChanged.connect(self.redraw)
         row.addWidget(self.view_combo)
         row.addSpacing(16)
@@ -261,7 +267,8 @@ class ImpedancePanel(QWidget):
         self._notes = ([f"run: {path.parent.name}"] if path is not None else []) + [
             "impedance sweeps of the PITT (spec_echem.impedance); derived, not stored",
             "residuals: (model - data) / |data|; KK: linear Kramers-Kronig test, "
-            f"fails beyond {imp.KK_WORST_LIMIT_PCT:g}% of |Z|"]
+            f"fails beyond {imp.KK_WORST_LIMIT_PCT:g}% of |Z|",
+            NOT_VALIDATED["impedance"]]
         self._fill_steps()
         return self.results
 
@@ -335,14 +342,16 @@ class ImpedancePanel(QWidget):
         warn = kk.get("passed") is False
         best = sweep.get("best")
         parts = [f"lowest AICc: {imp.MODEL_LABELS.get(best, best)}",
-                 "'?' after a parameter: not determined by this sweep",
+                 "'?' after a parameter: not determined by this sweep"
+                 if len(models) == 1 else
+                 "parameters: the table, or choose one model",
                  "each model's concerns: the table"]
         if warn:
             parts.insert(0, "FAILS the Kramers-Kronig check (worst %.1f%% at %.3g Hz): "
                          "trust no fit below there"
                          % (kk.get("worst_pct", float("nan")),
                             kk.get("f_worst", float("nan"))))
-        footnote = "; ".join(parts)
+        footnote = NOT_VALIDATED["impedance"] + "\n" + "; ".join(parts)
         title = self._title(r)
 
         def draw():

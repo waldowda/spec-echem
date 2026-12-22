@@ -683,7 +683,8 @@ class ParametersTab(QWidget):
         """The PITT's impedance box (ER-EIS): after a step's hold, a frequency sweep
         at the same potential, the cell left on and spectra carrying on."""
         eis = self._check("pitt_eis_enabled",
-                          "Sweep impedance after each step's hold (ER-EIS; Gamry only)")
+                          "Sweep impedance after each step's hold (ER-EIS; Gamry only, "
+                          "experimental)")
         form.addRow(eis)
         rows = [
             ("Sweep every Nth potential:", self._hint(

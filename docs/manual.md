@@ -666,7 +666,7 @@ potential, and no ideal-capacitor model fitted.
 
 | Plot | What it shows |
 |---|---|
-| **Fit: Nyquist, residuals above** | The sweep and each model's curve, the residuals (% of \|Z\|, real ●, imaginary □) in a strip above. The legend gives each model's misfit, AICc and parameters; `?` marks a parameter this sweep does not determine. |
+| **Fit: Nyquist, residuals above** | The sweep and each model's curve, the residuals (% of \|Z\|, real ●, imaginary □) in a strip above. The legend gives each model's misfit and AICc; the parameters are in the table, and in the legend when one model is chosen; `?` marks a parameter this sweep does not determine. |
 | **Fit: Bode \|Z\| and phase, residuals above** | The same against frequency: where a model leaves the data shows here more plainly than on a Nyquist plot. |
 | **Self-consistency (Kramers–Kronig)** | How far each point is from the nearest response ANY linear, unchanging system could give. Within ±5% passes. A sweep that fails changed while it was measured (the film drifting during a slow sweep, the instrument changing range) or was not linear; no model fitted below where it fails can be trusted. |
 | **C′ vs frequency** | C′ = Im[1/(Z − R_s)]/ω, the capacitance behind the series resistance, with −1/(ωZ″) beside it for reference. With any DC path the latter climbs without limit at low frequency, which is why C′ is the one to read. The plateau at low frequency is the film's capacitance; if C′ is still rising at the lowest frequency, the value there is a lower bound and the PITT table's **Z_concerns** says so. |
@@ -1297,7 +1297,7 @@ partly absorbed rather than inflating σ.
 **Two widths are shown.** The DOS read from a CV is the true DOS smeared by temperature
 (the derivative of the Fermi function, about 47 meV wide in σ terms at 298 K), so the
 fitted σ is broader than the film's own. The legend gives the width as measured and,
-below it, the width with that smearing fitted out ("without kT broadening", at 298 K):
+below it, the width with that smearing fitted out ("without kT", at 298 K):
 a measured 74 meV is about 59 meV intrinsic. Check which one a paper you compare against
 quotes before comparing.
 

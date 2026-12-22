@@ -399,7 +399,7 @@ class MplCanvas(FigureCanvasQTAgg):
                     span = _err_array(style.get("xspan"))
                     for k, (xi, yi) in enumerate(zip(np.asarray(cx, dtype=float),
                                                      np.asarray(cy, dtype=float))):
-                        row = {"series": str(label), "x": xi, "y": yi}
+                        row = {"series": str(label).lstrip("_"), "x": xi, "y": yi}
                         for key, err in errs.items():
                             if err is not None:
                                 row[key[0] + "_err"] = err[k]
@@ -1267,7 +1267,12 @@ class MplCanvas(FigureCanvasQTAgg):
                 # engine lays the axes right up to the top of the figure and the
                 # panel climbs over the title -- it does not treat a suptitle as
                 # part of the rect it was handed.
-                engine.set(rect=(0.0, band, 1.0, 1.0 - self._suptitle_band(artist)))
+                # (left, bottom, width, HEIGHT): the height was given as the top edge,
+                # which pushed the panels off the figure by the footnote's own height
+                # -- an impedance fit lost its title and most of its residuals
+                # (2026-12-22).
+                engine.set(rect=(0.0, band, 1.0,
+                                 1.0 - band - self._suptitle_band(artist)))
                 return
             except Exception:  # noqa: BLE001 — cosmetic, and version-dependent
                 logger.debug("constrained engine rect= unsupported")
