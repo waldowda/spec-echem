@@ -254,7 +254,12 @@ workflow.
   changed from Python: `signal.acq_ctrl()`, `signal.set_acq_ctrl()` and
   `signal_set_sampling_mode()` each crash the process (access violation, toolkitpy
   7.11.0; the two setters in every order tried). Do not call them. A smaller step catches more (1 mV: 79%
-  on a dummy where 10 mV read 1%). Probe: `examples/probe_gamry_cv_sampling.py`.
+  on a dummy where 10 mV read 1%). Probe: `examples/probe_gamry_cv_sampling.py`; its
+  `--oversample` (a `signal_array2` staircase, 0.1 s readings averaged per step) reads the
+  whole step, 107% on the dummy, but the CV code does not do this yet.
+- **A toolkitpy curve hands back only its last (size - 1000) points** (`_extra_buffer` in
+  the vendor's `toolkitcurves.py`; a size under 2000 is raised to 2000). Build a curve for
+  the points expected + 1000, or keep to 1000 at most, as `GAMRY_CURVE_MAX_POINTS` does.
 - **Unchanged:** the Avantes interface and the output format.
 
 ### GUI

@@ -45,8 +45,9 @@ The gates are in [`docs/release-checklist.md`](docs/release-checklist.md).
 - **The Charge tab on a fresh run.** (The downstream readers passed 2026-12-22 on complete
   runs from both rigs; a run ended by Abort is refused, and the maintainer is to be told.)
 - **CV current sampling:** the potentiostats average only the end of each staircase step, so
-  slow CVs read low in charge (measured on the Reference 600, 2026-12-22; see TODO). The
-  release waits for this to be settled.
+  slow CVs read low in charge (measured on the Reference 600, 2026-12-22; see TODO).
+  Averaging 0.1 s readings over each step fixes it on a dummy cell (107% against 3%), in a
+  probe script only. The release is on hold until this is settled.
 - **Docs:** the manual's PDF, rebuilt from the tagged version.
 
 **After the tag:** v0.5.0 reorganizes the Parameters tab into an experiment sequence (a

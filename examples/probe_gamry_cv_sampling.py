@@ -18,6 +18,8 @@ The vendor's help for SetAcquisitionControl gives that default: a duty cycle of 
 
 --oversample avoids those calls: the same staircase as a signal_array2, each step held as
 100 readings 0.1 s apart, averaged here. The PITT already drives the instrument this way.
+RESULT 2026-12-22, Reference 600: 0.1073 uA, 107% of C x rate (the decay in a step gives
+about 110 uF, so all of it); the last 20% of the same readings gives 0.0025 uA, 3%.
 
 Dummy cell: 10 kOhm in SERIES with 100 uF (tau 1 s), WE one side, CE + RE the other.
 At 1 mV/s in 10 mV steps each step lasts 10 s, so

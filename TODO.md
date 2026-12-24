@@ -16,8 +16,15 @@ The CHANGELOG says what shipped; git log says when.
       It cannot be changed from Python: `acq_ctrl`, `set_acq_ctrl` and
       `signal_set_sampling_mode` all crash (toolkitpy 7.11.0). Smaller steps
       work: 1 mV read 79% (2026-12-22). The vendor's default is the last 20% of the step.
-      Next: ask the vendor for a working call; meanwhile 1 mV steps for slow CVs, or
-      External mode with the Framework's Sampling Mode on Surface (not tried here).
+      WORKAROUND CONFIRMED on the dummy (2026-12-22, `probe_gamry_cv_sampling.py
+      --oversample`): the staircase as a `signal_array2`, readings 0.1 s apart averaged
+      over each step, 10 mV steps: 107% of C x rate, against 3% from the last 20% of the
+      same data. Not in the CV code. v0.4.0 is ON HOLD (the user, 2026-12-22) for a
+      toolkitpy whose own setting works; then choose that or this. To settle if this:
+      it helps only when a step lasts well over 0.1 s; how long a list of levels the
+      instrument takes is untested; the live plot, the vendor's .DTA and the match to the
+      spectra expect one point a step. Meanwhile 1 mV steps for slow CVs, or External mode
+      with the Framework's Sampling Mode on Surface (not tried here).
       The dummy CV, for the Autolab too (10 kOhm + 100 uF,
       1 mV/s, 10 mV steps, 0 -> 0.1 V): sampling late in the step reads about 0,
       the whole step about +0.1 uA.
